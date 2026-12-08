@@ -1310,4 +1310,4 @@ ZStack(alignment: .topLeading) {
     if count(fall) > 0 {
         TermFall(p: p, fall: fall, crumbs: crumbs, fallKind: fallKind, fallBox: fallBox, chompPass: chompPass, chompStep: chompStep, crt: crt, screen: screen).onTap { emit("stopFall") }.id("fall")
     }
-}.background(pal().bg).fillWidth().fillHeight().audio(music: screenMode == "farm" && farmAudio.music != false ? (farmNightOf(farm, farmWeatherOf(farm, farmClock(farm, farmNow)), farmClock(farm, farmNow)) ? "farm-music-dusk" : "farm-music") : "", crossfade: 2, rolloff: 0.1, musicVolume: 0.45, effectsVolume: screenMode == "farm" && farmAudio.sfx == false ? 0 : 1)
+}.background(pal().bg).fillWidth().fillHeight().audio(music: screenMode == "farm" && farmAudio.music != false ? (farmNightOf(farm, farmWeatherOf(farm, farmClock(farm, farmNow)), farmClock(farm, farmNow)) ? "farm-music-dusk" : "farm-music") : "", crossfade: 2, rolloff: 0.1, musicVolume: 0.28, effectsVolume: screenMode == "farm" && farmAudio.sfx == false ? 0 : 1)

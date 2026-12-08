@@ -86,6 +86,23 @@ component FarmWindow(p, f, t, width, avail, rf = f) {
     }.pressOpacity(1).onTap { emit("farm", "noop", nil, nil) }.onScroll { emit("farm", "winScroll", dy, precise) }.keyframes(opacity: [0, 1], scale: [0.97, 1], duration: 0.12, curve: "easeOut", restart: f.view + (f.tab ?? ""))
 }
 
+component FarmFertPick(f, list) {
+    let sel = clamp(f.fertSel ?? 0, 0, max(0, count(list) - 1))
+    let cols = 30
+    let e = farmTui.edge
+    VStack(spacing: 0, alignment: .leading) {
+        Text(spans: tuiTop(cols, l10n("Farm.FertPick.Title"), e, false, "", "")).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+        for k in range(count(list)) key list[k] {
+            HStack(spacing: 0, alignment: .center) {
+                Text(farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(e).frame(width: 2 * farmTui.cw, alignment: .leading)
+                Text(spans: [tuiSB(tuiRowMark(sel == k), farmTui.amber), tuiSB(padEnd(farmFitT(farmFertName(f, list[k]), 15), 16), tuiOnC(sel == k, farmFertOk(f, list[k]) ? farmFertColor(f, list[k]) : farmTui.faint)), tuiSB(padStart(farmFertTag(f, list[k]), 11), tuiOnC(sel == k, list[k] == farmFertG(f) ? farmTui.amber : farmTui.dim))]).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).lineLimit(1).frame(width: cols * farmTui.cw, alignment: .leading).background(tuiOnBg(sel == k)).hoverColor(sel == k && tuiInv() ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press)
+                Text(" " + farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(e)
+            }.pressOpacity(1).cursor("pointingHand").tooltip(farmFertSkip(f, list[k])).onTap { emit("farm", "fertPicked", list[k], nil) }.id("farm-fert-" + list[k])
+        }
+        Text(spans: tuiJoin(map(tuiWrap(farmFertSkip(f, list[sel] ?? "d") + " · " + l10n("Farm.Fert.Once"), cols - 1, 3), l => tuiMid([tuiS(" " + l, farmTui.ink)], cols, e, false)) + map(tuiWrap(l10n("Farm.FertPick.Keys"), cols - 1, 2), l => tuiMid([tuiS(" " + l, farmTui.faint)], cols, e, false)) + [tuiBottom(cols, e, false)])).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+    }.background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55).pressOpacity(1).onTap { emit("farm", "noop", nil, nil) }.keyframes(opacity: [0, 1], y: [6, 0], duration: 0.12, curve: "easeOut", restart: f.fertPick)
+}
+
 component FarmSeedPick(f, list) {
     let sel = clamp(f.seedSel ?? 0, 0, count(list))
     let cols = 26
@@ -236,8 +253,8 @@ component FarmMenuDrop(items, msel, badges, seps, lw) {
     }.background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
 }
 
-func farmHudCalm(f) = [...f, "sel": nil, "qty": nil, "qtyKey": nil, "pop": nil, "shake": nil, "seedSel": nil, "tab": nil, "mkt": nil, "inv": nil, "who": nil, "contacts": nil, "topBy": nil]
-func farmRowsCalm(f) = [...f, "sel": nil, "qty": nil, "qtyKey": nil, "pop": nil, "shake": nil, "seedSel": nil, "seedPick": nil, "hover": nil, "peek": nil, "bubble": nil, "menu": nil, "status": nil, "tone": nil, "statusAt": nil, "petSay": nil, "pos": nil, "n": nil, "gain": nil, "levelUpShown": nil, "guideStep": nil, "guideOff": nil, "zoom": nil, "zoomRaw": nil, "pan": nil, "panBase": nil, "walk": nil, "walking": nil, "walkSeq": nil, "route": nil, "mark": nil, "wp": nil, "queue": nil, "polling": nil, "syncedAt": nil]
+func farmHudCalm(f) = [...f, "sel": nil, "qty": nil, "qtyKey": nil, "pop": nil, "shake": nil, "seedSel": nil, "fertSel": nil, "tab": nil, "mkt": nil, "inv": nil, "who": nil, "contacts": nil, "topBy": nil]
+func farmRowsCalm(f) = [...f, "sel": nil, "qty": nil, "qtyKey": nil, "pop": nil, "shake": nil, "seedSel": nil, "seedPick": nil, "fertSel": nil, "fertPick": nil, "fertG": nil, "hover": nil, "peek": nil, "bubble": nil, "menu": nil, "status": nil, "tone": nil, "statusAt": nil, "petSay": nil, "pos": nil, "n": nil, "gain": nil, "levelUpShown": nil, "guideStep": nil, "guideOff": nil, "zoom": nil, "zoomRaw": nil, "pan": nil, "panBase": nil, "walk": nil, "walking": nil, "walkSeq": nil, "route": nil, "mark": nil, "wp": nil, "queue": nil, "polling": nil, "syncedAt": nil]
 
 export component FarmScreen(p, f, now, width, height, top = 0, reduce = false, typed = "", lead = 0, trail = 0, contacts = [], proj = nil, eventChip = "", eventPhase = "", audio = [:]) {
     let h = farmHudCalm(f)
@@ -281,13 +298,16 @@ export component FarmScreen(p, f, now, width, height, top = 0, reduce = false, t
     let seedSub = farmFitT(farmCropName(h, h.seed), pw - count(seedTail)) + seedTail
     let tags = map(tools, x => forgeTagSpans(h, x))
     let gone = map(tools, x => x != "fert" && ftEmpty(h, x))
-    let fertN = (h.me?.inventory?.items ?? [:]).fertilizer ?? 0
-    let subs = map(range(7), k => k == 0 ? [tuiSB(fertN > 0 ? "x" + str(fertN) : "¥" + farmGrouped(farmItemOf(h, "fertilizer")?.price ?? 30), farmTui.seed)] : k != 2 ? tags[k] : (count(tags[2]) > 0 && tuiLen(tags[2]) + 1 + count(seedSub) <= pw ? tags[2] + [tuiS(farmTk.h, farmTui.edge), tuiSB(seedSub, farmTui.seed)] : [tuiSB(seedSub, farmTui.seed)]))
+    let fertG = farmFertG(h)
+    let fertN = farmFertN(h, fertG)
+    let fertP = farmFertItem(h, fertG)?.price ?? 30
+    let fertSub = fertN > 0 ? "x" + str(fertN) : fertP >= 10000 ? "¥" + str(floor(fertP / 1000)) + "k" : "¥" + farmGrouped(fertP)
+    let subs = map(range(7), k => k == 0 ? (count(farmFertList(h)) > 1 ? [tuiSB(upper(fertG), farmFertColor(h, fertG)), tuiSB(" " + fertSub + farmTk.drop, farmTui.seed)] : [tuiSB(fertSub, farmTui.seed)]) : k != 2 ? tags[k] : (count(tags[2]) > 0 && tuiLen(tags[2]) + 1 + count(seedSub) <= pw ? tags[2] + [tuiS(farmTk.h, farmTui.edge), tuiSB(seedSub, farmTui.seed)] : [tuiSB(seedSub, farmTui.seed)]))
     let hintLines = tuiNote(farmHint(h, farmClock(h, floor(now / 10) * 10)), farmTui.ink, maxc, "? ", "")
     let statusLines = tuiNote(h.status, h.tone == "err" ? farmTui.bad : h.tone == "warn" ? farmTui.warn : h.tone == "fg" ? farmTui.ink : farmTui.dim, maxc, "> ", "")
     let sugLines = map(farmSuggest(h, typed), sg => [tuiSB(padEnd(sg[0], 18), farmTui.amber), tuiS(farmFitT(sg[1], maxc - 18), farmTui.dim)]) + [[tuiS(l10n("Farm.Cmd.Tab"), farmTui.faint)]]
     ZStack(alignment: .topLeading) {
-        if h.menu == true || contains(farmWindows, h.view) || h.seedPick == true || h.hover >= 0 && h.tool == "cursor" && proj == nil || h.bubble != nil && h.walking != true {
+        if h.menu == true || contains(farmWindows, h.view) || h.seedPick == true || h.fertPick == true || h.hover >= 0 && h.tool == "cursor" && proj == nil || h.bubble != nil && h.walking != true {
             Rectangle().fill("#00000001").frame(width: max(1, width), height: max(1, height)).pressOpacity(1).onTap { emit("farm", "outside", nil, nil) }.id("farm-outside")
         }
         if h.bubble != nil && h.walking != true && me != nil {
@@ -326,6 +346,9 @@ export component FarmScreen(p, f, now, width, height, top = 0, reduce = false, t
                 }
                 if h.build == nil {
                 Text(spans: tuiBox(tuiCols(hintLines, maxc), "", hintLines, farmTui.edge, false, "", "")).font(size: farmTui.size, weight: .semibold).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55).id("farm-hint")
+                }
+                if h.fertPick == true && h.build == nil {
+                    HStack(spacing: 0) { FarmFertPick(f: f, list: farmFertList(f)).onScroll { } }.id("farm-fertpick")
                 }
                 if h.seedPick == true && h.build == nil {
                     HStack(spacing: 0) { Rectangle().fill("#00000000").frame(width: 2 * tw * cw, height: 1); FarmSeedPick(f: f, list: farmOwnedSeeds(f)).onScroll { } }.id("farm-seedpick")

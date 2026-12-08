@@ -143,11 +143,11 @@ export component ForgeWindow(f, width) {
 export let forgeInvKinds = ["forgeFert", "forgeHov", "forgeEquip", "forgeOpenUid", "forgeSellUid", "forgePlant", "forgeBarn", "forgeTrash"]
 func forgeMore(f, kind, a, b) =
     kind == "forgeHov" ? farmOut([...f, "inv": [...(f.inv ?? [:]), "hov": b == true ? a : (f.inv?.hov == a ? nil : f.inv?.hov)]], []) :
-    kind == "forgeFert" ? farmOut([...f, "tool": "fert", "view": farmBack(f), "seedPick": false], [farmSound("breach-key", 0.3, 1.2)]) :
+    kind == "forgeFert" ? farmOut([...f, "tool": "fert", "fertG": a != nil && contains(farmFertList(f), a) && farmFertOk(f, a) ? a : farmFertG(f), "view": farmBack(f), "seedPick": false, "fertPick": false], [farmSound("breach-key", 0.3, 1.2)]) :
     kind == "forgeEquip" ? farmOut(f, [farmAct(["action": "equipTool", "uid": a]), farmSound("breach-key", 0.3, 1)]) :
     kind == "forgeOpenUid" ? farmForgeOpen(f, a) :
     kind == "forgeSellUid" ? farmWindow([...f, "view": farmBack(f), "tab": "sell", "mkt": [...(f.mkt ?? [:]), "sell": a, "price": nil]], "market") :
-    kind == "forgePlant" ? farmOut([...f, "seed": a, "tool": "seed", "view": farmBack(f), "seedPick": false], [farmSound("breach-key", 0.3, 1.1)]) :
+    kind == "forgePlant" ? farmOut([...f, "seed": a, "tool": "seed", "view": farmBack(f), "seedPick": false, "fertPick": false], [farmSound("breach-key", 0.3, 1.1)]) :
     kind == "forgeBarn" ? forgeBarn(farmWindow([...f, "view": farmBack(f)], "barn"), a) :
     kind == "forgeTrash" ? (a == nil ? farmOut(f, [farmSound("breach-tick", 0.25, 0.7)]) : f.inv?.trash == a ? farmOut([...f, "inv": [...(f.inv ?? [:]), "trash": nil]], [farmAct(["action": "discardTool", "uid": a]), farmSound("breach-tick", 0.4, 0.6)]) : farmOut([...f, "inv": [...(f.inv ?? [:]), "trash": a]], [farmSound("breach-tick", 0.25, 1.2)])) :
     kind == "forgeMkt" ? forgeMktQ(f, mkFilter(mkQ(f), a)) :

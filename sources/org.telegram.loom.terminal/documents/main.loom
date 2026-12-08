@@ -177,7 +177,7 @@ func author(msg) = msg.isIncoming ? sender(msg.author) : "you"
 func recent() = items(chats)
 func farmFindContacts() = map(filter(recent(), c => c.peer?.kind == "user"), c => ["peerId": c.peerId, "title": chatName(c)])
 func farmDropContacts(o) = o?.farm != nil && o.farm.contacts != nil ? [...o, "farm": [...o.farm, "contacts": nil]] : o
-func f3Calm(f) = [...f, "view": farmMine(f) ? "home" : "visit", "sel": nil, "qty": nil, "qtyKey": nil, "pop": nil, "shake": nil, "seedSel": nil, "seedPick": nil, "hover": nil, "peek": nil, "bubble": nil, "menu": nil, "tab": nil, "status": nil, "tone": nil, "statusAt": nil, "petSay": nil, "contacts": nil, "who": nil, "pos": nil, "n": nil, "gain": nil, "levelUpShown": nil, "guideStep": nil, "guideOff": nil, "zoom": nil, "zoomRaw": nil, "pan": nil, "panBase": nil, "topBy": nil, "mkt": nil, "inv": nil, "forge": nil, "walk": nil, "walking": nil, "walkSeq": nil, "route": nil, "mark": nil, "wp": nil, "queue": nil, "polling": nil, "syncedAt": nil]
+func f3Calm(f) = [...f, "view": farmMine(f) ? "home" : "visit", "sel": nil, "qty": nil, "qtyKey": nil, "pop": nil, "shake": nil, "seedSel": nil, "seedPick": nil, "fertSel": nil, "fertPick": nil, "fertG": nil, "hover": nil, "peek": nil, "bubble": nil, "menu": nil, "tab": nil, "status": nil, "tone": nil, "statusAt": nil, "petSay": nil, "contacts": nil, "who": nil, "pos": nil, "n": nil, "gain": nil, "levelUpShown": nil, "guideStep": nil, "guideOff": nil, "zoom": nil, "zoomRaw": nil, "pan": nil, "panBase": nil, "topBy": nil, "mkt": nil, "inv": nil, "forge": nil, "walk": nil, "walking": nil, "walkSeq": nil, "route": nil, "mark": nil, "wp": nil, "queue": nil, "polling": nil, "syncedAt": nil]
 
 func self() = me != nil && me.id != nil ? me : nil
 
@@ -909,7 +909,6 @@ on g3march() {
 
 on cam3(kind, a, b) {
     g3f = f3CamInput(g3f, kind, a, b)
-    if g3hov != "" && kind != "key" { g3hov = ""; emit("farm", "peek", "", -1) }
 }
 
 on g3sync() {
@@ -970,7 +969,7 @@ on tap3d(id, x, y, z) {
 }
 
 on hover3d(id, x, y, z) {
-    if screenMode != "farm" || farm.g3 != true || g3f.drag || g3f.live { return }
+    if screenMode != "farm" || farm.g3 != true { return }
     if farm.build != nil { if g3hov != "" { g3hov = "" }; if (id ?? "") != "" { let q = f3GroundPt(f3Eye(g3f), [x, y, z]); g3ga = f3Base(farm.build.sel ?? "") == "tarp" ? f3BedSnap(q) : [f3Snap(q[0]), f3Snap(q[1])] }; g3gh = id ?? ""; return }
     let hid = f3CrowHov(g3cw, id ?? "")
     let h = f3HovBed(hid) >= 0 || f3HovSpotL(hid, g3lay) != "" ? hid : ""

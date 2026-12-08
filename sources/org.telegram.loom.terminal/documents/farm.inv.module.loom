@@ -117,7 +117,7 @@ export component InvScene(f, rows, shown, sel, cw, lh) {
         Light(.ambient, color: "#D8CCB4", intensity: 0.8)
         Light(.directional, color: "#FFF1DC", intensity: 1.1, direction: [-0.4, -0.7, -0.6])
         if invTab(f) == "clothes" {
-            InvWearer3D(outfit: rows[sel]?.kind == "wear" ? fcTryOn(f, rows[sel].id) : fcOutfit(f), at: [(44.5 - 26.5) * cw / (4 * lh), (9.5 - 13) / 4, 0], k: 1.25, turn: 18)
+            InvWearer3D(outfit: fcOutfit(f), at: [(44.5 - 26.5) * cw / (4 * lh), (9.5 - 13) / 4, 0], k: 1.25, turn: 18)
         }
         for s in filter(shown, s => inv3dOn(rows[s[0]])) key rows[s[0]].key {
             if rows[s[0]].kind == "seed" {
@@ -126,8 +126,6 @@ export component InvScene(f, rows, shown, sel, cw, lh) {
                 InvItem3D(id: rows[s[0]].id, at: invAt(s, cw, lh), big: s[0] == sel)
             } else if rows[s[0]].kind == "decor" {
                 InvDecor3D(id: rows[s[0]].id, at: invAt(s, cw, lh), big: s[0] == sel)
-            } else if rows[s[0]].kind == "wear" && s[0] == sel && invTab(f) != "clothes" {
-                InvWearer3D(outfit: fcTryOn(f, rows[s[0]].id), at: invAt(s, cw, lh), k: 0.44)
             } else if rows[s[0]].kind == "wear" {
                 InvWear3D(id: rows[s[0]].id, at: invAt(s, cw, lh), big: s[0] == sel)
             } else if rows[s[0]].kind == "tool" {

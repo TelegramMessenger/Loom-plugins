@@ -375,7 +375,7 @@ export func farmRouteTick(f, pos) = f.walking == true && count(f.route ?? []) > 
 export func farmPlotHealth(pl, t) = pl == nil || pl.crop == nil || (pl.health == nil && count(pl.problems ?? []) == 0 && pl.overripeAt == nil) ? nil : ["hp": clamp(pl.health ?? 1, 0, 1), "lines": slice(map(pl.problems ?? [], p => farmProblemLine(p, t)) + farmRotLine(pl, t), 0, 3)]
 func farmNextAt(p, t) = minBy(filter([p.graceUntil, p.slowsFrom, p.dmgFrom, p.pausesFrom, p.wiltAt, p.deathAt], x => x != nil && x > t), x => x)
 func farmProblemLine(p, t) = farmProblemLine1(p, t, farmNextAt(p, t), (p.lost ?? 0) > 0 || t >= (p.graceUntil ?? 99999999999999))
-func farmProblemLine1(p, t, nx, harming) = nx != nil ? [l10n("Farm.Health.In", l10n("Farm.Health.Kind." + p.kind), farmLeft(nx - t)), harming ? "bad" : (nx - t < 600000 ? "warn" : "dim")] : [l10n("Farm.Health.Now", l10n("Farm.Health.Kind." + p.kind)), "bad"]
+func farmProblemLine1(p, t, nx, harming) = nx != nil ? [l10n("Farm.Health.In", l10n("Farm.Health.Kind." + p.kind), farmLeft(nx - t)), harming ? "bad" : (nx - t < 600000 ? "warn" : "dim")] : [l10n("Farm.Health.Now", l10n("Farm.Health.Kind." + p.kind)), "bad", "now"]
 func farmRotLine(pl, t) = pl.rotAt == nil || pl.overripeAt == nil || farmStageOf(pl, t) != "ripe" ? [] : (t >= pl.overripeAt ? [[l10n("Farm.Health.Rotting", str(pl.rotting ?? 0)), "bad"]] : (pl.overripeAt - t < 3 * 3600000 ? [[l10n("Farm.Health.Rots", farmLeft(pl.overripeAt - t)), pl.overripeAt - t < 1800000 ? "warn" : "dim"]] : []))
 
 export func farmMenuWord(text) = farmMenuWord1(lower(trim(text)))

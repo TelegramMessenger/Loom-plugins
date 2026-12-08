@@ -25,6 +25,11 @@ export func farmPlot(farm, i) = first(farm?.plots ?? [], x => x.index == i)
 export func farmStageOf(pl, t) = pl == nil || pl.crop == nil ? "empty" : pl.stage == "withered" ? "withered" : t >= pl.ripeAt ? "ripe" : farmStages[clamp(floor(5 * (t - pl.plantedAt) / max(1, pl.ripeAt - pl.plantedAt)), 0, 4)]
 export func farmProgress(pl, t) = pl == nil || pl.crop == nil ? 0 : clamp((t - pl.plantedAt) / max(1, pl.ripeAt - pl.plantedAt), 0, 1)
 export func farmTroubles(pl) = pl == nil ? 0 : (pl.weeds ?? 0) + (pl.bugs ?? 0) + (pl.dry ? 1 : 0)
+export let farmUpkeepBars = ["", "▮▯▯▯", "▮▮▯▯", "▮▮▮▯", "▮▮▮▮"]
+export let farmUpkeepColors = ["#9AA4B2", "#8CD07A", "#E8E0C8", "#FFB547", "#FF6A5A"]
+export func farmUpkeepOf(f, pl) = pl == nil || pl.crop == nil ? nil : (pl.upkeep ?? farmCrop(f, pl.crop)?.upkeep)
+export func farmUpkeepText(u) = u == nil ? "" : l10n("Farm.Upkeep.Line", l10n("Farm.Upkeep." + str(u)), farmUpkeepBars[u] ?? "")
+export func farmFixHint(pl) = pl == nil ? "" : (pl.dry ? l10n("Farm.Fix.dry") : ((pl.weeds ?? 0) > 0 ? l10n("Farm.Fix.weed") : ((pl.bugs ?? 0) > 0 ? l10n("Farm.Fix.bug") : "")))
 export func farmLevelOf(exp, levels) = max(1, count(filter(levels, x => exp >= x)))
 export func farmNextExp(level, levels) = levels[level] ?? (last(levels) ?? 0)
 export func farmLevelBase(level, levels) = levels[level - 1] ?? 0

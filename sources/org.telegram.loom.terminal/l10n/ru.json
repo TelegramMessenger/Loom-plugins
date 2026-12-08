@@ -662,6 +662,10 @@
 "Farm.Live.TitleHome":"НА ТВОЕЙ ФЕРМЕ %@",
 "Farm.Live.TitleVisit":"СЕЙЧАС ЗДЕСЬ %@",
 "Farm.News.raidFailed":"%1$@ пытался ограбить тебя и сбежал",
+"Farm.News.referralJoined": "%1$@ пришёл на ферму по твоему приглашению",
+"Farm.News.referralQualified": "%1$@ стал настоящим фермером по твоему приглашению (приведено фермеров: %2$@)",
+"Farm.News.repaired": "%1$@ починил повреждённые грядки на твоей ферме: %2$@",
+"Farm.News.weekly": "недельный топ: ты занял #%2$@ место и получил приз",
 "Farm.News.gift":"%1$@ оставил тебе %2$@ %3$@ %4$@",
 "Farm.Live.Doing.idle":"осматривается",
 "Farm.Live.Doing.walk":"идёт",
@@ -1218,5 +1222,14 @@
 "Farm.Decor.fertilizer:c":"Удобрение C",
 "Farm.Decor.fertilizer:b":"Удобрение B",
 "Farm.Decor.fertilizer:a":"Удобрение A",
-"Farm.Decor.fertilizer:s":"Удобрение S"
+"Farm.Decor.fertilizer:s":"Удобрение S",
+"Farm.Upkeep.Label":"уход",
+"Farm.Upkeep.1":"лёгкий",
+"Farm.Upkeep.2":"средний",
+"Farm.Upkeep.3":"высокий",
+"Farm.Upkeep.4":"экстрим",
+"Farm.Upkeep.Line":"уход %1$@ %2$@",
+"Farm.Fix.dry":"Сохнет: возьмите лейку",
+"Farm.Fix.weed":"Сорняки: возьмите мотыгу",
+"Farm.Fix.bug":"Жуки: возьмите опрыскиватель"
 }

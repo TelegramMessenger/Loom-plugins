@@ -773,7 +773,7 @@ on change(name) {
     if name == "radarNow" && radarOn { radarStepNow() }
     if name == "farmNow" && farmOn && farmDayDue(farm, farmNow) { emit("farmFx", farmDayTick(farm, farmNow)) }
     if name == "farmNow" && farmOn { emit("farmFx", [...farmSecond(farm.walking == true ? [...farm, "pos": farmPos] : farm, farmNow), "tick": true]) }
-    if name == "g3Ms" && screenMode == "farm" { let dt = g3pm < 0 || g3Ms < g3pm ? 0.033 : clamp((g3Ms - g3pm) / 1000, 0, 0.1); g3pm = g3Ms; g3t = g3d.time() ?? (g3t + dt); let nc = f3Frame(g3f, dt, g3t); if nc != g3f { g3f = nc } }
+    if name == "g3Ms" && screenMode == "farm" { let dt = g3pm < 0 || g3Ms < g3pm ? 0.033 : clamp((g3Ms - g3pm) / 1000, 0, 0.1); g3pm = g3Ms; g3t = g3d.time() ?? (g3t + dt); let nc = f3Frame(g3f, dt, g3t); if nc != g3f { g3f = nc }; if (g3.dDur ?? 0) > 0 && g3t > g3.dT0 + g3.dDur + 0.6 && g3.dKick != g3.dT0 { g3 = [...g3, "dKick": g3.dT0]; emit("g3leg", "d", g3.dseq) }; if g3.walking && (g3.legDur ?? 0) > 0 && g3t > g3.legT0 + g3.legDur + 0.6 && g3.fKick != g3.legT0 { g3 = [...g3, "fKick": g3.legT0]; emit("g3leg", "f", g3.wseq) } }
     if name == "farmBootK" && farmBooting { farmBootTick() }
     if name == "farmPos" && farmOn && count(farm.route ?? []) > 0 { emit("farmFx", farmRouteTick(farm, farmPos)) }
     if name == "farmNow" && shot && farmNow > shotUntil { shot = false; farm = farmShareFallback(farm) }

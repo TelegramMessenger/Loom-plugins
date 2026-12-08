@@ -662,6 +662,10 @@
 "Farm.Live.TitleHome":"ON YOUR FARM %@",
 "Farm.Live.TitleVisit":"HERE NOW %@",
 "Farm.News.raidFailed":"%1$@ tried to raid you and ran off",
+"Farm.News.referralJoined": "%1$@ joined the farm from your invite",
+"Farm.News.referralQualified": "%1$@ became a real farmer thanks to your invite (farmers you brought: %2$@)",
+"Farm.News.repaired": "%1$@ repaired %2$@ damaged beds on your farm",
+"Farm.News.weekly": "weekly top: you finished #%2$@ and won a prize",
 "Farm.News.gift":"%1$@ left you %2$@ %3$@ %4$@",
 "Farm.Live.Doing.idle":"looking around",
 "Farm.Live.Doing.walk":"walking",
@@ -1191,5 +1195,14 @@
 "Farm.Decor.fertilizer:c":"Fertilizer C",
 "Farm.Decor.fertilizer:b":"Fertilizer B",
 "Farm.Decor.fertilizer:a":"Fertilizer A",
-"Farm.Decor.fertilizer:s":"Fertilizer S"
+"Farm.Decor.fertilizer:s":"Fertilizer S",
+"Farm.Upkeep.Label":"upkeep",
+"Farm.Upkeep.1":"low",
+"Farm.Upkeep.2":"medium",
+"Farm.Upkeep.3":"high",
+"Farm.Upkeep.4":"extreme",
+"Farm.Upkeep.Line":"upkeep %1$@ %2$@",
+"Farm.Fix.dry":"Thirsty: take the Watering can",
+"Farm.Fix.weed":"Weeds: take the Hoe",
+"Farm.Fix.bug":"Bugs: take the Sprayer"
 }

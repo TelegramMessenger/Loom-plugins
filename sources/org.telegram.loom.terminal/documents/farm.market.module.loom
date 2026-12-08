@@ -1,0 +1,58 @@
+import "./farm.core.module.loom"
+import "./farm.tui.module.loom"
+import "./farm.tools.module.loom"
+import "./farm.clothes.module.loom"
+
+export let invTabs = ["all", "tools", "seeds", "crops", "items", "decor", "clothes"]
+export let invItemArt = ["fertilizer": ["\\v/", "[F]"], "dogFood": ["(_)", "~o~"], "fireworks": ["*.*", "/|\\"]]
+export let mkSorts = ["price", "e", "new"]
+export let mkGradeIds = ["", "d", "c", "b", "a", "s"]
+export let mkMinEs = [0, 4, 7, 10, 13]
+let mkTint = ["gold": "#FFD45E", "err": "#FF8A70", "leaf": "#9AD67E", "bright": "#F4E6C4", "alt": "#D8A878"]
+let mkGold = "#F2C46A"
+
+export func mkCfg(f) = f.catalog?.market ?? ["fee": 2, "feeMin": 10, "tax": 8, "hours": 48, "maxListings": 10, "bagCap": 20, "priceMin": 0.2, "priceMax": 5, "pageSize": 20]
+export func mkOn(f) = ftOn(f) && f.catalog?.market != nil
+export func mkQ(f) = f.mkt?.q ?? ["sort": "price", "page": 0]
+export func mkCall(q) = ["kind": "call", "name": "market", "input": [...(q.kind != nil ? ["kind": q.kind] : [:]), ...(q.grade != nil ? ["grade": q.grade] : [:]), ...((q.minE ?? 0) > 0 ? ["minE": q.minE] : [:]), "sort": q.sort ?? "price", "page": q.page ?? 0]]
+export func mkAct(input) = ["kind": "call", "name": "act", "input": input]
+export func mkGot(f, r) = [...f, "me": f.me == nil ? nil : [...f.me, "coins": r.coins ?? f.me.coins, "bag": r.bag ?? f.me.bag], "mkt": [...(f.mkt ?? [:]), "list": r.listings ?? [], "mine": r.mine ?? [], "total": r.total ?? count(r.listings ?? []), "page": r.page ?? 0, "size": r.pageSize ?? mkCfg(f).pageSize]]
+export func mkRef(f, t) = ftGrade(f, t.g).price + ftGrade(f, t.g).scroll * (t.e ?? 0) * 2
+export func mkLo(f, t) = floor(mkCfg(f).priceMin * mkRef(f, t))
+export func mkHi(f, t) = floor(mkCfg(f).priceMax * mkRef(f, t))
+export func mkFee(f, p) = max(mkCfg(f).feeMin, round(p * mkCfg(f).fee / 100))
+export func mkNet(f, p) = p - round(p * mkCfg(f).tax / 100)
+export func mkPages(f) = max(1, ceil((f.mkt?.total ?? 0) / max(1, f.mkt?.size ?? 20)))
+export func mkToolStats(f, t) = join(map(ftStats(f, t.kind), s => ftStatName(s[0]) + " " + ftVal(s[1], ftStatAt(s[1], ftGi(f, t.g), t.e ?? 0))), " · ")
+export func mkErr(code, action, text) = code == nil ? text : farmTr("Farm.Err." + code + "." + action, farmTr("Farm.Err." + code, text))
+func mkRow(key, text, c, a, perk, btns) = ["key": key, "text": text, "c": c, "act": "", "a": a, "perk": perk, "locked": false, "btns": btns]
+func mkLine(f, t, who, price) = padEnd(tuiToolMini[t.kind] ?? "?", 4) + padEnd(ftTag(t.g, t.e ?? 0), 6) + farmFit(ftName(t.kind), 14) + farmFit(who, 13) + padStart("¥" + farmGrouped(price), 10)
+func mkCycle(list, v) = list[(max(0, findIndex(list, x => x == v)) + 1) % count(list)]
+
+export func mkTabs(f) = ["browse", "mine"] + (f.mkt?.sell != nil ? ["sell"] : [])
+export func mkHead(f) = f.tab == "sell" ? "" : padEnd("", 4) + padEnd(l10n("Farm.Mkt.H.Grade"), 6) + farmFit(l10n("Farm.Mkt.H.Tool"), 14) + farmFit(l10n(f.tab == "mine" ? "Farm.Mkt.H.State" : "Farm.Mkt.H.Seller"), 13) + padStart(l10n("Farm.Shop.Price"), 10)
+export func mkFoot(f) = l10n("Farm.Mkt.Foot", farmGrouped(f.me?.coins ?? 0), str(count(f.me?.bag ?? [])), str(mkCfg(f).bagCap), str(mkCfg(f).tax))
+export func mkRows(f, t) = f.tab == "mine" ? mkMineRows(f, t) : f.tab == "sell" ? mkSellRows(f, first(f.me?.bag ?? [], x => x.uid == f.mkt?.sell)) : mkBrowseRows(f, t)
+func mkFilterText(q) = l10n("Farm.Mkt.Filter", q.kind == nil ? l10n("Farm.Mkt.Any") : ftName(q.kind), q.grade == nil ? l10n("Farm.Mkt.Any") : upper(q.grade), "+" + str(q.minE ?? 0), l10n("Farm.Mkt.Sort." + (q.sort ?? "price")))
+func mkBrowseRows(f, t) = [mkRow("flt", mkFilterText(mkQ(f)), mkGold, nil, "", [["Farm.Mkt.BtnTool", "forgeMkt", "kind"], ["Farm.Mkt.BtnGrade", "forgeMkt", "grade"], ["Farm.Mkt.BtnE", "forgeMkt", "minE"], ["Farm.Mkt.BtnSort", "forgeMkt", "sort"]])] + (count(f.mkt?.list ?? []) == 0 ? [mkRow("none", l10n(f.mkt == nil ? "Farm.Loading" : "Farm.Mkt.Empty"), "#7E6C4E", nil, "", nil)] : map(f.mkt.list, l => mkRow("l" + str(l.id), mkLine(f, l, l.seller?.name ?? "?", l.price), ftColor(f, l.g), l.id, mkBuyPerk(f, l, t), l.seller?.id == f.me?.id ? nil : [[l10n("Farm.Mkt.Buy", "¥" + farmGrouped(l.price)), "forgeMktBuy", [l.id, l.price]]]))) + (mkPages(f) > 1 ? [mkRow("pg", l10n("Farm.Mkt.Page", str((f.mkt?.page ?? 0) + 1), str(mkPages(f))), mkGold, nil, "", [["◂", "forgeMkt", "prev"], ["▸", "forgeMkt", "next"]])] : [])
+func mkBuyPerk(f, l, t) = mkToolStats(f, l) + " · " + l10n("Farm.Lv", str(ftGrade(f, l.g).level)) + " · " + (l.seller?.id == f.me?.id ? l10n("Farm.Mkt.Yours") : (f.me?.coins ?? 0) < l.price ? l10n("Farm.Mkt.Short", farmGrouped(l.price - (f.me?.coins ?? 0))) : l10n("Farm.Mkt.After", farmGrouped((f.me?.coins ?? 0) - l.price)))
+func mkMineRows(f, t) = count(f.mkt?.mine ?? []) == 0 ? [mkRow("none", l10n("Farm.Mkt.NoLots"), "#7E6C4E", nil, "", nil)] : map(f.mkt.mine, l => mkRow("m" + str(l.id), mkLine(f, l, l10n("Farm.Mkt.St." + (l.status ?? "open")), l.price), ftColor(f, l.g), l.id, l10n("Farm.Mkt.MinePerk", farmLeft(max(0, (l.expiresAt ?? t) - t)), farmGrouped(mkNet(f, l.price)), farmGrouped(l.fee ?? mkFee(f, l.price))), l.status == "open" || l.status == "expired" ? [[l.status == "open" ? "Farm.Mkt.Cancel" : "Farm.Mkt.TakeBack", "forgeMktCancel", l.id]] : nil))
+func mkSellRows(f, tool) = tool == nil ? [mkRow("gone", l10n("Farm.Mkt.SellNone"), "#7E6C4E", nil, "", nil)] : mkSellRows1(f, tool, clamp(f.mkt?.price ?? mkRef(f, tool), mkLo(f, tool), mkHi(f, tool)))
+func mkSellRows1(f, tool, p) = [mkRow("price", l10n("Farm.Mkt.Price", ftTag(tool.g, tool.e) + " " + ftName(tool.kind), "¥" + farmGrouped(p)), ftColor(f, tool.g), nil, l10n("Farm.Mkt.Preview", farmGrouped(mkFee(f, p)), farmGrouped(p - mkNet(f, p)), farmGrouped(mkNet(f, p)), farmGrouped(mkLo(f, tool)), farmGrouped(mkHi(f, tool))), [["−10%", "forgeMktPrice", "dn"], ["+10%", "forgeMktPrice", "up"], ["×½", "forgeMktPrice", "half"], ["×1", "forgeMktPrice", "ref"], ["×2", "forgeMktPrice", "dbl"]]), mkRow("list", l10n("Farm.Mkt.ListFor", "¥" + farmGrouped(p)), mkGold, nil, l10n("Farm.Mkt.ListPerk", farmGrouped(mkFee(f, p)), str(mkCfg(f).hours)), [[l10n("Farm.Mkt.List"), "forgeMktList", [tool.uid, p]]])]
+export func mkSetPrice(f, p) = [...f, "mkt": [...(f.mkt ?? [:]), "price": max(1, floor(p))], "sel": 0]
+export func mkPriceOp(f, op) = mkPriceOp1(f, first(f.me?.bag ?? [], x => x.uid == f.mkt?.sell), op)
+func mkPriceOp1(f, tool, op) = tool == nil ? f : mkSetPrice(f, clamp(op == "ref" ? mkRef(f, tool) : op == "half" ? mkRef(f, tool) * 0.5 : op == "dbl" ? mkRef(f, tool) * 2 : (f.mkt?.price ?? mkRef(f, tool)) * (op == "up" ? 1.1 : 0.9), mkLo(f, tool), mkHi(f, tool)))
+export func mkFilter(q, op) = op == "kind" ? [...q, "kind": mkCycle([nil] + ftKindsAll, q.kind), "page": 0] : op == "grade" ? [...q, "grade": mkCycle(mkGradeIds, q.grade ?? "") == "" ? nil : mkCycle(mkGradeIds, q.grade ?? ""), "page": 0] : op == "minE" ? [...q, "minE": mkCycle(mkMinEs, q.minE ?? 0), "page": 0] : op == "sort" ? [...q, "sort": mkCycle(mkSorts, q.sort ?? "price"), "page": 0] : op == "next" ? [...q, "page": (q.page ?? 0) + 1] : op == "prev" ? [...q, "page": max(0, (q.page ?? 0) - 1)] : q
+export func mkGearRows(f) = map(f.top ?? [], c => ["key": str(c.id), "text": padStart("#" + str(c.rank), 4) + " " + farmFit(farmHandle(c), 15) + padStart(farmGrouped(c.gear?.score ?? c.value ?? 0), 8) + "  " + (c.gear?.best == nil ? "" : ftTag(c.gear.best.g, c.gear.best.e) + " " + ftName(c.gear.best.kind)), "c": c.gear?.best == nil ? "#C2A97C" : ftColor(f, c.gear.best.g), "act": "visit", "a": c.id, "perk": "", "locked": false])
+
+export func invTab(f) = contains(invTabs, f.tab) ? f.tab : "all"
+func invCell(key, kind, id, n, extra) = [...extra, "key": key, "kind": kind, "id": id, "n": n, "text": id, "c": "#F4E6C4", "act": "", "a": nil, "perk": "", "locked": false]
+export func invEquip(f) = map(ftKinds(f), k => invCell("eq:" + k, "tool", k, 1, [...(ftOwn(f, k) ?? [:]), "on": true, "empty": ftOwn(f, k) == nil]))
+func invCount(d, kind, pre) = map(filter(keys(d ?? [:]), id => (d[id] ?? 0) > 0), id => invCell(pre + id, kind, id, d[id], [:]))
+export func invCells(f, tab) = (tab == "all" || tab == "tools" ? map(sortBy(f.me?.bag ?? [], t => t.kind + str(9 - ftGi(f, t.g)) + padStart(str(99 - (t.e ?? 0)), 2, "0")), t => invCell("t:" + t.uid, "tool", t.kind, 1, [...t, "on": false])) : []) + (tab == "all" || tab == "seeds" ? invCount(f.me?.inventory?.seeds, "seed", "s:") : []) + (tab == "all" || tab == "crops" ? invCount(f.me?.inventory?.barn, "crop", "c:") : []) + (tab == "all" || tab == "items" ? invCount(f.me?.inventory?.items, "item", "i:") : []) + (tab == "all" || tab == "decor" ? invCount(f.me?.inventory?.decor, "decor", "d:") : []) + (tab == "all" || tab == "clothes" ? fcInvCells(f) : [])
+export func invRows(f) = invEquip(f) + invCells(f, invTab(f))
+export func invArt(f, c) = c.kind == "wear" ? ["[^]", "~#~"] : c.kind == "tool" ? (c.empty == true ? tuiToolArt.empty : tuiToolArt[c.id] ?? ["?", ""]) : c.kind == "seed" ? [".:.", "(" + (farmFruit[c.id] ?? "*") + ")"] : c.kind == "crop" ? ["\\|/", padEnd("", 3, farmFruit[c.id] ?? "*")] : c.kind == "item" ? invItemArt[c.id] ?? ["[+]", ""] : ["{*}", farmFitT(farmDecorName(c.id, first(f.catalog?.decor ?? [], d => d.id == c.id)?.name), 6)]
+export func invInk(f, c) = c.kind == "wear" ? fcInk : c.kind == "tool" ? (c.empty == true ? "#7E6C4E" : ftColor(f, c.g)) : c.kind == "seed" ? "#9AD67E" : c.kind == "crop" ? mkTint[farmTint[c.id] ?? "bright"] ?? "#F4E6C4" : c.kind == "item" ? "#FFD45E" : "#C8A8F0"
+export func invName(f, c) = c.kind == "wear" ? fcName(f, c.id) : c.kind == "tool" ? ftName(c.id) : c.kind == "seed" ? l10n("Farm.Inv.Seed", farmCropName(f, c.id)) : c.kind == "crop" ? farmCropName(f, c.id) : c.kind == "item" ? farmTr("Farm.Gift.Item." + c.id, farmDecorName(c.id, first(f.catalog?.items ?? [], it => it.id == c.id)?.name)) : farmDecorName(c.id, first(f.catalog?.decor ?? [], d => d.id == c.id)?.name)
+export func invInfo(f, c) = c.kind == "wear" ? fcInvInfo(f, c) : c.kind == "tool" ? (c.empty == true ? [l10n("Farm.Inv.Empty")] : [(c.on ? l10n("Farm.Inv.InHand") + " · " : "") + ftGrade(f, c.g).name + " +" + str(c.e ?? 0), mkToolStats(f, ["kind": c.id, "g": c.g, "e": c.e ?? 0])]) : c.kind == "seed" ? [l10n("Farm.Inv.Have", str(c.n)), l10n("Farm.Shop.CropPerk", farmLeft((farmCrop(f, c.id)?.growMinutes ?? 0) * 60000), str(farmCrop(f, c.id)?.yield ?? 0), str(farmCrop(f, c.id)?.sellPrice ?? 0))] : c.kind == "crop" ? [l10n("Farm.Inv.Have", str(c.n)), l10n("Farm.Inv.Worth", farmGrouped((farmCrop(f, c.id)?.sellPrice ?? 0) * c.n))] : c.kind == "item" ? [l10n("Farm.Inv.Have", str(c.n)), first(f.catalog?.items ?? [], it => it.id == c.id)?.perk ?? ""] : [l10n("Farm.Inv.Stored", str(c.n)), l10n("Farm.Flavor." + (first(split(c.id, ":")) ?? c.id))]
+export func invActs(f, c) = c == nil ? [] : c.kind == "wear" ? fcInvActs(f, c) : c.kind == "tool" ? (c.empty == true ? [["Farm.Inv.GetFree", "forgeShop", nil]] : c.g == "ng" ? (c.on ? [] : [["Farm.Inv.Equip", "forgeEquip", c.uid]]) : c.on ? [["Farm.Inv.Enchant", "forgeOpenUid", c.uid ?? "eq:" + c.id]] : [["Farm.Inv.Equip", "forgeEquip", c.uid], ["Farm.Inv.Enchant", "forgeOpenUid", c.uid], ["Farm.Inv.Sell", "forgeSellUid", c.uid]]) : c.kind == "seed" ? [["Farm.Inv.Plant", "forgePlant", c.id]] : c.kind == "crop" ? [["Farm.Inv.SellCrop", "forgeBarn", c.id]] : c.kind == "item" ? (c.id == "dogFood" && f.me?.dog != nil ? [["Farm.Inv.Feed", "feedDog", nil]] : c.id == "fertilizer" ? [["Farm.Inv.Fert", "forgeFert", nil]] : []) : [["Farm.Inv.Place", "place", c.id]]

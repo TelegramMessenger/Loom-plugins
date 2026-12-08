@@ -1,0 +1,15 @@
+export let f3CropColor = ["carrot": "#e8742c", "radish": "#f4efe4", "corn": "#f0c840", "tomato": "#d63a2a", "ghostpepper": "#e85a2a", "berrybox": "#c8304a", "strawberry": "#d63a3a", "sakura": "#f2a7bd", "rose": "#c8304a",
+    "rainlily": "#f2c8d8", "moonflower": "#e8e8ff", "skullflower": "#f4efe4", "peach": "#f3a07a", "goldenapple": "#f0c840", "starfruit": "#f4d860", "dragonfruit": "#e0488a", "potato": "#b08a5a",
+    "agaric": "#c8302a", "madpumpkin": "#e2832a", "pumpkin": "#e2832a", "watermelon": "#5a9a3a", "stormmelon": "#6a7ab0", "eggplant": "#5a2d6e", "sunflower": "#f0c840", "grapes": "#6a3a8e"]
+export let f3CropIcon = ["carrot": "+carrot", "radish": "+radish", "corn": "+corn", "tomato": "+tomato", "peach": "+peach", "potato": "+potato", "agaric": "+agaric", "sakura": "+sakura", "sunflower": "+sunflower"]
+export let f3DogSpots = [[-5.0, -3.6], [-8.6, -1.4], [-2.6, -1.6], [6.0, 0.6], [99, 99], [-4.2, 6.0], [3.2, -5.4]]
+export let f3Ripples = [[1.6, 0.8], [-1.8, -0.6], [0.4, -1.4]]
+export let f3LeafColors = ["#c0392b", "#e0603a", "#9e2a26", "#f2a7bd"]
+export let f3Flowers = [[-6.4, 8.8], [6.8, 9.6], [-15.4, 1.6]]
+export func f3Norm(v) = [v[0] / sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), v[1] / sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), v[2] / sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])]
+export func f3Cross(a, b) = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+export func f3Dot(a, b) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export func f3Sub(a, b) = [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+export func f3ProjectWith(d, f, r, u, th, w, h) = f3Dot(d, f) <= 0.1 ? [-999, -999] : [w / 2 + f3Dot(d, r) / (f3Dot(d, f) * th * w / max(1, h)) * w / 2, h / 2 - f3Dot(d, u) / (f3Dot(d, f) * th) * h / 2]
+export func f3Project(p, eye, target, fov, w, h) = f3ProjectWith(f3Sub(p, eye), f3Norm(f3Sub(target, eye)), f3Norm(f3Cross(f3Norm(f3Sub(target, eye)), [0, 1, 0])), f3Cross(f3Norm(f3Cross(f3Norm(f3Sub(target, eye)), [0, 1, 0])), f3Norm(f3Sub(target, eye))), tan(fov * 0.5 * 0.017453), w, h)
+export let f3Shafts = [[-1.5, -12.5], [10.5, -14.5], [-17.5, -10.5]]

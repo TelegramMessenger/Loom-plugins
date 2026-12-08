@@ -1,0 +1,195 @@
+import "./farm.core.module.loom"
+import "./farm.logic.module.loom"
+import "./farm3d.layout.module.loom"
+import "./farm.tui.module.loom"
+
+export func f3TagW(top, on, name) = max(count(name) + 4, on ? count(top) + 4 : 0) * 6.2 + 6
+export component F3Tag(top, on, name, y, cy, cp, bright, k = 1) {
+    Panel3D(.layers, width: f3TagW(top, on, name) / 36.4 * k, depth: .front) {
+        VStack(spacing: 1, alignment: .center) {
+            if on {
+                Text(startsWith(top, "[") ? top : "( " + top + " )").font(size: 10, weight: .heavy).monospaced().color(top == "WOOF!" || startsWith(top, "[") ? farmTui.amber : farmTui.ink).lineLimit(1).padding(h: 2, v: 1).background("#0D0A06E6")
+            }
+            Text("[ " + name + " ]").font(size: 10, weight: .heavy).monospaced().color(bright ? farmTui.amber : farmTui.ink).lineLimit(1).padding(h: 2, v: 1).background("#0D0A06E6")
+        }.frame(width: f3TagW(top, on, name))
+    }.position([0, y, 0]).rotation([0 - cp, cy, 0])
+}
+
+func f3LookCol(item, look) = look == "bad" ? "#ff7a64" : (look == "ghost" ? "#b8c8d2" : (look == "moving" ? "#7a8690" : f3Tint3(item)))
+func f3LookInk(look, hov) = look == "" ? (hov ? 3.4 : 2.4) : (look == "moving" ? 1.1 : 2.0)
+func f3LookFill(look, hov) = look == "" ? (hov ? 0.45 : 0.32) : 0.08
+
+export component F3Item(it, look, hov, wind, wx, wz, n = 0) {
+    let parts = f3PartsFor(it)
+    let ks = f3KitScale(it, parts)
+    let col = f3LookCol(it.item, look)
+    let ink = f3LookInk(look, hov)
+    let fill = f3LookFill(look, hov)
+    let shade = look == ""
+    Group {
+        for k in range(count(parts)) key k {
+            let q = parts[k]
+            if q[0] == "" {
+                Mesh(.box).size([q[3][0] * ks, q[3][1] * ks, q[3][2] * ks]).position([q[2][0] * ks, q[2][1] * ks, q[2][2] * ks]).material(.glyphs(shade ? "#b08a5c" : col, alphabet: q[4], scale: 0.4, ink: shade ? 3 : ink, fill: shade ? 0.6 : fill)).castShadow(shade).receiveShadow(shade)
+            } else if q[5] == "leaves" {
+                Model(q[0]).part(q[1]).position([q[2][0] * ks, q[2][1] * ks, q[2][2] * ks]).scale(q[3] * ks).material(.glyphs(col, alphabet: (f3LeafSpec[q[4]] ?? ["*#*"])[0], scale: n > 0.5 ? 0.6 : 0.36, ink: shade ? (f3LeafSpec[q[4]] ?? ["", 2.4, 1.1])[1] + ((f3LeafSpec[q[4]] ?? ["", 2.4, 1.1])[2] - (f3LeafSpec[q[4]] ?? ["", 2.4, 1.1])[1]) * n : ink, fill: f3DayFill(shade ? 0.3 - 0.1 * n : fill, n), cutout: 0.35 + 0.1 * n, live: ["rate": 0, "wind": shade ? 0.3 : 0, "motion": shade ? 0.6 : 0, "light": shade ? 0.5 : 0])).play("sway.all", loop: true, time: (it.x * wx + it.z * wz) * -0.12 + abs(it.x * 0.37 + it.z * 0.11) % 3).speed(0.5 + wind * 0.45).castShadow(shade).receiveShadow(shade)
+            } else if q[5] == "tree" {
+                Model(q[0]).part(q[1]).position([q[2][0] * ks, q[2][1] * ks, q[2][2] * ks]).scale(q[3] * ks).material(.glyphs(col, alphabet: q[4], scale: n > 0.5 ? 0.6 : 0.36, ink: ink, fill: f3DayFill(fill, n), live: ["rate": 0, "wind": shade ? 0.3 : 0, "motion": shade ? 0.6 : 0, "light": shade ? 0.5 : 0])).play("sway.all", loop: true, time: (it.x * wx + it.z * wz) * -0.12 + abs(it.x * 0.37 + it.z * 0.11) % 3).speed(0.5 + wind * 0.45).castShadow(shade).receiveShadow(shade)
+            } else if startsWith(q[5], "clip:") {
+                Model(q[0]).part(q[1]).position([q[2][0] * ks, q[2][1] * ks, q[2][2] * ks]).scale(q[3] * ks).play(substring(q[5], 5), loop: true).material(.glyphs(col, alphabet: q[4], scale: n > 0.5 ? 0.6 : 0.36, ink: ink, fill: f3DayFill(fill, n), live: ["light": shade ? 0.5 : 0, "rate": 0, "motion": 0, "wind": 0])).castShadow(shade).receiveShadow(shade)
+            } else if q[1] == "" {
+                Model(q[0]).position([q[2][0] * ks, q[2][1] * ks, q[2][2] * ks]).scale(q[3] * ks).material(.glyphs(col, alphabet: q[4], weight: "bold", scale: n > 0.5 ? 0.7 : 0.42, ink: ink, fill: f3DayFill(fill, n), live: ["light": shade ? 0.5 : 0, "rate": 0, "motion": 0, "wind": 0])).castShadow(shade).receiveShadow(shade)
+            } else {
+                Model(q[0]).part(q[1]).position([q[2][0] * ks, q[2][1] * ks, q[2][2] * ks]).scale(q[3] * ks).spin(q[5] == "blades" ? [0, 0, 40 + wind * 30] : (q[5] == "water" ? [0, 25, 0] : [0, 0, 0])).material(.glyphs(col, alphabet: q[4], scale: n > 0.5 ? 0.6 : 0.36, ink: ink, fill: f3DayFill(fill, n), live: ["light": shade ? 0.5 : 0, "rate": 0, "motion": 0, "wind": 0])).castShadow(shade && q[5] == "").receiveShadow(shade)
+            }
+        }
+    }.position([it.x, it.y ?? 0, it.z]).rotation([0, it.rot, 0])
+}
+
+export component F3Village(lay, hov, n, wind, wx, wz, moving, clk = 0) {
+    for it in lay + f3Scenery key "it\(it.uid)" {
+        Group {
+            F3Item(it: it, look: str(it.uid) == moving ? "moving" : "", hov: hov == "it\(it.uid)", wind: wind, wx: wx, wz: wz, n: n)
+        }.id("it\(it.uid)").hoverable(str(it.uid) != moving && !startsWith(str(it.uid), "s"))
+    }
+    for fl in f3Wildflowers key "wf\(fl[0])" {
+        GlyphGrass(area: [fl[2], fl[3]], density: 7, glyphs: "*.o*", colors: ["#f2c8d8", "#f4e27a", "#ffffff", "#c8a8f0"], height: 0.3, patches: 0.35, seed: fl[0]).position([fl[0], 0.02, fl[1]]).hoverable(false)
+    }
+    for l in f3Lamps(lay) key "lamp\(l.uid)" {
+        Light(.point, color: "#ffa040", intensity: n > 0.05 + f3LampH(l.uid) * 0.45 ? 1.84 * n * (0.9 + 0.1 * f3LampH1(floor(clk / 2) + f3LampH(l.uid) * 31)) : 0, range: 7).position([l.x, f3Base(l.item) == "toro" ? 1.5 : 2.3, l.z])
+    }
+    for l in filter(lay, it => f3Base(it.item) == "toro") key "lampbox\(l.uid)" {
+        Mesh(.box).size(0.3).position([l.x, 1.38, l.z]).material(.glyphs("#ffce78", alphabet: "#+#*", scale: 0.6, ink: 3, fill: 0.2)).castShadow(false).visible(n > 0.05 + f3LampH(l.uid) * 0.45).hoverable(false)
+    }
+    if n > 0.3 {
+        Particles3D(count: 18, at: [5.4, 5.7, -10.6], area: [0.3, 0.2, 0.3], velocity: [[-0.05, 0.35, -0.05], [0.1, 0.6, 0.1]], wind: 0.5, wander: 0.15, life: [4, 6], glyphs: "~.:", color: ["#8a8f98", "#4a4e58"], size: [0.16, 0.34], farFade: 0.3, seed: 7)
+    }
+}
+func f3LampH(k) = f3LampH1((parseInt(str(k)) ?? 7) * 1.0)
+func f3LampH1(x) = abs(sin(x * 12.9898 + 4.1) * 43758.5453) - floor(abs(sin(x * 12.9898 + 4.1) * 43758.5453))
+
+export component F3Build(f, b, at, lay, ok, wind, tile = "#5c643a", fill = 0.4) {
+    let sz = f3Size(f, b?.sel ?? "", b?.rot ?? 0)
+    Group {
+        Mesh(.box).size([51, 0.02, 34]).position([0, -0.3, -1]).material(.unlit("#0e1216")).castShadow(false).receiveShadow(false).id("bgnd")
+        for k in range(25) key "bt\(k)" {
+            Mesh(.box).size([0.46, 0.02, 0.46]).position([at[0] + (k % 5 - 2) * 0.5, 0.07, at[1] + (floor(k / 5) - 2) * 0.5]).material(.glyphs(tile, alphabet: k == 12 ? "+" : "    .", scale: 0.55, ink: k == 12 ? 4.5 : 3.6, fill: fill)).castShadow(false).receiveShadow(false).id("bt\(k)")
+        }
+        if (b?.sel ?? "") != "" && ok != "WAIT" {
+            Group {
+                F3Item(it: ["uid": "ghost", "item": b.sel, "x": 0, "z": 0, "rot": b.rot], look: ok == "" ? "ghost" : "bad", hov: false, wind: wind, wx: 0, wz: 0)
+                Mesh(.box).size([sz[0], 0.03, sz[1]]).position([0, 0.09, 0]).material(.glyphs(ok == "" ? "#9ee080" : "#ff7a64", alphabet: "+- ", scale: 0.55, ink: 2.6, fill: 0.12)).castShadow(false).receiveShadow(false)
+            }.position([at[0], 0, at[1]]).animation(duration: 0.08, curve: "easeOut").hoverable(false)
+        }
+    }.visible(b != nil)
+}
+
+export let f3BuildKeys = ["r", "q", "e", "escape", "delete", "backspace", "m", "s"]
+export func f3Inv(f) = f.me?.inventory?.decor ?? [:]
+export func f3InvList(f) = filter(map(f.catalog?.decor ?? [], d => d.id), id => (f3Inv(f)[id] ?? 0) > 0)
+export func f3Name(f, item) = farmDecorName(item, f3DecorDef(f, item)?.name ?? farmTr("Farm.Decor." + (first(split(item, ":")) ?? item), item) + farmVariant(item))
+export func f3CanBuild(f) = farmMine(f) && f.me != nil && f3V3(f)
+export func f3Why(f, code) = code == "" ? "" : l10n("Farm.Build.Why." + first(split(code, ":")), f3Name(f, split(code, ":")[1] ?? ""))
+func f3Rots(f, item) = f3DecorDef(f, item)?.rots ?? [0, 90, 180, 270]
+func f3NextRot(f, item, rot, dir) = f3NextRot1(f3Rots(f, item), (rot + (dir > 0 ? 90 : 270)) % 360, dir, 0)
+func f3NextRot1(rots, r, dir, k) = contains(rots, r) || k > 3 ? r : f3NextRot1(rots, (r + (dir > 0 ? 90 : 270)) % 360, dir, k + 1)
+func f3Bld(f, patch) = [...f, "build": [...(f.build ?? ["sel": "", "rot": 0, "uid": "", "menu": ""]), ...patch]]
+func f3Tick(f) = farmSound("breach-key", 0.18, 1.5)
+func f3Buzz(f, code) = farmOut(farmSay([...f, "statusAt": nil], f3Why(f, code), "err"), [farmSound("breach-buzz", 0.22, 1.5)])
+
+export func f3BuildEvent(f, kind, a, b, at, lay) =
+    kind == "toggle" ? (f.build != nil ? farmOut([...f, "build": nil], [farmSound("breach-key", 0.2, 0.9)]) : (f3CanBuild(f) ? farmOut(f3Bld([...f, "view": farmBack(f), "hover": -1, "peek": "", "bubble": nil], [:]), [farmSound("breach-key", 0.24, 1.25)]) : farmOut(farmSay(f, l10n(farmMine(f) ? "Farm.Build.Unavailable" : "Farm.Build.Visiting"), "dim"), []))) :
+    f.build == nil ? farmOut(f, []) :
+    kind == "pick" ? farmOut(f3Bld(f, ["sel": f.build.sel == a && f.build.uid == "" ? "" : a, "uid": "", "menu": "", "rot": f3Rots(f, a)[0] ?? 0, "ga0": at]), [f3Tick(f)]) :
+    kind == "page" ? farmOut(f3Bld(f, ["page": max(0, a ?? 0)]), [f3Tick(f)]) :
+    kind == "key" ? f3BuildKey(f, a, lay) :
+    kind == "click" ? f3BuildClick(f, a, at, lay) :
+    kind == "menu" ? f3MenuAct(f, a, lay) :
+    kind == "buy" ? farmWindow([...f, "tab": "decor", "view": farmBack(f)], "shop") :
+    farmOut(f, [])
+func f3BuildKey(f, name, lay) =
+    name == "escape" ? (f.build.sel != "" ? farmOut(f3Bld(f, ["sel": "", "uid": ""]), [f3Tick(f)]) : (f.build.menu != "" ? farmOut(f3Bld(f, ["menu": ""]), []) : farmOut([...f, "build": nil], [farmSound("breach-key", 0.2, 0.9)]))) :
+    name == "r" || name == "e" || name == "q" ? (f.build.sel != "" ? farmOut(f3Bld(f, ["rot": f3NextRot(f, f.build.sel, f.build.rot, name == "q" ? -1 : 1)]), [f3Tick(f)]) : (f.build.menu != "" ? f3MenuAct(f, "rotate", lay) : farmOut(f, []))) :
+    (name == "delete" || name == "backspace" || name == "s") && f.build.menu != "" ? f3MenuAct(f, "store", lay) :
+    name == "m" && f.build.menu != "" ? f3MenuAct(f, "move", lay) : farmOut(f, [])
+func f3BuildClick(f, id, at, lay) = f.build.sel != "" ? f3Drop(f, f.build.sel, at[0], at[1], f.build.rot, f.build.uid, lay) : (startsWith(id ?? "", "it") && f3ItemOf(lay, f3UidOf(id)) != nil ? farmOut(f3Bld(f, ["menu": f3UidOf(id)]), [f3Tick(f)]) : farmOut(f3Bld(f, ["menu": ""]), []))
+func f3Drop(f, item, x, z, rot, uid, lay) = f3Drop1(f, item, x, z, rot, uid, lay, uid == "" && count(filter(lay, it => !startsWith(str(it.uid), "p"))) >= (f.catalog?.layoutMax ?? 60) ? "LAYOUT_FULL" : (uid == "" && (f3Inv(f)[item] ?? 0) <= 0 ? "NOT_OWNED" : f3Check(f, lay, item, x, z, rot, uid)))
+func f3Drop1(f, item, x, z, rot, uid, lay, code) = code != "" ? f3Buzz(f, code) : (uid == "" ? f3Place(f, item, x, z, rot, lay) : f3Move(f, uid, x, z, rot, lay))
+func f3Place(f, item, x, z, rot, lay) = f3Op([...f3Bld(f, ["sel": (f3Inv(f)[item] ?? 0) > 1 ? item : "", "menu": ""]), "n": f.n + 1], ["action": "place", "item": item, "x": x, "z": z, "rot": rot], lay + [["uid": "p\(f.n + 1)", "item": item, "x": x, "z": z, "rot": rot]], f3Set(f3Inv(f), item, (f3Inv(f)[item] ?? 0) - 1), farmSound("breach-tick", 0.3, 0.8))
+func f3Move(f, uid, x, z, rot, lay) = f3Op(f3Bld(f, ["sel": "", "uid": "", "menu": ""]), ["action": "move", "uid": parseInt(uid) ?? uid, "x": x, "z": z, "rot": rot], map(lay, it => str(it.uid) == uid ? [...it, "x": x, "z": z, "rot": rot] : it), f3Inv(f), farmSound("breach-tick", 0.3, 0.9))
+func f3Op(f, input, lay, inv, sound) = farmOut([...f, "home": [...(f.home ?? [:]), "layout": lay], "me": [...f.me, "inventory": [...(f.me.inventory ?? [:]), "decor": inv]], "bundo": [f.home, f.me, input.action]], [farmAct(input), sound])
+func f3MenuAct(f, what, lay) = f3MenuAct1(f, what, f3ItemOf(lay, f.build.menu), lay)
+func f3MenuAct1(f, what, it, lay) = it == nil ? farmOut(f3Bld(f, ["menu": ""]), []) :
+    what == "move" ? farmOut(f3Bld(f, ["sel": it.item, "uid": str(it.uid), "rot": it.rot, "menu": ""]), [f3Tick(f)]) :
+    what == "rotate" ? f3Drop(f3Bld(f, ["menu": str(it.uid)]), it.item, it.x, it.z, f3NextRot(f, it.item, it.rot, 1), str(it.uid), lay) :
+    what == "store" ? f3Op(f3Bld(f, ["menu": ""]), ["action": "store", "uid": parseInt(str(it.uid)) ?? it.uid], filter(lay, o => str(o.uid) != str(it.uid)), f3Set(f3Inv(f), it.item, (f3Inv(f)[it.item] ?? 0) + 1), farmSound("breach-key", 0.26, 0.7)) :
+    farmOut(f3Bld(f, ["menu": ""]), [])
+export func f3BuildFailed(out, name, input) = name == "act" && input?.action == "pet" ? ["farm": [...out.farm, "status": (out.farm.petSay ?? [out.farm.status])[0], "tone": (out.farm.petSay ?? [0, out.farm.tone])[1]], "fx": []] : name == "act" && contains(["place", "move", "store"], input?.action ?? "") && out.farm.bundo != nil ? ["farm": [...out.farm, "home": out.farm.bundo[0], "me": out.farm.bundo[1], "bundo": nil], "fx": out.fx] : out
+
+func f3Pad(s, n) = count(s) >= n ? s : s + padEnd("", n - count(s))
+export func f3OkAt(f, at, lay) = f.build == nil || f.build.sel == "" ? "" : f.build.ga0 == at ? "WAIT" : (f.build.uid == "" && (f3Inv(f)[f.build.sel] ?? 0) <= 0 ? "NOT_OWNED" : f3Check(f, lay, f.build.sel, at[0], at[1], f.build.rot, f.build.uid))
+export func f3SteerL(st, f, lay) = st.spot != nil && contains(st.spot, "#") ? [...st, "to": f3SpotPos(f, lay, st.spot)] : st
+
+export func f3BarCols(width, lead) = floor((min(820, width - 40 - lead - 70) - 40) / farmTui.cw)
+func f3BarPages(f, inv, cols) = reduce(inv, [[]], (acc, id) => f3PageAdd(f, acc, id, cols - count(l10n("Farm.Build.Buy")) - 14))
+func f3PageAdd(f, acc, id, room) = count(last(acc)) > 0 && sum(last(acc), x => count(f3ChipT(f, x)) + 2) + count(f3ChipT(f, id)) + 2 > room ? acc + [[id]] : slice(acc, 0, count(acc) - 1) + [last(acc) + [id]]
+func f3PageOf(f, pages) = clamp(f.build?.page ?? 0, 0, max(0, count(pages) - 1))
+func f3ChipT(f, id) = farmFitT(f3Name(f, id), 12) + " x" + str(f3Inv(f)[id] ?? 0)
+func f3BarHint(f, ok) = f.build.sel != "" ? (ok == "WAIT" ? "> " + l10n("Farm.Build.HintAim", f3Name(f, f.build.sel)) : ok == "" ? "> " + l10n(f.build.uid != "" ? "Farm.Build.HintMove" : "Farm.Build.HintPlace", f3Name(f, f.build.sel), str(f.build.rot)) : "! " + f3Why(f, ok)) : "> " + l10n(f.build.menu != "" ? "Farm.Build.HintMenu" : "Farm.Build.Hint")
+
+export component FarmBuildBar(f, ok, width, lead = 0) {
+    let cols = f3BarCols(width, lead)
+    let pages = f3BarPages(f, f3InvList(f), cols)
+    let pg = f3PageOf(f, pages)
+    let inv = pages[pg] ?? []
+    TuiCard(win: false) {
+        TuiHead(cols: cols, title: tuiIcon("build") + " " + l10n("Farm.Build.Chip"), win: false, close: "b:toggle", closeId: "farm-build-exit")
+        TuiRow(cols: cols, win: false) {
+            if count(inv) == 0 && f.build.uid == "" {
+                Text(farmFitT(l10n("Farm.Build.Empty"), cols - count(l10n("Farm.Build.Buy")) - 8)).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).color(farmTui.dim)
+            }
+            Text(pg > 0 ? "<" : " ").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(farmTui.amber).padding(h: farmTui.cw / 2).hoverColor(farmTui.hover).cursor(pg > 0 ? "pointingHand" : "arrow").onTap { emit("farm", "b:page", pg - 1, nil) }.id("farm-build-prev")
+            for id in inv key id {
+                Text(f3ChipT(f, id)).font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(tuiOnC(f.build.sel == id && f.build.uid == "", farmTui.ink)).padding(h: farmTui.cw / 2).background(tuiOnBg(f.build.sel == id && f.build.uid == "")).hoverColor(farmTui.hover)
+                    .cursor("pointingHand").onTap { emit("farm", "b:pick", id, nil) }.id("farm-build-" + id)
+                Text("").frame(width: farmTui.cw)
+            }
+            Text(pg < count(pages) - 1 ? ">" : " ").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(farmTui.amber).padding(h: farmTui.cw / 2).hoverColor(farmTui.hover).cursor(pg < count(pages) - 1 ? "pointingHand" : "arrow").onTap { emit("farm", "b:page", pg + 1, nil) }.id("farm-build-next")
+            Spacer()
+            Text("[+] " + l10n("Farm.Build.Buy")).font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(farmTui.amber).hoverColor(farmTui.hover).cursor("pointingHand").onTap { emit("farm", "b:buy", nil, nil) }.id("farm-build-buy")
+        }
+        TuiRow(cols: cols, win: false) {
+            Text(farmFitT(f3BarHint(f, ok), cols)).font(size: farmTui.size, weight: .semibold).monospaced().lineHeight(points: farmTui.lh).color(f.build.sel != "" && ok != "" && ok != "WAIT" ? farmTui.bad : farmTui.dim)
+        }
+        TuiEnd(cols: cols, win: false)
+    }.pressOpacity(1).onTap { emit("farm", "noop", nil, nil) }.id("farm-build-bar")
+}
+
+export component FarmBuildMenu(f, at, lay) {
+    let mi = f3ItemOf(lay, f.build?.menu ?? "")
+    let cols = max(16, count(f3Name(f, mi?.item ?? "")) + 10)
+    TuiCard(win: false) {
+        TuiHead(cols: cols, title: f3Name(f, mi?.item ?? ""), win: false, close: "", closeId: "farm-build-menu-x")
+        for m in [["move", "[M] " + l10n("Farm.Build.Move")], ["rotate", "[R] " + l10n("Farm.Build.Rotate")], ["store", "[S] " + l10n("Farm.Build.Store")]] key m[0] {
+            TuiRow(cols: cols, win: false) {
+                Text(m[1]).font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(farmTui.ink)
+            }.cursor("pointingHand").onTap { emit("farm", "b:menu", m[0], nil) }.id("farm-build-" + m[0])
+        }
+        TuiEnd(cols: cols, win: false)
+    }.offset(x: at[0] + 22, y: at[1] - 84).id("farm-build-menu")
+}
+
+export func f3Outfit(o) = map(filter(o ?? [], x => str(x) != ""), x => startsWith(str(x), "wear.") ? str(x) : "wear." + str(x))
+export func f3WearHide(o) = ["wear.*", "kit.*"] + (contains(o, "wear.neck.longscarf") ? ["body.scarf"] : []) + (contains(o, "wear.legs.hakama") ? ["body.trousers"] : []) + (contains(o, "wear.head.hood") ? ["body.hair"] : []) + (contains(o, "wear.feet.tabi") ? ["body.boots"] : [])
+
+export func f3AwayTitle(t) = first(split(t ?? "", ": ")) ?? ""
+export func f3AwayLines(t) = map(slice(filter(split(substring(t ?? "", min(count(t ?? ""), count(f3AwayTitle(t)) + 2)), "; "), x => x != ""), 0, 4), x => ["kind": contains(x, "crow") ? "crows" : (contains(x, "need care") ? "care" : (contains(x, "start") ? "soon" : "rot")), "text": count(x) > 50 && contains(x, " (") ? first(split(x, " (")) : x])
+
+export func f3DogAwake(f, t) = (farmMine(f) ? f.me?.dog : f.visit?.dog) != nil && ((farmMine(f) ? f.me?.dog : f.visit?.dog).fedUntil ?? 0) >= t && (farmMine(f) ? f.me?.dog : f.visit?.dog).hungry != true
+export func f3CrowCtx(f, g, lay, t, rate) = ["clock": g.clock, "beds": map(filter(farmShown(f)?.plots ?? [], pl => pl.crop != nil), pl => f3BedCenters[pl.index] ?? [0, 0]), "dog": f3DogAwake(f, t), "dpos": [g.dx, g.dz], "fpos": [g.fx, g.fz], "scare": map(filter(lay, it => f3Base(it.item) == "scarecrow" || f3Base(it.item) == "witchhat"), it => [it.x, it.z]), "day": !farmNightOf(f, farmWeatherOf(f, t), t) && farmWeatherOf(f, t)?.kind != "storm", "rate": count(farmShown(f)?.crows ?? []) > 0 ? rate * 0.3 : rate, "t": t, "visits": map(filter(farmShown(f)?.crows ?? [], v => v.at <= t && v.at > t - 60000 && farmStageOf(farmPlot(farmShown(f), v.plot), t) == "ripe"), v => [...v, "at3": f3BedCenters[v.plot] ?? [0, 0]])]
+export func f3IntroNote(f, t) = f3IntroTime(farmWeatherOf(f, t)?.day, t) + " · " + l10n("Farm.Intro.W." + (farmWeatherOf(f, t)?.kind ?? "clear"))
+func f3IntroTime(d, t) = d == nil ? l10n("Farm.Intro.T.day") : (farmDayLight(d, t) < 0.02 ? l10n("Farm.Intro.T.night") : l10n("Farm.Intro.T." + f3IntroPart(farmFrac(farmPhase(d, t) - d.nightTo) / max(0.01, 1 - (d.nightTo - d.nightFrom)))))
+func f3IntroPart(s) = s < 0.1 ? "dawn" : (s < 0.38 ? "morning" : (s < 0.62 ? "midday" : (s < 0.86 ? "afternoon" : (s < 0.96 ? "golden" : "dusk"))))
+
+export func f3LiveCtx(f, g, lay, t) = ["clock": g.clock, "night": farmNightOf(f, farmWeatherOf(f, t), t), "fpos": [g.fx, g.fz], "dpos": [g.dx, g.dz], "coop": f3CoopAt(f, first(lay, it => f3Base(it.item) == "kura")), "blk": f3NavBlocked(f, lay)]
+func f3CoopAt(f, k) = k == nil ? nil : f3FrontOf(f, k)

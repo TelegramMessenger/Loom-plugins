@@ -1,0 +1,609 @@
+import "./farm.core.module.loom"
+import "./farm.art.module.loom"
+import "./farm.chars.module.loom"
+import "./farm.pets.module.loom"
+import "./farm.env.module.loom"
+import "./farm.jp.module.loom"
+import "./farm.jp2.module.loom"
+import "./farm.jp3.module.loom"
+import "./farm.crops.module.loom"
+import "./farm.crops2.module.loom"
+import "./farm.ui.module.loom"
+import "./farm.garden.module.loom"
+
+export let farmCW = 6.02
+export let farmCH = 10
+export let farmWorldRows = 62
+export let farmStageCols = 170
+export let farmFX = 74
+export let farmFY = 29
+
+func farmTok(t, pal, keys) = substring(t, 0, 1) == "." ? ["text": substring(t, 1, count(t))] : ["text": substring(t, 1, count(t)), "color": pal[indexOf(keys, substring(t, 0, 1))]]
+func farmToks(s, pal, keys) = map(split(s, "¤"), t => farmTok(t, pal, keys))
+export func farmArt(a) = ["w": a.w, "h": a.h, "up": farmToks(a.up, farmArtPalette, farmArtKeys), "lo": farmToks(a.lo, farmArtPalette, farmArtKeys), "tx": farmToks(a.tx, farmArtPalette, farmArtKeys)]
+func farmJp1(c) = farmJp([...c, "fps": 1, "frames": [c.frames[0]]])
+func farmJp(c) = ["w": c.w, "h": c.h, "fps": c.fps, "frames": map(c.frames, fr => ["fill": farmToks(fr.fill, farmJpPalette, farmJpKeys), "glyph": farmToks(fr.glyph, farmJpPalette, farmJpKeys)])]
+func farmChar(c) = ["w": c.w, "h": c.h, "fps": c.fps, "frames": map(c.frames, fr => ["fill": farmToks(fr.fill, farmCharPalette, farmCharKeys), "glyph": farmToks(fr.glyph, farmCharPalette, farmCharKeys)])]
+
+export let farmFruitColor = ["peach": "#F4A890", "agaric": "#E0604E", "madpumpkin": "#F0A060", "sakura": "#F4BCD0", "berrybox": "#B4A8F0", "rose": "#E8768C", "skullflower": "#DCD6EC", "carrot": "#F2A86C", "radish": "#E890A6", "potato": "#DCC69E", "corn": "#F2DC8C", "tomato": "#EC8674", "eggplant": "#B9A0E0", "pumpkin": "#F2AA62", "strawberry": "#F28E9E", "watermelon": "#A2D6A0", "rainlily": "#C8D8F4", "ghostpepper": "#E8E4F0", "moonflower": "#F4F0D8", "sunflower": "#F6CC4A", "grapes": "#9C7CD0", "stormmelon": "#7CB8C8", "goldenapple": "#F2C24A", "dragonfruit": "#E8609A", "starfruit": "#F4DC6A"]
+
+let farmK = [
+    "sky": color(light: "#F4C27A", dark: "#3A2A3E"),
+    "skyLo": color(light: "#F8DDA8", dark: "#5A3A3A"),
+    "sun": color(light: "#FFE6AE90", dark: "#F4BE6240"),
+    "night": color(light: "#1A2450", dark: "#060A1E"),
+    "rain": color(light: "#5A7A9A", dark: "#8AB8D0"),
+    "rainSky": color(light: "#4A5A70", dark: "#0A1424"),
+    "ground": color(light: "#78824C", dark: "#1F281C"),
+    "far": color(light: "#7E7A5A", dark: "#15141C"),
+    "groundHi": color(light: "#A8A660", dark: "#3A4426"),
+    "groundLo": color(light: "#5E6E42", dark: "#151C16"),
+    "tuftDark": color(light: "#7C7A44", dark: "#3A4426"),
+    "g0": color(light: "#3C5436", dark: "#111A14"),
+    "g1": color(light: "#56703F", dark: "#2A3E2C"),
+    "g2": color(light: "#96AC5C", dark: "#4E6A3C"),
+    "g3": color(light: "#C0C268", dark: "#7C9248"),
+    "g4": color(light: "#F2D47C", dark: "#BCA654"),
+    "tuftMid": color(light: "#C2A85A", dark: "#7C7A3C"),
+    "tuftHi": color(light: "#F0D27A", dark: "#C9A54A"),
+    "flowerA": color(light: "#D8484A", dark: "#C9333A"),
+    "flowerB": color(light: "#D4C8F0", dark: "#9C90C8"),
+    "flowerC": color(light: "#FFF0B0", dark: "#D8C890"),
+    "fog": color(light: "#F2E6D0", dark: "#4A4060"),
+    "shadow": color(light: "#2E3A3060", dark: "#04080A90"),
+    "lamp": color(light: "#FFE6A830", dark: "#FFC86C66"),
+    "lampCore": color(light: "#FFE6A830", dark: "#FFE6A8A0"),
+    "window": color(light: "#FFE6AE40", dark: "#FFD07A66"),
+    "fly": color(light: "#F4BE6200", dark: "#F4BE62"),
+    "sheen": color(light: "#FFFFF038", dark: "#B0E0C818"),
+    "moon": color(light: "#FFFFFF00", dark: "#DDE8F070"),
+    "sparkle": color(light: "#FFFFFF", dark: "#C8E8EC"),
+    "smoke": color(light: "#E4E0EC", dark: "#8C889C"),
+    "vignette": color(light: "#3A444030", dark: "#020608B0"),
+    "label": color(light: "#2A2620", dark: "#EAE4D6"),
+    "labelBg": color(light: "#F4EEDFCC", dark: "#0A0E14B8"),
+    "glow": color(light: "#FFF4C8", dark: "#FFE6A8"),
+    "dry": "#8EC8F0", "weed": "#9CD88A", "bug": "#F08C80", "ripe": "#FFD36E"
+]
+
+func farmHash(i, s) = abs(sin(i * 12.9898 + s * 78.233) * 43758.5453) - floor(abs(sin(i * 12.9898 + s * 78.233) * 43758.5453))
+func farmPattern(n, s, density, glyphs) = join(map(range(n), i => farmHash(i, s) < density ? glyphs[floor(farmHash(i, s + 1) * count(glyphs))] : " "), "")
+func farmField(pat, step, rows, cols) = join(map(range(rows), r => substring(pat + pat + pat, (r * step) % count(pat), (r * step) % count(pat) + cols)), "\n")
+let farmBladeTall = [["/", "¦", "/", "!", "'", "/"], ["¦", "!", "/", "|", "\\", "¦"], ["\\", "¦", "\\", "!", "'", "\\"]]
+let farmBladeShort = [",", "'", "`", "'", "\"", ",", "'"]
+let farmGrassLayers = [["c": "g0", "lit": 0.3, "shade": 0.55, "tall": 0.3, "s": 21, "step": 97], ["c": "g1", "lit": 0.4, "shade": 0.5, "tall": 0.38, "s": 23, "step": 113], ["c": "g2", "lit": 0.45, "shade": 0.3, "tall": 0.48, "s": 25, "step": 71], ["c": "g3", "lit": 0.3, "shade": 0.06, "tall": 0.42, "s": 27, "step": 89], ["c": "g4", "lit": 0.1, "shade": 0.01, "tall": 0.25, "s": 29, "step": 61]]
+func farmBlades(n, s, d, tall, lean) = join(map(range(n), i => farmHash(i, s) >= d ? " " : farmHash(i, s + 2) < tall ? farmBladeTall[lean][floor(farmHash(i, s + 1) * 6)] : farmBladeShort[floor(farmHash(i, s + 1) * 7)]), "")
+func farmGrassRow(lit3, shade3, r, cols, step, cx) {
+    let dy = (r - 51) / 36
+    let half = abs(dy) < 1 ? 118 * sqrt(1 - dy * dy) * (0.86 + farmHash(r, 5) * 0.28) : 0
+    let o = (r * step) % 331
+    let x0 = clamp(round(cx - half), 0, cols)
+    let x1 = clamp(round(cx + half), x0, cols)
+    return substring(shade3, o, o + x0) + substring(lit3, o + x0, o + x1) + substring(shade3, o + x1, o + cols)
+}
+func farmGrass(l, cols, lean) {
+    let lit = farmBlades(331, l.s, l.lit, l.tall, lean)
+    let shade = farmBlades(331, l.s + 40, l.shade, l.tall, lean)
+    return join(map(range(90), r => farmGrassRow(lit + lit + lit, shade + shade + shade, r, cols, l.step, cols / 2 - 13)), "\n")
+}
+let farmPatFlowers = farmPattern(359, 11, 0.0015, ["·", "°"])
+
+func farmA(i) = i % farmCols
+func farmB(i) = floor(i / farmCols)
+export func farmPlotCX(i) = farmFX + farmA(i) * 10 - farmB(i) * 10
+export func farmPlotCY(i) = farmFY + farmA(i) * 3 + farmB(i) * 3 + 2.5
+let farmBedOrder = sortBy(range(farmSlots), i => farmPlotCY(i) * 1000 + farmPlotCX(i))
+export func farmHomeSpot() = [farmFX + 24, farmFY - 3]
+export func farmSpot(walk) = walk >= 0 ? [farmPlotCX(walk) - 7, farmPlotCY(walk) - 1.5] : farmHomeSpot()
+
+export let farmArtN = 82
+export func farmArtPart(a, k) {
+    return k == 0 ? [...a, "jpMinkaTop": farmJp(jp_minka_top)] : k == 1 ? [...a, "jpMinkaBottom": farmJp(jp_minka_bottom)] : k == 2 ? [...a, "jpKura": farmJp(jp_kura)] : k == 3 ? [...a, "jpKennel": farmJp(jp_kennel)] : k == 4 ? [...a, "jpTorii": farmJp(jp_torii)] : k == 5 ? [...a, "jpToro": farmJp(jp_toro)] : k == 6 ? [...a, "jpMapleA": farmJp1(jp_maple_a)] : k == 7 ? [...a, "jpMapleB": farmJp1(jp_maple_b)] : k == 8 ? [...a, "jpGinkgo": farmJp1(jp_ginkgo)] : k == 9 ? [...a, "jpBamboo": farmJp1(jp_bamboo)] : k == 10 ? [...a, "jpPine": farmJp(jp_pine)] : k == 11 ? a : k == 12 ? [...a, "jpSusukiM": farmJp1(jp_susuki_m)] : k == 13 ? [...a, "jpSusukiL": farmJp1(jp_susuki_l)] : k == 14 ? [...a, "jpHiganbana": farmJp1(jp_higanbana)] : k == 15 ? [...a, "jpKoiPond": farmJp(jp_koi_pond)] : k == 16 ? [...a, "jpKoiKohaku": farmJp(jp_koi_kohaku)] : k == 17 ? [...a, "jpKoiGold": farmJp(jp_koi_gold)] : k == 18 ? [...a, "jpRipple": farmJp(jp_ripple)] : k == 19 ? [...a, "jpStones": farmJp(jp_stones)] : k == 20 ? a : k == 21 ? [...a, "jpWell": farmJp(jp_well)] : k == 22 ? a : k == 23 ? [...a, "jpFenceD": farmJp(jp_fence_bamboo_d)] : k == 24 ? [...a, "jpScarecrow": farmJp1(jp_scarecrow)] : k == 25 ? [...a, "jpChime": farmJp1(jp_chime)] : k == 26 ? [...a, "jpMtFar": farmJp(jp_mountains_far)] : k == 27 ? [...a, "jpMtMid": farmJp(jp_mountains_mid)] : k == 28 ? [...a, "jpMtNear": farmJp(jp_mountains_near)] : k == 29 ? [...a, "jpMistA": farmJp(jp_mist_a)] : k == 30 ? [...a, "jpLeafRed": farmJp(jp_leaf_red)] : k == 31 ? [...a, "jpLeafGold": farmJp(jp_leaf_gold)] : k == 32 ? [...a, "jpPetal": farmJp(jp_petal)] : k == 33 ? [...a, "farmBeds": [...(a["farmBeds"] ?? [:]), "empty": farmArt(art_bed_empty)]] : k == 34 ? [...a, "farmBeds": [...(a["farmBeds"] ?? [:]), "planted": farmArt(art_bed_planted)]] : k == 35 ? [...a, "farmBeds": [...(a["farmBeds"] ?? [:]), "dry": farmArt(art_bed_dry)]] : k == 36 ? [...a, "farmBeds": [...(a["farmBeds"] ?? [:]), "locked": farmArt(art_bed_locked)]] : k == 37 ? [...a, "farmBeds": [...(a["farmBeds"] ?? [:]), "sale": farmArt(art_bed_sale)]] : k == 38 ? [...a, "farmBeds": [...(a["farmBeds"] ?? [:]), "withered": farmArt(art_bed_withered)]] : k == 39 ? [...a, "farmSet_base": [...(a["farmSet_base"] ?? [:]), "seed": farmChar(chr_crop_carrot_seed)]] : k == 40 ? [...a, "farmSet_base": [...(a["farmSet_base"] ?? [:]), "sprout": farmChar(chr_crop_carrot_sprout)]] : k == 41 ? [...a, "farmSet_base": [...(a["farmSet_base"] ?? [:]), "leaf": farmChar(chr_crop_carrot_leaf)]] : k == 42 ? [...a, "farmSet_base": [...(a["farmSet_base"] ?? [:]), "bush": farmChar(chr_crop_carrot_bush)]] : k == 43 ? [...a, "farmSet_base": [...(a["farmSet_base"] ?? [:]), "withered": farmChar(chr_crop_carrot_withered)]] : k == 44 ? [...a, "farmTallBush": [...(a["farmTallBush"] ?? [:]), "corn": farmChar(chr_crop_corn_bush)]] : k == 45 ? [...a, "farmTallBush": [...(a["farmTallBush"] ?? [:]), "watermelon": farmChar(chr_crop_watermelon_bush)]] : k == 46 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "carrot": farmChar(chr_crop_carrot_flower)]] : k == 47 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "radish": farmChar(chr_crop_radish_flower)]] : k == 48 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "peach": farmChar(chr_crop_peach_flower)]] : k == 49 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "potato": farmChar(chr_crop_potato_flower)]] : k == 50 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "agaric": farmChar(chr_crop_agaric_flower)]] : k == 51 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "corn": farmChar(chr_crop_corn_flower)]] : k == 52 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "sakura": farmChar(chr_crop_sakura_flower)]] : k == 53 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "tomato": farmChar(chr_crop_tomato_flower)]] : k == 54 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "eggplant": farmChar(chr_crop_eggplant_flower)]] : k == 55 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "madpumpkin": farmChar(chr_crop_madpumpkin_flower)]] : k == 56 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "rose": farmChar(chr_crop_rose_flower)]] : k == 57 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "berrybox": farmChar(chr_crop_berrybox_flower)]] : k == 58 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "skullflower": farmChar(chr_crop_skullflower_flower)]] : k == 59 ? [...a, "farmFlowerSet": [...(a["farmFlowerSet"] ?? [:]), "watermelon": farmChar(chr_crop_watermelon_flower)]] : k == 60 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "carrot": farmChar(chr_crop_carrot_ripe)]] : k == 61 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "radish": farmChar(chr_crop_radish_ripe)]] : k == 62 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "peach": farmChar(chr_crop_peach_ripe)]] : k == 63 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "potato": farmChar(chr_crop_potato_ripe)]] : k == 64 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "agaric": farmChar(chr_crop_agaric_ripe)]] : k == 65 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "corn": farmChar(chr_crop_corn_ripe)]] : k == 66 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "sakura": farmChar(chr_crop_sakura_ripe)]] : k == 67 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "tomato": farmChar(chr_crop_tomato_ripe)]] : k == 68 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "eggplant": farmChar(chr_crop_eggplant_ripe)]] : k == 69 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "madpumpkin": farmChar(chr_crop_madpumpkin_ripe)]] : k == 70 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "rose": farmChar(chr_crop_rose_ripe)]] : k == 71 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "berrybox": farmChar(chr_crop_berrybox_ripe)]] : k == 72 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "skullflower": farmChar(chr_crop_skullflower_ripe)]] : k == 73 ? [...a, "farmRipeSet": [...(a["farmRipeSet"] ?? [:]), "watermelon": farmChar(chr_crop_watermelon_ripe)]] : k == 74 ? [...a, "farmEnvHexpot": farmChar(chr_hexpot)] : k == 75 ? [...a, "farmEnvGlobe": farmChar(chr_snowglobe)] : k == 76 ? [...a, "farmFarmerIdle": farmChar(chr_farmer_idle)] : k == 77 ? [...a, "farmFarmerWalk": farmChar(chr_farmer_walk)] : k == 78 ? [...a, "farmFarmerWork": farmChar(chr_farmer_work)] : k == 79 ? [...a, "farmPepeIdle": farmChar(chr_pepe_idle)] : k == 80 ? [...a, "farmDogYinYang": farmChar(chr_dog_yinyang_idle)] : k == 81 ? [...a, "farmDogIce": farmChar(chr_dog_icewalker_idle)] : a
+}
+
+component FarmPix(u, a, x, y, px = 10) {
+    ZStack(alignment: .topLeading) {
+        Text(spans: a.lo).font(size: u * px).monospaced().lineHeight(points: px * u).lineLimit(40).frame(width: a.w * px * u * 0.602 + 6, alignment: .topLeading)
+        Text(spans: a.up).font(size: u * px).monospaced().lineHeight(points: px * u).lineLimit(40).frame(width: a.w * px * u * 0.602 + 6, alignment: .topLeading)
+        Text(spans: a.tx).font(size: u * px, weight: .semibold).monospaced().lineHeight(points: px * u).lineLimit(40).frame(width: a.w * px * u * 0.602 + 6, alignment: .topLeading)
+    }.offset(x: x * farmCW * u, y: y * farmCH * u)
+}
+
+component FarmShade(u, x, y, w, h, o = 1) {
+    Rectangle().gradient(colors: [farmK.shadow, "#00000000"], type: "radial").frame(width: w * farmCW * u, height: h * farmCH * u).offset(x: x * farmCW * u, y: y * farmCH * u).opacity(o)
+}
+
+component FarmGlow(u, x, y, r, c, reduce, k = 0) {
+    Rectangle().gradient(colors: [c, "#00000000"], type: "radial").frame(width: r * 2 * farmCW * u, height: r * 1.2 * farmCH * u).offset(x: (x - r) * farmCW * u, y: (y - r * 0.6) * farmCH * u)
+        .keyframes(opacity: reduce ? [1, 1] : [0.82, 1, 0.9, 1, 0.86], scale: reduce ? [1, 1] : [0.97, 1.03, 0.99, 1.02, 0.97], duration: 2.3 + k * 0.37, repeat: !reduce, curve: "easeInOut")
+}
+
+export component FarmBackdrop(u, cols, reduce, wind = 0.4) {
+    ZStack(alignment: .topLeading) {
+        Rectangle().gradient(colors: [farmK.ground, farmK.ground, farmK.far], stops: [0, 0.62, 1], type: "radial").frame(width: (cols + 160) * farmCW * u, height: 90 * farmCH * u).offset(x: -80 * farmCW * u, y: -14 * farmCH * u)
+        for g in [[farmK.groundHi, 150, 40, cols / 2 - 70, 26, 0.9], [farmK.groundHi, 70, 24, -8, 2, 0.7], [farmK.groundLo, 80, 36, -20, 34, 1], [farmK.groundLo, 70, 40, cols - 40, 24, 1]] key "pool" + str(g[3]) + str(g[4]) {
+            Rectangle().gradient(colors: [g[0], "#00000000"], type: "radial").frame(width: g[1] * farmCW * u, height: g[2] * farmCH * u).offset(x: g[3] * farmCW * u, y: g[4] * farmCH * u).opacity(g[5])
+        }
+        ZStack(alignment: .topLeading) {
+        for l in farmGrassLayers key l.c {
+            Text(farmGrass(l, ceil((cols + 170) / 1.2), wind > 0.35 ? 0 : (wind < -0.35 ? 2 : 1))).font(size: u * 12, weight: .heavy).monospaced().lineHeight(points: farmCH * u).lineLimit(90).color(farmK[l.c]).frame(width: (cols + 172) * farmCW * u, alignment: .topLeading).offset(y: (l.c == "g2" ? -3 : (l.c == "g3" ? -5 : (l.c == "g4" ? -7 : 0))) * u)
+                .keyframes(x: reduce || l.c == "g0" || l.c == "g1" ? [0, 0] : map([0, 1.2, 0, -0.5, 0], d => d * (0.6 + abs(wind)) * (l.c == "g2" ? 1 : 1.6)), duration: l.c == "g2" ? 6.2 : 4.4, repeat: !reduce, curve: "easeInOut")
+        }
+        Text(farmField(farmPatFlowers, 127, 90, cols + 170)).font(size: u * 10, weight: .bold).monospaced().lineHeight(points: farmCH * u).lineLimit(90).color(farmK.flowerA).frame(width: (cols + 172) * farmCW * u, alignment: .topLeading)
+        }.offset(x: -80 * farmCW * u, y: -14 * farmCH * u)
+        Rectangle().gradient(colors: ["#00000000", "#00000000", farmK.far], stops: [0, 0.55, 1], type: "radial").frame(width: (cols + 160) * farmCW * u, height: 90 * farmCH * u).offset(x: -80 * farmCW * u, y: -14 * farmCH * u)
+    }.frame(width: cols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+
+export component FarmScenery(art, u, cols, reduce, wind = 1, pan = [0, 0]) {
+    ZStack(alignment: .topLeading) {
+        Rectangle().gradient(colors: [farmK.sky, farmK.skyLo, color(farmK.skyLo, opacity: 0)], stops: [0, 0.55, 1], angle: 90).frame(width: (cols + 160) * farmCW * u, height: 26 * farmCH * u).offset(x: -80 * farmCW * u, y: -16 * farmCH * u)
+        Rectangle().gradient(colors: [farmK.sun, "#00000000"], type: "radial").frame(width: 90 * farmCW * u, height: 34 * farmCH * u).offset(x: (cols * 0.18 - 45) * farmCW * u, y: -20 * farmCH * u)
+        for k in range(ceil(cols / 99) + 3) key "mt" + str(k) {
+            FarmSpr(u: u, c: art.jpMtFar, x: -110 + k * 99 + (pan[0] / u / farmCW) * 0.6, y: -9 + (pan[1] / u / farmCH) * 0.6, px: 10).opacity(0.55)
+            FarmSpr(u: u, c: art.jpMtMid, x: -150 + k * 99 + (pan[0] / u / farmCW) * 0.35, y: -6 + (pan[1] / u / farmCH) * 0.35, px: 10).opacity(0.75)
+            FarmSpr(u: u, c: art.jpMtNear, x: -130 + k * 99 + (pan[0] / u / farmCW) * 0.15, y: -2 + (pan[1] / u / farmCH) * 0.15, px: 10).opacity(0.9)
+        }
+        for k in range(reduce ? 0 : 3) key "mist" + str(k) {
+            FarmSpr(u: u, c: art.jpMistA, x: 0, y: 3 + k * 2.5, px: 10).opacity(0.35 - k * 0.08)
+                .keyframes(x: [-60 * farmCW * u, cols * farmCW * u], duration: 70 + k * 23, repeat: true, curve: "linear").timeOffset(k * 27)
+        }
+        for k in range(4) key "edgeL" + str(k) {
+            FarmSpr(u: u, c: k % 3 == 0 ? art.jpMapleB : (k % 3 == 1 ? art.jpBamboo : art.jpPine), x: min(-26, cols / 2 - 128) - (k % 2) * 14, y: -4 + k * 16, px: 8, reduce: reduce).opacity(0.7)
+        }
+        for k in range(4) key "edgeR" + str(k) {
+            FarmSpr(u: u, c: k % 3 == 1 ? art.jpGinkgo : (k % 3 == 0 ? art.jpMapleA : art.jpBamboo), x: max(cols + 4, cols / 2 + 104) + (k % 2) * 13, y: -2 + k * 16, px: 8, reduce: reduce).opacity(0.7)
+        }
+    }.frame(width: cols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+
+export component FarmStage(art, u, reduce, wind = 1, night = false) {
+    ZStack(alignment: .topLeading) {
+        FarmShade(u: u, x: farmFX - 2, y: farmFY - 6, w: 58, h: 12)
+        for st in farmPath key "path" + str(st[0]) {
+            FarmSpr(u: u, c: art.jpStones, x: st[0], y: st[1], px: 8)
+        }
+        for o in farmGarden key "g" + o.id {
+            FarmSpr(u: u, c: art[o.a], x: o.x, y: o.y, px: o.px, reduce: reduce, flip: o.f).anchor(.bottom)
+                .keyframes(rotation: reduce || !o.s ? [0, 0] : [0, 3 * wind, -1 * wind, 2 * wind, 0], duration: 2.2 + (o.x % 4) * 0.3, repeat: !reduce && o.s, curve: "easeInOut").timeOffset(o.x * 0.11)
+            if o.id == "minka" {
+                FarmSpr(u: u, c: art.jpMinkaBottom, x: o.x, y: o.y + 11.2, px: 7, reduce: reduce)
+                FarmSpr(u: u, c: art.jpChime, x: o.x + 22, y: o.y + 12.6, px: 5, reduce: reduce).anchor(.top)
+                    .keyframes(rotation: reduce ? [0, 0] : [0, 9 * wind, -4 * wind, 6 * wind, 0], duration: 1.8, repeat: !reduce, curve: "easeInOut")
+            }
+            if o.id == "pond" {
+                ZStack(alignment: .topLeading) {
+                    for k in range(2) key "koi" + str(k) {
+                        FarmFrames(u: u, c: k == 0 ? art.jpKoiKohaku : art.jpKoiGold, px: 5, reduce: reduce)
+                            .keyframes(x: reduce ? [(10 + k * 2) * farmCW * u, (10 + k * 2) * farmCW * u] : [(3 + k * 2) * farmCW * u, (19 + k * 2) * farmCW * u, (19 + k * 2) * farmCW * u, (3 + k * 2) * farmCW * u, (3 + k * 2) * farmCW * u], y: reduce ? [(0.6 + k * 2) * farmCH * u, (0.6 + k * 2) * farmCH * u] : [(0.6 + k * 2) * farmCH * u, (1.6 + k * 0.4) * farmCH * u, (1.6 + k * 0.4) * farmCH * u, (0.6 + k * 2) * farmCH * u, (0.6 + k * 2) * farmCH * u], scaleX: reduce ? [1, 1] : [1, 1, -1, -1, 1], times: [0, 0.48, 0.52, 0.98, 1], duration: 12 + k * 5, repeat: !reduce, curve: "easeInOut").timeOffset(k * 4)
+                            .offset(x: (10 + k * 2) * farmCW * u, y: (0.6 + k * 2) * farmCH * u)
+                    }
+                }.frame(width: 31 * farmCW * u, height: 5.6 * farmCH * u, alignment: .topLeading).clip().offset(x: (o.x + 5) * farmCW * u, y: (o.y + 2.2) * farmCH * u)
+                for k in range(reduce ? 0 : 3) key "ring" + str(k) {
+                    FarmSpr(u: u, c: art.jpRipple, x: o.x + 10 + k * 9, y: o.y + 3.5 + (k % 2) * 2, px: 6).opacity(0)
+                        .keyframes(opacity: [0, 0.7, 0], duration: 3.2, repeat: true, curve: "easeOut").timeOffset(k * 1.3)
+                }
+            }
+        }
+        for k in range(reduce ? 0 : 3) key "smoke" + str(k) {
+            Text(["o", "O", "°"][k]).font(size: u * 12, weight: .bold).monospaced().color(farmK.smoke).offset(x: (farmFX + 27) * farmCW * u, y: (farmFY - 28) * farmCH * u).opacity(0)
+                .keyframes(x: [(farmFX + 27) * farmCW * u, (farmFX + 27) * farmCW * u + 10 * wind, (farmFX + 27) * farmCW * u + 24 * wind], y: [(farmFY - 28) * farmCH * u, (farmFY - 28) * farmCH * u - 16, (farmFY - 28) * farmCH * u - 30], opacity: [0, 0.6, 0], scale: [0.6, 1.3, 2.2], duration: 3.6, delay: k * 1.2, repeat: true, curve: "easeOut")
+        }
+        FarmShade(u: u, x: farmFX - 48, y: farmFY - 2, w: 116, h: 40, o: 0.6)
+    }.frame(width: farmStageCols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+
+export component FarmLamps(art, u, reduce, night = false) {
+    ZStack(alignment: .topLeading) {
+        for lamp in [[farmFX - 44, farmFY - 5], [122, farmFY - 7], [131, farmFY + 21]] key "lamp" + str(lamp[0]) {
+            FarmGlow(u: u, x: lamp[0] + 4.3, y: lamp[1] + 8.5, r: night ? 15 : 9, c: farmK.lamp, reduce: reduce, k: lamp[0] % 3)
+        }
+        FarmGlow(u: u, x: farmFX + 17, y: farmFY - 4, r: night ? 14 : 9, c: farmK.window, reduce: reduce, k: 1)
+        FarmGlow(u: u, x: farmFX + 37, y: farmFY - 4, r: night ? 14 : 9, c: farmK.window, reduce: reduce, k: 2)
+    }.frame(width: farmStageCols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+
+func farmBedKind(pl, stage, mine, i, owned) = pl == nil ? (mine && i == owned ? "sale" : "locked") : stage == "withered" ? "withered" : pl.dry && stage != "empty" ? "dry" : stage == "empty" ? "empty" : "planted"
+
+export component FarmBeds(art, u, f, farm, t, mine, reduce) {
+    let owned = count(farm?.plots ?? [])
+    let wet = farmWeatherOf(f, t).kind == "rain" || farmWeatherOf(f, t).kind == "storm"
+    ZStack(alignment: .topLeading) {
+        for i in farmBedOrder key "bed" + str(i) {
+            let pl = farmPlot(farm, i)
+            let stage = farmStageOf(pl, t)
+            FarmPix(u: u, a: art.farmBeds[farmBedKind(pl, stage, mine, i, owned)], x: farmPlotCX(i) - 10, y: farmPlotCY(i) - 2.5).opacity(pl == nil && !(mine && i == owned) ? 0.62 : 1)
+                .keyframes(scaleY: f.built == i && !reduce ? [0.15, 1.12, 1] : [1, 1], opacity: f.built == i ? [0, 1, 1] : [1, 1], duration: 0.7, curve: "easeOut", restart: f.built == i ? f.buildSeq : -1)
+            if wet && pl != nil {
+                FarmShade(u: u, x: farmPlotCX(i) - 9, y: farmPlotCY(i) - 2.2, w: 18, h: 5, o: 0.7)
+                if i % 3 == 1 && !reduce {
+                    Text("~ ~").font(size: u * 9, weight: .bold).monospaced().color(farmK.rain).offset(x: (farmPlotCX(i) - 3) * farmCW * u, y: (farmPlotCY(i) - 0.5) * farmCH * u).opacity(0)
+                        .keyframes(opacity: [0, 0.8, 0.2, 0.7, 0], x: [(farmPlotCX(i) - 3) * farmCW * u, (farmPlotCX(i) - 3) * farmCW * u + 2, (farmPlotCX(i) - 3) * farmCW * u], duration: 2.6, repeat: true, curve: "easeInOut").timeOffset(i * 0.4)
+                }
+            }
+            if pl?.fogged == true {
+                FarmSpr(u: u, c: art.jpMistA, x: farmPlotCX(i) - 9, y: farmPlotCY(i) - 2.5, px: 6).opacity(0.85)
+            }
+            if pl != nil && pl.crop != nil {
+                let spr = farmCropSprite(art, pl.crop, stage)
+                FarmFrames(u: u, c: spr, px: 8, reduce: reduce).anchor(.bottom)
+                    .keyframes(rotation: reduce || stage == "seed" || stage == "withered" ? [0, 0] : [-1.5, 1.5, -1.5], duration: 3.2 + i % 4 * 0.4, repeat: !reduce, curve: "easeInOut").timeOffset(i * 0.37)
+                    .offset(x: farmPlotCX(i) * farmCW * u - spr.w * 8 * 0.301, y: (farmPlotCY(i) + 1.0) * farmCH * u - spr.h * 8)
+                if (pl.weeds ?? 0) > 0 && stage != "withered" {
+                    Text("\\|/   \\|/").font(size: u * 9, weight: .heavy).monospaced().color(farmK.weed).offset(x: (farmPlotCX(i) - 5) * farmCW * u, y: (farmPlotCY(i) + 0.6) * farmCH * u)
+                }
+                if (pl.bugs ?? 0) > 0 && stage != "withered" {
+                    Text("ж").font(size: u * 10, weight: .heavy).color(farmK.bug).offset(x: (farmPlotCX(i) - 2) * farmCW * u, y: (farmPlotCY(i) - 3) * farmCH * u)
+                        .keyframes(x: map(reduce ? [0, 0] : [0, 6, 2, 9, 0], d => (farmPlotCX(i) - 2) * farmCW * u + d), y: map(reduce ? [0, 0] : [0, -3, 2, -1, 0], d => (farmPlotCY(i) - 3) * farmCH * u + d), duration: 2.4, repeat: !reduce, curve: "easeInOut").timeOffset(i * 0.5)
+                }
+            }
+        }
+    }.frame(width: farmStageCols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+
+func farmMarks(pl, stage) = pl == nil || pl.crop == nil || stage == "withered" ? [] : filter([pl.dry && stage != "ripe" ? "dry" : "", (pl.weeds ?? 0) > 0 ? "weed" : "", (pl.bugs ?? 0) > 0 ? "bug" : ""], s => s != "")
+let farmMarkGlyph = ["dry": "~", "weed": "\\|/", "bug": "ж", "ripe": "*", "dead": "x"]
+
+export component FarmMarkers(u, f, farm, t, hover, reduce) {
+    ZStack(alignment: .topLeading) {
+        for i in range(farmSlots) key "mark" + str(i) {
+            let pl = farmPlot(farm, i)
+            let stage = farmStageOf(pl, t)
+            let marks = stage == "ripe" ? ["ripe"] : stage == "withered" ? ["dead"] : farmMarks(pl, stage)
+            if count(marks) > 0 {
+                HStack(spacing: 3) {
+                    for m in marks key m {
+                        if m == "dead" {
+                            FarmIcon(name: "shovel", px: 2.2).padding(h: 3, v: 2).background("#8A7060").cornerRadius(7.5)
+                        } else {
+                        Text(farmMarkGlyph[m]).font(size: 10, weight: .heavy).monospaced().color(m == "ripe" ? "#2A2010" : m == "dead" ? farmK.label : "#0A1014").lineLimit(1)
+                            .padding(h: 4, v: 0).frame(height: 15).background(m == "ripe" ? farmK.ripe : m == "dry" ? farmK.dry : m == "weed" ? farmK.weed : m == "bug" ? farmK.bug : "#8A8078").cornerRadius(7.5)
+                        }
+                    }
+                }.padding(2).background("#0A0E14", opacity: 0.55).cornerRadius(9).shadow(color: "#000000", radius: 0, x: 0, y: 2, opacity: 0.6)
+                    .tooltip(join(map(marks, m => l10n("Farm.Mark." + m)), " · "))
+                    .offset(x: (farmPlotCX(i) - 1.5) * farmCW * u - 4 * count(marks), y: (farmPlotCY(i) - 7.2) * farmCH * u)
+            }
+            if hover == i {
+                Text("#" + str(i + 1)).font(size: 10, weight: .heavy).monospaced().color("#10141A").padding(h: 5, v: 1).background(farmK.glow).cornerRadius(4)
+                    .offset(x: (farmPlotCX(i) - 13) * farmCW * u, y: (farmPlotCY(i) - 0.5) * farmCH * u)
+            }
+        }
+    }.frame(width: farmStageCols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+func m0(a) = first(a) ?? ""
+
+export component FarmHoverBed(art, u, i) {
+    ZStack(alignment: .topLeading) {
+        Text(spans: art.farmBeds.empty.up).font(size: u * 10).monospaced().lineHeight(points: farmCH * u).lineLimit(40).color(farmK.glow).frame(width: 20 * farmCW * u + 6, alignment: .topLeading)
+    }.offset(x: (farmPlotCX(i) - 10) * farmCW * u, y: (farmPlotCY(i) - 2.5) * farmCH * u).opacity(0.32)
+}
+
+export component FarmHits(u, farm, mine) {
+    let owned = count(farm?.plots ?? [])
+    ZStack(alignment: .topLeading) {
+        for i in farmBedOrder key "hit" + str(i) {
+            let pl = farmPlot(farm, i)
+            Rectangle().fill(.clear).frame(width: 14 * farmCW * u, height: 5 * farmCH * u).offset(x: (farmPlotCX(i) - 7) * farmCW * u, y: (farmPlotCY(i) - 3.5) * farmCH * u)
+                .pressOpacity(1).cursor(pl != nil || (mine && i == owned) ? "pointingHand" : "arrow")
+                .onHover { emit("farm", "hover", i, hovering) }
+                .onTap { emit("farm", pl != nil ? "tap" : "spot", pl != nil ? i : "plot" + str(i), nil) }
+                .id("farm-plot-" + str(i + 1))
+        }
+        for sp in farmSpots key "spot" + sp.id {
+            Rectangle().fill(.clear).frame(width: sp.w * farmCW * u, height: sp.h * farmCH * u).offset(x: (farmFX + sp.x) * farmCW * u, y: (farmFY + sp.y) * farmCH * u)
+                .pressOpacity(1).cursor("pointingHand").onTap { emit("farm", "spot", sp.id, nil) }.id("farm-spot-" + sp.id)
+        }
+    }.frame(width: farmStageCols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+
+export component FarmAtmosphere(u, cols, reduce, flies = false) {
+    ZStack(alignment: .topLeading) {
+        Rectangle().gradient(colors: [farmK.sun, "#00000000"], type: "radial").frame(width: (cols + 40) * farmCW * u, height: 70 * farmCH * u).offset(x: -40 * farmCW * u, y: -24 * farmCH * u).opacity(0.7)
+        Rectangle().gradient(colors: [farmK.fog, color(farmK.fog, opacity: 0)], angle: 90).frame(width: (cols + 160) * farmCW * u, height: 30 * farmCH * u).offset(x: -80 * farmCW * u, y: -14 * farmCH * u).opacity(0.75)
+        for k in range(reduce ? 0 : 3) key "mist" + str(k) {
+            Rectangle().gradient(colors: [color(farmK.fog, opacity: 0.35), color(farmK.fog, opacity: 0)], type: "radial").frame(width: 90 * farmCW * u, height: 9 * farmCH * u).offset(y: (8 + k * 15) * farmCH * u)
+                .keyframes(x: [-100 * farmCW * u, cols * farmCW * u], duration: 60 + k * 17, repeat: true, curve: "linear").timeOffset(k * 21)
+        }
+        for k in range(reduce || !flies ? 0 : 14) key "fly" + str(k) {
+            Text(k % 3 == 0 ? "*" : "·").font(size: u * 10, weight: .heavy).monospaced().color(farmK.fly)
+                .offset(x: ((k * 41) % max(40, floor(cols - 10)) + 4) * farmCW * u, y: (14 + (k * 11) % 40) * farmCH * u)
+                .keyframes(x: map([0, 16 - k % 5 * 7, -10 + k % 4 * 6, 0], d => ((k * 41) % max(40, floor(cols - 10)) + 4) * farmCW * u + d), y: map([0, -12 + k % 3 * 5, 8, 0], d => (14 + (k * 11) % 40) * farmCH * u + d), opacity: [0, 1, 0.3, 0.9, 0], duration: 5 + k % 4 * 1.3, repeat: true, curve: "easeInOut").timeOffset(k * 0.7)
+        }
+    }.frame(width: cols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+
+export component FarmFx(p, e, reduce) {
+    ZStack(alignment: .center) {
+        if e.kind == "watered" {
+            for k in range(9) key k {
+                Text("'\n|\n'").font(size: 13, weight: .bold).monospaced().lineHeight(points: 9).color(farmK.dry).offset(x: (k % 3 - 1) * 26 + (k * 7) % 11 - 5, y: -40)
+                    .opacity(0).keyframes(y: [-90, 10], opacity: [0, 1, 1, 0], times: [0, 0.2, 0.8, 1], duration: 0.7, delay: k * 0.09, curve: "easeIn")
+            }
+            Text("~ ~ ~").font(size: 12, weight: .bold).monospaced().color(farmK.dry).offset(y: 20).opacity(0)
+                .keyframes(opacity: [0, 0, 1, 0], scale: [0.4, 0.4, 1.4, 2], times: [0, 0.45, 0.7, 1], duration: 1.6)
+        } else if e.kind == "harvested" || e.kind == "stolen" {
+            for k in range(min(8, max(3, e.qty ?? 3))) key k {
+                Text(e.glyph).font(size: 18, weight: .heavy).monospaced().color(farmFruitColor[e.crop ?? ""] ?? farmK.ripe)
+                    .opacity(0).keyframes(x: [0, (k - 3.5) * 9, (k - 3.5) * 22, (k - 3.5) * 30], y: [-20, -110 - k % 3 * 18, -70, 40], rotation: [0, 120, 260, 360], opacity: [1, 1, 1, 0], times: [0, 0.35, 0.7, 1], duration: 1.1, delay: k * 0.05, curve: "linear")
+            }
+            Text("+" + str(e.qty ?? 0) + " " + (e.crop ?? "")).font(size: 15, weight: .heavy).monospaced().color(farmK.ripe).padding(h: 6, v: 2).background("#0A0E14", opacity: 0.7).cornerRadius(5).offset(y: -60).opacity(0)
+                .keyframes(y: [-50, -130], opacity: [0, 1, 1, 0], times: [0, 0.15, 0.7, 1], duration: 1.6, curve: "easeOut")
+        } else if e.kind == "golden" {
+            for k in range(14) key k {
+                Text(k % 3 == 0 ? "*" : k % 3 == 1 ? "+" : "°").font(size: 16, weight: .heavy).monospaced().color(k % 2 == 0 ? "#FFE48A" : "#FFF6D0")
+                    .opacity(0).keyframes(x: [0, cos(k * 0.449) * (40 + k % 3 * 22)], y: [0, sin(k * 0.449) * (30 + k % 4 * 12) - 40], opacity: [1, 1, 0], scale: [0.4, 1.4, 0.6], times: [0, 0.5, 1], duration: 1.2, delay: k * 0.03, curve: "easeOut")
+            }
+            Text("GOLDEN +2").font(size: 14, weight: .heavy).monospaced().color("#FFE48A").padding(h: 6, v: 2).background("#17120F", opacity: 0.85).border("#F2C46A", width: 2).offset(y: -80).opacity(0)
+                .keyframes(y: [-60, -120], opacity: [0, 1, 1, 0], times: [0, 0.15, 0.75, 1], duration: 1.8, curve: "easeOut")
+        } else if e.kind == "frozen" {
+            Text("❄").font(size: 40, weight: .heavy).color("#BFE8FF").opacity(0)
+                .keyframes(scale: [0.2, 1.6, 1.2], opacity: [0, 1, 0], rotation: [0, 40, 60], duration: 1.4, curve: "easeOut")
+            Rectangle().gradient(colors: ["#BFE8FF88", "#00000000"], type: "radial").frame(width: 220, height: 140).opacity(0).keyframes(opacity: [0, 1, 0], duration: 0.9)
+        } else if e.kind == "dug" {
+            for k in range(6) key k {
+                Text("¥").font(size: 15, weight: .heavy).monospaced().color("#F2C46A")
+                    .opacity(0).keyframes(x: [0, (k - 2.5) * 16], y: [10, -70 - k % 2 * 16, 10], opacity: [1, 1, 0], times: [0, 0.5, 1], duration: 1.1, delay: k * 0.08, curve: "easeOut")
+            }
+            Text(". , ' . ,").font(size: 14, weight: .heavy).monospaced().color("#A08A68").offset(y: 20).opacity(0).keyframes(opacity: [1, 0], y: [20, 6], scale: [0.6, 1.4], duration: 0.7)
+        } else if e.kind == "eaten" {
+            Text("ж").font(size: 16, weight: .heavy).color("#F08C80").offset(y: -10).opacity(0)
+                .keyframes(scale: [1, 1.2, 0], opacity: [1, 1, 0], y: [-10, -14, -4], times: [0, 0.4, 1], duration: 0.8)
+            Text("gulp!").font(size: 13, weight: .heavy).monospaced().color("#8CD07A").padding(h: 5, v: 1).background("#17120F", opacity: 0.85).offset(y: -60).opacity(0)
+                .keyframes(opacity: [0, 1, 1, 0], y: [-50, -80], times: [0, 0.2, 0.8, 1], duration: 1.4, curve: "easeOut")
+        } else if e.kind == "chased" || e.kind == "blocked" {
+            Text(e.kind == "chased" ? "GRRR!" : "BLOCKED").font(size: 15, weight: .heavy).monospaced().color(e.kind == "chased" ? "#F08C80" : "#8EC8F0").padding(h: 6, v: 2).background("#17120F", opacity: 0.85).border(e.kind == "chased" ? "#F08C80" : "#8EC8F0", width: 2).offset(y: -70).opacity(0)
+                .keyframes(scale: [0.4, 1.3, 1, 1], opacity: [0, 1, 1, 0], times: [0, 0.2, 0.8, 1], duration: 1.6)
+            Text("(>_<)").font(size: 15, weight: .heavy).monospaced().color("#F4EEE0").opacity(0)
+                .keyframes(x: [0, 60, 240], y: [0, -20, -6], opacity: [1, 1, 0], duration: 1.1, curve: "easeIn")
+        } else if e.kind == "bitten" {
+            Text("WOOF! WOOF!").font(size: 18, weight: .heavy).monospaced().color(farmK.bug).padding(h: 6, v: 2).background("#0A0E14", opacity: 0.8).cornerRadius(5).offset(y: -90).opacity(0)
+                .keyframes(scale: [0.4, 1.4, 1, 1], opacity: [0, 1, 1, 0], times: [0, 0.2, 0.8, 1], duration: 1.8)
+        } else if e.kind == "planted" {
+            for k in range(5) key k {
+                Text("•").font(size: 14, weight: .heavy).monospaced().color(farmK.ripe).offset(x: (k - 2) * 12, y: 0)
+                    .opacity(0).keyframes(y: [-80, 10], opacity: [0, 1, 0], duration: 0.6, delay: k * 0.07, curve: "easeIn")
+            }
+        } else if e.kind == "weeded" || e.kind == "cleared" || e.kind == "sprayed" {
+            for k in range(8) key k {
+                Text(e.kind == "weeded" ? "\\|/" : e.kind == "sprayed" ? "*" : "#").font(size: 14, weight: .bold).monospaced().color(e.kind == "sprayed" ? farmK.sparkle : e.kind == "weeded" ? farmK.weed : "#A08A68")
+                    .opacity(0).keyframes(x: [0, cos(k * 0.785) * 70], y: [0, sin(k * 0.785) * 50 - 30], rotation: [0, k % 2 == 0 ? 200 : -200], opacity: [1, 0], scale: [0.6, 1.3], duration: 0.8, curve: "easeOut")
+            }
+        }
+    }.frame(width: 260, height: 260)
+}
+
+export component FarmFxLayer(u, p, f, farm, reduce) {
+    ZStack(alignment: .topLeading) {
+        for e in filter(f.fx, x => x.owner == farm?.owner) key "fx" + str(e.id) {
+            FarmFx(p: p, e: e, reduce: reduce).offset(x: (e.plot != nil ? farmPlotCX(e.plot) : farmFX - (e.kind == "eaten" || e.kind == "golden" ? 34 : 10)) * farmCW * u - 130, y: (e.plot != nil ? farmPlotCY(e.plot) : farmFY - 6) * farmCH * u - 130)
+        }
+    }.frame(width: farmStageCols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+
+func farmCropSprite(art, crop, stage) = stage == "ripe" ? (art.farmRipeSet[crop] ?? art.farmRipeSet.carrot) : stage == "flower" ? (art.farmFlowerSet[crop] ?? art.farmFlowerSet.carrot) : stage == "bush" && art.farmTallBush[crop] != nil ? art.farmTallBush[crop] : (art.farmSet_base[stage] ?? art.farmSet_base.seed)
+func farmUiArt(a) = ["w": a.w, "h": a.h, "up": farmToks(a.up, farmUiPalette, farmUiKeys), "lo": farmToks(a.lo, farmUiPalette, farmUiKeys), "tx": []]
+let farmIconSrc = ["coin": icon_coin, "seed": icon_seed, "friends": icon_friends, "shop": icon_shop, "barn": icon_barn, "top": icon_top, "news": icon_news, "help": icon_help, "home": icon_home, "board": icon_board, "look": icon_look, "shovel": icon_shovel, "plant": icon_plant, "water": icon_water, "weed": icon_weed, "spray": icon_spray, "hand": icon_hand, "zoomin": icon_zoomin, "zoomout": icon_zoomout, "heart": icon_heart, "bowl": icon_bowl]
+
+export component FarmIcon(name, px = 4) {
+    let a = farmUiArt(farmIconSrc[name] ?? farmIconSrc.help)
+    FarmPix(u: 1, a: a, x: 0, y: 0, px: px).frame(width: a.w * px * 0.602 + 1, height: a.h * px, alignment: .topLeading)
+}
+
+export component FarmAvatar(art, px = 1.5) {
+    FarmFrames(u: 1, c: art.farmFarmerIdle, px: px, reduce: true)
+}
+
+
+component FarmSpr(u, c, x, y, px = 10, reduce = false, flip = false) {
+    FarmFrames(u: u, c: c, px: px, reduce: reduce, flip: flip).offset(x: x * farmCW * u, y: y * farmCH * u)
+}
+
+component FarmFrames(u, c, px, reduce, flip = false) {
+    ZStack(alignment: .topLeading) {
+        for k in range(reduce ? 1 : count(c.frames)) key k {
+            ZStack(alignment: .topLeading) {
+                Text(spans: c.frames[k].fill).font(size: u * px).monospaced().lineHeight(points: px * u).lineLimit(64).frame(width: c.w * px * u * 0.62 + 2, alignment: .topLeading)
+                Text(spans: c.frames[k].glyph).font(size: u * px).monospaced().lineHeight(points: px * u).lineLimit(64).frame(width: c.w * px * u * 0.62 + 2, alignment: .topLeading)
+            }.opacity(k == 0 ? 1 : 0)
+                .keyframes(opacity: reduce || count(c.frames) < 2 ? [k == 0 ? 1 : 0, k == 0 ? 1 : 0] : [0, 0, 1, 1, 0, 0], times: reduce || count(c.frames) < 2 ? [0, 1] : [0, k / count(c.frames), k / count(c.frames), (k + 1) / count(c.frames), (k + 1) / count(c.frames), 1], duration: count(c.frames) / max(1, c.fps), repeat: !reduce)
+        }
+    }.frame(width: c.w * px * u * 0.62 + 2, height: c.h * px * u, alignment: .topLeading).scale(x: flip ? -1 : 1, y: 1)
+}
+
+component FarmLabel(text) {
+    Text(text).font(size: 9, weight: .semibold).monospaced().color(farmK.label).lineLimit(1).padding(h: 4, v: 1).background(farmK.labelBg).cornerRadius(4)
+}
+
+export component FarmCritters(art, f, t, name, dog, pepe, reduce, u = 1) {
+    let hungry = dog != nil && (dog.fedUntil ?? 0) < t
+    let dogPerk = (first(f.catalog?.items ?? [], it => it.id == "dogSkin:" + (dog?.skin ?? "guard")) ?? [:]).perk ?? ""
+    let pepePerk = (first(f.catalog?.items ?? [], it => it.id == "pepe") ?? [:]).perk ?? l10n("Farm.Pepe.Perk")
+    let home = farmHomeSpot()
+    let walking = f.walking == true && !reduce
+    let dogArt = dog?.skin == "icewalker" ? art.farmDogIce : art.farmDogYinYang
+    Physics(continuous: true, gravity: [0, 0]) {
+        ZStack(alignment: .topLeading) {
+            Rectangle().gradient(colors: [farmK.shadow, "#00000000"], type: "radial").frame(width: 64, height: 16).offset(x: 0, y: 88)
+                .keyframes(scaleX: walking ? [1, 0.75, 1] : [1, 1.05, 1], duration: walking ? 0.3 : 2.4, repeat: !reduce)
+            FarmLabel(text: name).offset(x: 2, y: -14)
+            if f.shrug == true {
+                Text("¯\\_(ツ)_/¯").font(size: 11, weight: .heavy).monospaced().color(farmK.label).lineLimit(1).offset(x: -4, y: -30).opacity(0)
+                    .keyframes(opacity: [0, 1, 1, 0], y: [-24, -32, -32, -36], times: [0, 0.15, 0.8, 1], duration: 2.4, curve: "easeOut", restart: f.bubbleAt ?? 0)
+            }
+            ZStack(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    FarmFrames(u: u, c: walking ? art.farmFarmerWalk : (f.working == true && t - (f.workAt ?? 0) < 2600 ? art.farmFarmerWork : art.farmFarmerIdle), px: 4, reduce: reduce, flip: f.facing == "l")
+                }.scale(1 / u).anchor(.topLeading)
+            }.frame(width: 66, height: 96, alignment: .topLeading).anchor(.bottom)
+                .keyframes(y: walking ? [0, -6, 0] : (f.shrug == true ? [0, 3, -5, 0] : [0, 0]), scaleY: walking ? [0.94, 1.05, 0.94] : (f.shrug == true ? [1, 0.9, 1.07, 1] : [1, 1.015, 1]), rotation: walking ? [-3, 0, 3, 0, -3] : [0, 0], duration: walking ? 0.3 : (f.shrug == true ? 0.7 : 2.6), repeat: !reduce && f.shrug != true, curve: "easeInOut")
+            for k in range(walking ? 3 : 0) key "dust" + str(k) {
+                Text(k % 2 == 0 ? "·" : "°").font(size: 9, weight: .bold).monospaced().color("#C8B48E").offset(x: f.facing == "l" ? 50 : 10, y: 88).opacity(0)
+                    .keyframes(x: [f.facing == "l" ? 50 : 10, (f.facing == "l" ? 62 : -2) + k * 3], y: [88, 82 - k * 2], opacity: [0.9, 0], scale: [0.6, 1.6], duration: 0.5, delay: k * 0.17, repeat: true, curve: "easeOut")
+            }
+        }.frame(width: 66, height: 96).offset(x: home[0] * farmCW, y: home[1] * farmCH).body(.dynamic, fixedRotation: true, linearDamping: 3).id("farmer")
+        if dog != nil {
+            ZStack(alignment: .topLeading) {
+                Rectangle().gradient(colors: [farmK.shadow, "#00000000"], type: "radial").frame(width: 66, height: 14).offset(x: 0, y: 60)
+                FarmLabel(text: farmFit(dog.name ?? "", 10) + ((dog.fedUntil ?? 0) > farmClock(f, 0) ? "" : " zZ")).offset(x: 4, y: -14)
+                ZStack(alignment: .topLeading) {
+                    ZStack(alignment: .topLeading) {
+                        FarmFrames(u: u, c: dogArt, px: 3.4, reduce: reduce, flip: true)
+                    }.scale(1 / u).anchor(.topLeading)
+                }.frame(width: dogArt.w * 3.4 * 0.62 + 2, height: dogArt.h * 3.4, alignment: .topLeading).anchor(.bottom)
+                    .keyframes(rotation: reduce ? [0, 0] : hungry ? [0, 2, 0] : [0, 0, -4, -4, 0, 0, 3, 0], scaleY: hungry ? [0.86, 0.86] : [1, 1], times: hungry ? [0, 0.5, 1] : [0, 0.3, 0.35, 0.5, 0.55, 0.8, 0.85, 1], duration: hungry ? 6 : 4.6, repeat: !reduce, curve: "easeInOut")
+                if hungry {
+                    FarmIcon(name: "bowl", px: 3).offset(x: 46, y: 6).keyframes(y: reduce ? [6, 6] : [6, 2, 6], duration: 1.2, repeat: !reduce, curve: "easeInOut")
+                }
+                if f.barks > 0 {
+                    Text("WOOF!").font(size: 14, weight: .heavy).monospaced().color(farmK.bug).offset(x: 46, y: -26).opacity(0)
+                        .keyframes(scale: [0.5, 1.4, 1], opacity: [1, 1, 0], times: [0, 0.3, 1], duration: 1.2, restart: f.barks)
+                }
+            }.frame(width: 64, height: 68).keyframes(scale: [0.3, 1.15, 1], opacity: [0, 1, 1], duration: 0.6, curve: "easeOut").tooltip(hungry ? l10n("Farm.Dog.Hungry") : (dogPerk != "" ? dogPerk : l10n("Farm.Dog.Perk"))).cursor(hungry ? "pointingHand" : "arrow").onTap { emit("farm", hungry ? "feedDog" : "noop", nil, nil) }.offset(x: (farmFX - 15) * farmCW, y: (farmFY - 8) * farmCH).body(.dynamic, fixedRotation: true, linearDamping: 3).id("dog")
+        }
+        if pepe {
+        ZStack(alignment: .topLeading) {
+            Rectangle().gradient(colors: [farmK.shadow, "#00000000"], type: "radial").frame(width: 60, height: 12).offset(x: 2, y: 60)
+                .keyframes(scaleX: reduce ? [1, 1] : [1, 1, 0.6, 1, 0.8, 1], times: [0, 0.4, 0.55, 0.7, 0.8, 1], duration: 2.8, repeat: !reduce)
+            FarmLabel(text: "Plush Pepe").offset(x: 0, y: -14)
+            ZStack(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    FarmFrames(u: u, c: art.farmPepeIdle, px: 3.2, reduce: reduce)
+                }.scale(1 / u).anchor(.topLeading)
+            }.frame(width: art.farmPepeIdle.w * 3.2 * 0.62 + 2, height: art.farmPepeIdle.h * 3.2, alignment: .topLeading).anchor(.bottom)
+                .keyframes(y: reduce ? [0, 0] : [0, 0, -14, 0, -5, 0], scaleY: reduce ? [1, 1] : [1, 0.88, 1.1, 0.86, 1.04, 1], scaleX: reduce ? [1, 1] : [1, 1.08, 0.94, 1.1, 0.98, 1], times: [0, 0.4, 0.55, 0.7, 0.8, 1], duration: 2.8, repeat: !reduce, curve: "easeInOut")
+            Text("♥").font(size: 11, weight: .heavy).color("#C890E8").offset(x: 46, y: 4).opacity(0)
+                .keyframes(opacity: reduce ? [0, 0] : [0, 0, 1, 0], y: [0, 0, -14, -22], scale: [0.6, 0.6, 1.3, 1], times: [0, 0.62, 0.72, 1], duration: 6, repeat: !reduce)
+        }.frame(width: 64, height: 68).keyframes(scale: [0.3, 1.15, 1], opacity: [0, 1, 1], duration: 0.7, curve: "easeOut").tooltip(pepePerk).offset(x: (farmFX - 58) * farmCW, y: (farmFY - 10) * farmCH).body(.dynamic, fixedRotation: true, linearDamping: 3).id("pepe")
+        }
+    }.frame(width: farmStageCols * farmCW, height: farmWorldRows * farmCH).id("farm-world")
+}
+
+component FarmTag(text, tip) {
+    Text(text).font(size: 9, weight: .heavy).monospaced().color("#1A1408").padding(h: 4, v: 1).background("#F2C46ACC").cornerRadius(4).tooltip(tip)
+}
+
+export component FarmUnlocks(art, u, dog, pepe, decor, reduce) {
+    ZStack(alignment: .topLeading) {
+        if !dog {
+            FarmTag(text: l10n("Farm.Lv", "5"), tip: l10n("Farm.Kennel.Locked")).offset(x: (farmFX - 10) * farmCW * u, y: (farmFY - 19) * farmCH * u)
+        }
+        if !pepe {
+            Text("♥").font(size: u * 12, weight: .heavy).color("#C890E8").offset(x: (farmFX - 44) * farmCW * u, y: (farmFY - 2) * farmCH * u).tooltip(l10n("Farm.Pepe.Locked"))
+                .keyframes(opacity: reduce ? [0.5, 0.5] : [0.15, 0.7, 0.15], scale: reduce ? [1, 1] : [0.8, 1.2, 0.8], duration: 3, repeat: !reduce, curve: "easeInOut")
+        }
+        if contains(decor, "witchhat") {
+            FarmSpr(u: u, c: art.jpScarecrow, x: farmFX + 60, y: farmFY + 8, px: 6, reduce: reduce)
+        }
+        if contains(decor, "hexpot") {
+            FarmSpr(u: u, c: art.farmEnvHexpot, x: farmFX + 2, y: farmFY - 6, px: 6, reduce: reduce)
+        }
+        if contains(decor, "snowglobe") {
+            FarmSpr(u: u, c: art.farmEnvGlobe, x: farmFX - 52, y: farmFY - 4, px: 6, reduce: reduce)
+        }
+    }.frame(width: farmStageCols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+
+func farmDrop(k, n) = farmFrac(sin(k * 91.7 + n * 13.1) * 4375.85)
+export component FarmWeather(art, u, cols, w, night, reduce) {
+    let rain = w.kind == "rain" || w.kind == "storm"
+    let n = rain ? round((w.kind == "storm" ? 56 : 34) * (0.5 + (w.intensity ?? 0.6) * 0.6)) : 0
+    let wind = clamp((w.wind?.dx ?? 0) * 1.6, -1.8, 1.8)
+    ZStack(alignment: .topLeading) {
+        if night {
+            Rectangle().fill(farmK.night).frame(width: (cols + 200) * farmCW * u, height: 100 * farmCH * u).offset(x: -100 * farmCW * u, y: -20 * farmCH * u).opacity(w.kind == "clear" ? 0.42 : 0.5)
+        }
+        if rain || w.kind == "fog" {
+            Rectangle().fill(w.kind == "fog" ? farmK.fog : farmK.rainSky).frame(width: (cols + 200) * farmCW * u, height: 100 * farmCH * u).offset(x: -100 * farmCW * u, y: -20 * farmCH * u).opacity(w.kind == "fog" ? 0.18 + (w.intensity ?? 0.5) * 0.22 : 0.16 + (w.kind == "storm" ? 0.12 : 0))
+        }
+        for k in range(reduce ? 0 : n) key "drop" + str(k) {
+            Text(k % 3 == 0 ? "'" : "|").font(size: u * 10, weight: .bold).monospaced().color(farmK.rain).rotation(-wind * 14).opacity(0.75)
+                .offset(x: (farmDrop(k, 1) * (cols + 120) - 60) * farmCW * u, y: -6 * farmCH * u)
+                .keyframes(x: [(farmDrop(k, 1) * (cols + 120) - 60) * farmCW * u, (farmDrop(k, 1) * (cols + 120) - 60 + wind * 9) * farmCW * u], y: [-6 * farmCH * u, (34 + farmDrop(k, 2) * 30) * farmCH * u], duration: 0.55 + farmDrop(k, 3) * 0.35, repeat: true, curve: "easeIn").timeOffset(farmDrop(k, 4) * 0.9)
+        }
+        for k in range(reduce || !rain ? 0 : 18) key "splash" + str(k) {
+            Text(k % 2 == 0 ? "˙" : "·").font(size: u * 11, weight: .bold).monospaced().color(farmK.rain).offset(x: farmDrop(k, 5) * cols * farmCW * u, y: (12 + farmDrop(k, 6) * 48) * farmCH * u).opacity(0)
+                .keyframes(opacity: [0, 0.9, 0], scale: [0.4, 1.6], duration: 0.5, repeat: true, curve: "easeOut").timeOffset(farmDrop(k, 7) * 1.4)
+        }
+        for k in range(reduce || rain || abs(wind) < 0.35 ? 0 : 5) key "leaf" + str(k) {
+            FarmFrames(u: u, c: k % 3 == 0 ? art.jpLeafRed : (k % 3 == 1 ? art.jpLeafGold : art.jpPetal), px: 7, reduce: reduce).opacity(0)
+                .keyframes(x: map(wind > 0 ? [-12, 40, 95, 150, 185] : [185, 150, 95, 40, -12], c => (c + farmDrop(k, 8) * 8) * farmCW * u), y: map([0, 2.5, -1, 3, 1.5], d => (6 + k * 9 + farmDrop(k, 9) * 6 + d) * farmCH * u), rotation: [0, 90, 200, 290, 360], opacity: [0, 0.95, 0.95, 0.95, 0], duration: (18 + k * 3.7) / max(0.5, abs(wind)), repeat: true, curve: "linear").timeOffset(k * 4.3 + farmDrop(k, 10) * 3)
+        }
+        for k in range(reduce || w.kind != "fog" ? 0 : 5) key "bank" + str(k) {
+            Rectangle().gradient(colors: [color(farmK.fog, opacity: 0.55), color(farmK.fog, opacity: 0)], type: "radial").frame(width: 120 * farmCW * u, height: 16 * farmCH * u).offset(y: (6 + k * 11) * farmCH * u)
+                .keyframes(x: [-130 * farmCW * u, cols * farmCW * u], duration: 48 + k * 9, repeat: true, curve: "linear").timeOffset(k * 13)
+        }
+        if w.kind == "storm" && !reduce {
+            Rectangle().fill("#F4F0FF").frame(width: (cols + 200) * farmCW * u, height: 100 * farmCH * u).offset(x: -100 * farmCW * u, y: -20 * farmCH * u).opacity(0)
+                .keyframes(opacity: [0, 0, 0.5, 0.05, 0.35, 0, 0], times: [0, 0.7, 0.71, 0.73, 0.75, 0.8, 1], duration: 7.5, repeat: true)
+        }
+    }.frame(width: cols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading)
+}
+
+let farmWeatherGlyph = ["clear": "☼", "breeze": "~", "windy": "≈", "rain": "⁞", "storm": "ϟ", "fog": "▒"]
+export component FarmWeatherChip(f, t, compact) {
+    let w = farmWeatherOf(f, t)
+    HStack(spacing: 5, alignment: .center) {
+        Text(farmWeatherGlyph[w.kind ?? "clear"] ?? "☼").font(size: 13, weight: .heavy).monospaced().color(w.kind == "storm" ? "#F3A65A" : w.kind == "rain" ? "#8EC8F0" : "#F2C46A")
+        Text(l10n("Farm.Weather." + (w.kind ?? "clear")) + (w.day == nil ? "" : " · " + farmDayHint(w.day, t)) + (compact || w.next == nil ? "" : " · " + l10n("Farm.Weather.Next", l10n("Farm.Weather." + (w.next.kind ?? "clear")), farmLeft(max(60000, (w.next?.at ?? t) - t))))).font(size: 11, weight: .bold).monospaced().color("#E8DCC0").lineLimit(1)
+    }.tooltip(l10n("Farm.Weather.Tip." + (w.kind ?? "clear")))
+}
+
+export func farmScale(height, zoom) = clamp(height / (farmWorldRows * farmCH), 0.6, 2.2) * (zoom ?? 1)
+
+export component FarmWorld(art, p, f, farm, t, width, height, reduce) {
+    let mine = farmMine(f)
+    let u = farmScale(height, f.zoom)
+    let cols = ceil(width / u / farmCW) + 1
+    let sx = (cols / 2 - farmStageCols / 2) * farmCW * u
+    let ox = round(((width - cols * farmCW * u) / 2 + (f.pan ?? [0, 0])[0]) * 2) / 2
+    let oy = round(((height - farmWorldRows * farmCH * u) / 2 + (f.pan ?? [0, 0])[1]) * 2) / 2
+    let sw = farmStageCols * farmCW
+    let shh = farmWorldRows * farmCH
+    let weather = farmWeatherOf(f, t)
+    let wind = clamp((weather.wind?.dx ?? 0.4) * 1.6, -1.8, 1.8)
+    let night = farmNightOf(f, weather, t)
+    ZStack(alignment: .topLeading) {
+        Rectangle().fill(farmK.far).frame(width: max(1, width), height: max(1, height))
+        ZStack(alignment: .topLeading) {
+            FarmBackdrop(u: u, cols: cols, reduce: reduce, wind: wind)
+            FarmScenery(art: art, u: u, cols: cols, reduce: reduce, wind: wind, pan: f.pan ?? [0, 0])
+            ZStack(alignment: .topLeading) {
+                FarmStage(art: art, u: u, reduce: reduce, wind: wind, night: night)
+                FarmBeds(art: art, u: u, f: f, farm: farm, t: t, mine: mine, reduce: reduce)
+                if f.hover >= 0 {
+                    FarmHoverBed(art: art, u: u, i: f.hover)
+                }
+                FarmWeather(art: art, u: u, cols: farmStageCols, w: weather, night: night, reduce: reduce)
+                FarmLamps(art: art, u: u, reduce: reduce, night: night)
+                FarmUnlocks(art: art, u: u, dog: (mine ? f.me?.dog : f.visit?.dog) != nil, pepe: contains(mine ? (f.me?.pets ?? []) : (f.visit?.pets ?? []), "pepe"), decor: mine ? (f.me?.decor ?? []) : (f.visit?.decor ?? []), reduce: reduce)
+                FarmCritters(art: art, u: u, f: f, t: t, name: mine ? (f.me?.name ?? "") : (f.me?.name ?? "") + " (>_<)", dog: mine ? f.me?.dog : f.visit?.dog, pepe: contains(mine ? (f.me?.pets ?? []) : (f.visit?.pets ?? []), "pepe"), reduce: reduce)
+                    .scale(u).offset(x: sw / 2 * (u - 1), y: shh / 2 * (u - 1))
+                FarmFxLayer(u: u, p: p, f: f, farm: farm, reduce: reduce)
+                if f.mark != nil {
+                    ZStack(alignment: .center) {
+                        Text("(   )").font(size: 11, weight: .heavy).monospaced().color(farmK.glow)
+                            .keyframes(scaleX: [0.3, 1.4], scaleY: [0.2, 0.7], opacity: [1, 0], duration: 0.7, curve: "easeOut", restart: f.walkSeq)
+                        Text("·").font(size: 14, weight: .heavy).monospaced().color(farmK.glow)
+                            .keyframes(opacity: [1, 1, 0], times: [0, 0.6, 1], duration: 0.9, restart: f.walkSeq)
+                    }.frame(width: 60, height: 20).offset(x: f.mark[0] * u - 30, y: f.mark[1] * u - 10).opacity(0).keyframes(opacity: [1, 1, 0], times: [0, 0.7, 1], duration: 1.1, restart: f.walkSeq)
+                }
+                FarmMarkers(u: u, f: f, farm: farm, t: t, hover: f.hover, reduce: reduce)
+                FarmHits(u: u, farm: farm, mine: mine)
+            }.offset(x: sx)
+            FarmAtmosphere(u: u, cols: cols, reduce: reduce, flies: weather.fireflies ?? (night && weather.kind == "clear"))
+        }.frame(width: cols * farmCW * u, height: farmWorldRows * farmCH * u, alignment: .topLeading).offset(x: ox, y: oy).animation(f.dragging == true ? 0 : 0.35)
+    }.frame(width: max(1, width), height: max(1, height), alignment: .topLeading).clip().pressOpacity(1)
+        .onTap { emit("farm", "walkTo", [x, y, width, height], nil) }
+        .onDrag { emit("farm", "drag", [dx, dy], ended) }
+        .onDoubleTap { emit("farm", "recenter", nil, nil) }
+        .onScroll { emit("farm", "zoom", precise ? dy * 0.004 : dy * 0.03, nil) }
+        .onMagnify { emit("farm", "zoom", magnification, nil) }
+}
+
+export let farmSpots = [["id": "kennel", "x": -17, "y": -17, "w": 21, "h": 10, "sx": -12, "sy": -6], ["id": "pond", "x": -72, "y": -21, "w": 41, "h": 10, "sx": -42, "sy": -2], ["id": "well", "x": -31, "y": -9.5, "w": 13, "h": 10, "sx": -30, "sy": 2], ["id": "scarecrow", "x": 60, "y": 8, "w": 13, "h": 11, "sx": 54, "sy": 12]]
+export func farmStageScreen(cx, cy, width, height, zoom) = [width / 2 + (cx - farmStageCols / 2) * farmCW * farmScale(height, zoom), height / 2 + (cy - farmWorldRows / 2) * farmCH * farmScale(height, zoom)]
+export func farmPlotScreen(i, width, height, zoom) {
+    let s = farmScale(height, zoom)
+    return [width / 2 + (farmPlotCX(i) - farmStageCols / 2) * farmCW * s, height / 2 + (farmPlotCY(i) - farmWorldRows / 2) * farmCH * s, s]
+}

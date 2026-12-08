@@ -1,0 +1,108 @@
+export let f3CrowN = 3
+export func f3CrowGlyphsN(n) = f3CrowG1(1 - 0.15 * n)
+func f3CrowG1(k) = ["feather": ["alphabet": "/\\=v", "ink": 1.8 * k, "fill": 0.35, "weight": "bold"], "featherGrey": ["alphabet": "=-", "ink": 1.9 * k, "fill": 0.4, "weight": "bold"], "featherSheen": ["alphabet": "~=", "ink": 2.0 * k, "fill": 0.45, "weight": "bold"], "beak": ["alphabet": "#", "ink": 1.2 * k, "fill": 0.6, "weight": "bold"], "eye": ["alphabet": "@", "ink": 1.0, "fill": 1.0, "weight": "bold"], "eyeRing": ["alphabet": "o", "ink": 1.4 * k, "fill": 0.9, "weight": "bold"]]
+export let f3CrowsStart = ["list": [f3CrowOff(0), f3CrowOff(1), f3CrowOff(2)], "chase": 0, "seq": 0, "next": 0, "vat": 0, "shooT": -1, "act": nil]
+export func f3CrowOff(k) = ["ph": "off", "p": [-30 + k * 3, 14, -30], "p0": [-30 + k * 3, 14, -30], "v": [0, 0, 0], "v0": [0, 0, 0], "d": 0, "t0": 0, "cx": "linear", "cy": "linear", "cz": "linear", "clip": "crow.fly", "loop": true, "spd": 1, "ct": 0, "h": 0, "hd": 0.3, "bk": [0, 0, 0], "bd": 0.3, "t": 0, "left": 0, "bed": [0, 0]]
+func f3CH(k) = abs(sin(k * 12.9898 + 4.1) * 43758.5453) - floor(abs(sin(k * 12.9898 + 4.1) * 43758.5453))
+func f3CLen(a, b) = sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]))
+func f3CHead(a, b) = atan2(b[0] - a[0], b[1] - a[1]) * 57.29578
+func f3CWrap(a) = ((a % 360) + 540) % 360 - 180
+func f3CDir(a, b) = f3CLen(a, b) < 0.001 ? [0, 1] : [(b[0] - a[0]) / f3CLen(a, b), (b[1] - a[1]) / f3CLen(a, b)]
+func f3CXZ(p) = [p[0], p[2]]
+func f3CRot(u, deg) = [u[0] * cos(deg * 0.017453) + u[1] * sin(deg * 0.017453), u[1] * cos(deg * 0.017453) - u[0] * sin(deg * 0.017453)]
+func f3CAt(p, u, s, dy) = [p[0] + u[0] * s, p[1] + dy, p[2] + u[1] * s]
+func f3CVel(u, s, vy) = [u[0] * s, vy, u[1] * s]
+func f3CD3(a, b) = sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]))
+func f3CHv(v) = sqrt(v[0] * v[0] + v[2] * v[2])
+func f3CAx(a, b, v0, v1, T) = abs(b - a) < 0.08 ? "linear" : cubicBezier(0.3333, clamp(v0 * T / (3 * (b - a)), -9, 9), 0.6667, clamp(1 - v1 * T / (3 * (b - a)), -9, 9))
+func f3CFace(h, v, a, b) = f3CHv(v) > 0.3 ? h + f3CWrap(atan2(v[0], v[2]) * 57.29578 - h) : (f3CLen(f3CXZ(a), f3CXZ(b)) > 0.2 ? h + f3CWrap(f3CHead(f3CXZ(a), f3CXZ(b)) - h) : h)
+func f3CTurn(v0, v1) = f3CHv(v0) < 0.3 || f3CHv(v1) < 0.3 ? 0 : f3CWrap(atan2(v1[0], v1[2]) * 57.29578 - atan2(v0[0], v0[2]) * 57.29578)
+func f3CBank(v0, v1, T) = [clamp(0 - atan2(v1[1], max(0.6, f3CHv(v1))) * 57.29578 * 0.45, -24, 24), 0, clamp(0 - f3CTurn(v0, v1) / max(0.25, T) * 0.3, -38, 38)]
+
+func f3CLeg(r, c, ph, to, v1, T, clip, spd, ct) = [...r, "ph": ph, "p0": r.p, "v0": r.v, "p": to, "v": v1, "d": T, "t0": c.clock, "t": c.clock + T - 0.04,
+    "cx": f3CAx(r.p[0], to[0], r.v[0], v1[0], T), "cy": f3CAx(r.p[1], to[1], r.v[1], v1[1], T), "cz": f3CAx(r.p[2], to[2], r.v[2], v1[2], T),
+    "h": f3CFace(r.h, v1, r.p, to), "hd": T * 0.85, "bk": f3CBank(r.v, v1, T), "bd": min(0.5, T * 0.55), "clip": clip, "loop": clip == "crow.fly", "spd": spd, "ct": ct]
+func f3CSet(r, c, p, d, cv) = [...r, "p0": r.p, "v0": [0, 0, 0], "p": p, "v": [0, 0, 0], "d": d, "t0": c.clock, "cx": cv, "cy": cv, "cz": cv, "bk": [0, 0, 0], "bd": 0.3]
+func f3CNow(r, clock) = r.d <= 0 ? [r.p, [0, 0, 0]] : f3CNow1(r, clamp((clock - r.t0) / r.d, 0, 1))
+func f3CNow1(r, s) = [map(range(3), i => (2 * s * s * s - 3 * s * s + 1) * r.p0[i] + (s * s * s - 2 * s * s + s) * r.d * r.v0[i] + (3 * s * s - 2 * s * s * s) * r.p[i] + (s * s * s - s * s) * r.d * r.v[i]),
+    map(range(3), i => ((6 * s * s - 6 * s) * r.p0[i] + (3 * s * s - 4 * s + 1) * r.d * r.v0[i] + (6 * s - 6 * s * s) * r.p[i] + (3 * s * s - 2 * s) * r.d * r.v[i]) / r.d)]
+let f3CFly = ["spawn", "in1", "in2", "in3", "fl", "up0", "up1", "up2", "out1", "out2", "out3"]
+let f3CLive = ["in2", "in3", "fl", "peck"]
+
+export func f3CrowsTick(cw, c) = f3CNext(f3CrowsAct(f3CrowsShoo(f3CrowsDog(f3CrowsServer(f3CrowsSpawn([...cw, "act": nil, "list": map(range(f3CrowN), k => f3CrowStep(cw.list[k], k, c, cw))], c), c), c), c), c))
+func f3CNext(cw) = [...cw, "next": reduce(cw.list, 0, (m, r) => contains(f3CFly, r.ph) && (m == 0 || r.t < m) ? r.t : m)]
+func f3CrowsServer(cw, c) = any(cw.list, r => r.ph != "off") ? cw : f3CrowsVisit(cw, c, first(c.visits ?? [], v => v.at > (cw.vat ?? 0) && v.outcome != "shooed"))
+func f3CrowsVisit(cw, c, v) = v == nil ? cw : [...cw, "seq": cw.seq + 1, "vat": v.at, "list": map(range(f3CrowN), k => k < (v.outcome == "scared" ? 3 : (v.outcome == "pecked" ? 2 : 1)) ? [...f3CrowSpawn(k, c, v.at3, false), "left": c.clock + (v.outcome == "scared" ? 40 : max(8, (v.outcome == "pecked" ? 34 : 10) - ((c.t ?? v.at) - v.at) / 1000)), "nodog": v.outcome != "scared", "force": v.outcome == "scared", "srv": v.outcome != "scared", "plot": v.plot, "vat": v.at] : cw.list[k])]
+
+func f3CrowStep(r, k, c, cw) =
+    r.ph == "peck" && r.mk != true && f3CLen(f3CXZ(r.p), c.fpos) < 2.6 ? [...f3CrowUp(r, k, c, true), "sh": true] :
+    r.ph == "peck" && (!c.day || c.clock >= r.left || r.scared == true) ? f3CrowUp(r, k, c, false) :
+    r.ph == "peck" && c.clock >= r.t ? f3CrowPeck(r, k, c, f3CH(c.clock * 1.7 + k * 3.1)) :
+    r.ph == "peck" || r.ph == "off" || c.clock < r.t ? r :
+    r.ph == "spawn" ? f3CLeg(r, c, "in1", r.wp[0], f3CVel(f3CDir(f3CXZ(r.p), f3CXZ(r.wp[1])), 7.2, 0.35), f3CD3(r.p, r.wp[0]) / 7.2 * r.sf, "crow.fly", 1.15 / r.sf, 0) :
+    r.ph == "in1" ? f3CLeg(r, c, "in2", r.wp[1], f3CVel(f3CDir(f3CXZ(r.wp[1]), f3CXZ(r.wp[2])), 5.2, -1.3), f3CD3(r.p, r.wp[1]) / 6.2 * r.sf, "crow.fly", 0, 0.04) :
+    r.ph == "in2" ? f3CLeg(r, c, "in3", r.wp[2], f3CVel(f3CDir(f3CXZ(r.wp[2]), r.bed), 2.6, -1.1), f3CD3(r.p, r.wp[2]) / 4.2 * r.sf, "crow.fly", 1.7 / r.sf, 0) :
+    r.ph == "in3" ? [...f3CLeg(r, c, "fl", [r.bed[0], 0.3, r.bed[1]], [0, 0, 0], 0.72 * r.sf, "crow.land", 1.0, 0), "bk": [-26, 0, 0], "bd": 0.3] :
+    r.ph == "fl" ? [...f3CSet(r, c, f3CAt(r.p, f3CDir(f3CXZ(r.wp[2]), r.bed), 0.28, 0), 0.45, "easeOut"), "ph": "peck", "clip": "crow.hop", "loop": false, "spd": 1, "ct": 0, "landed": c.clock, "t": c.clock + 0.9 + f3CH(c.clock + k) * 1.2] :
+    r.ph == "up0" ? f3CLeg([...r, "v": f3CVel(r.u, 0.6, 3.4)], c, "up1", f3CAt(r.p, r.u, 0.7, 1.05), f3CVel(r.u, 3.0, 2.6), r.burst ? 0.34 : 0.45, "crow.takeoff", r.burst ? 1.8 : 1.3, 0) :
+    r.ph == "up1" ? f3CLeg([...r, "u": f3CRot(r.u, r.side * 14)], c, "up2", f3CAt(r.p, f3CRot(r.u, r.side * 14), 3.4, 1.5), f3CVel(f3CRot(r.u, r.side * 14), 6.5, 2.0), r.burst ? 0.6 : 0.75, "crow.fly", r.burst ? 2.4 : 1.9, 0) :
+    r.ph == "up2" ? f3CLeg([...r, "u": f3CRot(r.u, r.side * 18)], c, "out1", f3CAt(r.p, f3CRot(r.u, r.side * 18), 8, 1.2), f3CVel(f3CRot(r.u, r.side * 18), 7.5, 0.5), 1.15 * r.sf, "crow.fly", 1.35, 0) :
+    r.ph == "out1" ? f3CLeg([...r, "u": f3CRot(r.u, 0 - r.side * 12)], c, "out2", f3CAt(r.p, f3CRot(r.u, 0 - r.side * 12), 10, -0.3), f3CVel(f3CRot(r.u, 0 - r.side * 12), 7.0, -0.2), 1.45 * r.sf, "crow.fly", 0, 0.04) :
+    r.ph == "out2" ? f3CLeg(r, c, "out3", f3CAt(r.p, r.u, 12, 2.4), f3CVel(r.u, 8, 1.2), 1.6 * r.sf, "crow.fly", 1.25, 0) :
+    r.ph == "out3" ? f3CrowOff(k) : r
+func f3CrowPeck(r, k, c, h) = h < 0.45 ? [...f3CSet(r, c, [clamp(r.p[0] + (h - 0.22) * 1.4, r.bed[0] - 0.9, r.bed[0] + 0.9), 0.3, clamp(r.p[2] + (f3CH(h * 9) - 0.5) * 0.8, r.bed[1] - 0.6, r.bed[1] + 0.6)], 0.5, "easeOut"), "clip": "crow.hop", "loop": false, "spd": 1, "ct": 0, "h": r.h + (h - 0.22) * 160, "hd": 0.35, "t": c.clock + 1 + h * 2] :
+    h < 0.6 ? [...r, "clip": "crow.caw", "loop": false, "spd": 1, "ct": 0, "caw": c.clock, "t": c.clock + 1.2 + h] : [...r, "clip": "crow.idle", "loop": true, "spd": 1, "ct": 0, "t": c.clock + 1.5 + h * 2]
+func f3CrowUp(r, k, c, burst) = [...r, "ph": "up0", "burst": burst, "mk": false, "scared": false, "caw": c.clock, "side": r.side ?? 1,
+    "u": burst ? f3CRot(f3CDir(c.fpos, f3CXZ(r.p)), (k - 1) * 28 + (f3CH(c.clock + k * 3) - 0.5) * 20) : f3CRot(f3CDir([0, 0], [r.p[0] > 0 ? 1 : -1, -0.9]), (f3CH(c.clock + k * 5) - 0.5) * 40),
+    "t": c.clock + (burst ? 0.06 + k * 0.09 + f3CH(c.clock + k) * 0.1 : 0.05 + k * 0.3 + f3CH(c.clock + k) * 0.3)]
+func f3CAbort(r, k, c) = f3CAbort1(r, k, c, f3CNow(r, c.clock), f3CRot(f3CDir(c.fpos, f3CXZ(f3CNow(r, c.clock)[0])), (k - 1) * 30))
+func f3CAbort1(r, k, c, now, u) = [...f3CLeg([...r, "p": now[0], "v": now[1], "u": u, "burst": true, "side": r.side ?? 1], c, "up2", f3CAt(now[0], u, 3.6, 2.2), f3CVel(u, 6.5, 2.2), 0.7, "crow.fly", 2.4, 0), "caw": c.clock, "sh": true, "mk": false]
+
+func f3CrowsSpawn(cw, c) = all(cw.list, r => r.ph == "off") && count(c.visits ?? []) == 0 && c.day && count(c.beds) > 0 && c.clock > 20 && f3CH(floor(c.clock)) < (c.rate ?? 0.012) ? f3CrowsLand(cw, c, 1 + floor(f3CH(c.clock * 3.3) * 3), c.beds[floor(f3CH(c.clock * 5.7) * count(c.beds)) % count(c.beds)]) : cw
+func f3CrowsLand(cw, c, n, bed) = [...cw, "seq": cw.seq + 1, "list": map(range(f3CrowN), k => k < n ? f3CrowSpawn(k, c, bed, any(c.scare, s => f3CLen(s, bed) < 4)) : cw.list[k])]
+func f3CrowSpawn(k, c, bed, nearScare) = f3CSpawn1(k, c, [bed[0] + (k - 1) * 0.7, bed[1] + (f3CH(c.clock + k) - 0.5) * 0.8], [bed[0] + (k % 2 == 0 ? -20 : 20) + k * 2, 11 + k * 0.8, bed[1] - 18 - k * 2], f3CH(c.clock * 0.37 + k * 5.3) < 0.5 ? 1 : -1, nearScare)
+func f3CSpawn1(k, c, L, S, side, nearScare) = f3CSpawn2(k, c, L, S, side, nearScare, f3CAt([L[0], 0.3, L[1]], f3CRot(f3CDir(L, f3CXZ(S)), side * 38), 6.5, 2.4))
+func f3CSpawn2(k, c, L, S, side, nearScare, A) = [...f3CrowOff(k), "ph": "spawn", "p": S, "p0": S, "v": f3CVel(f3CDir(f3CXZ(S), f3CXZ(A)), 7.2, -0.5), "d": 0, "t": c.clock + 0.05 + k * 0.45 + f3CH(c.clock + k * 2) * 0.3, "bed": L, "side": side, "sf": 0.9 + f3CH(c.clock * 0.29 + k * 7.1) * 0.22,
+    "wp": [f3CAt([(S[0] + A[0]) / 2, (S[1] + A[1]) / 2, (S[2] + A[2]) / 2], f3CRot(f3CDir(f3CXZ(S), f3CXZ(A)), 90), side * 1.8, 0.7), A, f3CAt([L[0], 0.3, L[1]], f3CDir(L, f3CXZ(A)), 1.5, 0.95)], "h": f3CHead(f3CXZ(S), f3CXZ(A)), "left": c.clock + (nearScare ? 9 : 28 + f3CH(c.clock + k * 7) * 18)]
+
+func f3CrowsDog(cw, c) = f3CrowsDog1(cw, [...c, "dog": c.dog || any(cw.list, r => r.force == true)], first(cw.list, r => r.ph == "peck" && r.nodog != true && c.clock - (r.landed ?? c.clock) >= 2.5))
+func f3CrowsDog1(cw, c, r) = r == nil || !c.dog || c.clock < cw.chase ? [...cw, "dog": nil] :
+    cw.chase > 0 && c.clock < cw.chase + 2 ? cw :
+    [...cw, "chase": c.clock + 6, "dog": [r.p[0] + (c.dpos[0] - r.p[0]) / max(0.1, f3CLen(c.dpos, [r.p[0], r.p[2]])) * 0.8, r.p[2] + (c.dpos[1] - r.p[2]) / max(0.1, f3CLen(c.dpos, [r.p[0], r.p[2]])) * 0.8], "barkAt": c.clock + min(3, f3CLen(c.dpos, [r.p[0], r.p[2]]) / 4.2), "list": map(cw.list, x => x.ph == "peck" ? [...x, "left": min(x.left, c.clock + min(3, f3CLen(c.dpos, [x.p[0], x.p[2]]) / 4.2) + 0.3)] : x)]
+export func f3CrowCaws(cw, c) = filter(cw.list, r => (r.caw ?? -9) == c.clock)
+
+func f3CrowsShoo(cw, c) = (c.shoo ?? -1) <= (cw.shooT ?? -1) ? cw : [...cw, "shooT": c.shoo, "list": map(range(f3CrowN), k => f3CShoo(cw.list[k], k, c))]
+func f3CShoo(r, k, c) = !contains(f3CLive, r.ph) || f3CLen(f3CXZ(f3CNow(r, c.clock)[0]), c.fpos) > 5.5 ? r : r.ph == "peck" ? [...f3CrowUp(r, k, c, true), "sh": true] : f3CAbort(r, k, c)
+func f3CrowsAct(cw, c) = !any(cw.list, r => r.sh == true) ? cw : f3CrowsAct1(cw, first(cw.list, r => r.sh == true && r.srv == true && (c.t ?? 0) - (r.vat ?? 0) < 110000))
+func f3CrowsAct1(cw, r) = [...cw, "act": r?.plot, "list": map(cw.list, x => [...x, "sh": false, "srv": r != nil && x.vat == r.vat ? false : x.srv])]
+export func f3CrowsMark(cw, clock) = [...cw, "list": map(cw.list, r => contains(f3CLive, r.ph) ? [...r, "mk": true, "left": max(r.left, clock + 14)] : r)]
+export func f3CrowLive(cw, k) = contains(f3CLive, (cw.list[k] ?? [:]).ph ?? "off")
+export func f3CrowOnBed(cw, k, bx, bz) = contains(["fl", "peck"], cw.list[k].ph) && abs(cw.list[k].bed[0] - bx) < 1.3 && abs(cw.list[k].bed[1] - bz) < 1.1
+export func f3CrowSpot(cw, k, clock) = f3CXZ(f3CNow(cw.list[k] ?? f3CrowOff(0), clock)[0])
+
+component F3CrowRing(on) {
+    Panel3D(.texture, width: 1.3) {
+        Text(" .-=~~~~=-.\n(          )\n '-=____=-' ").font(size: 32, weight: .heavy).monospaced().color("#ffe0a0").lineLimit(4).frame(width: 320, alignment: .center)
+    }.rotation([90, 180, 0]).material(.unlit).castShadow(false).receiveShadow(false).position([0, 0.34, 0]).visible(on).hoverable(false)
+}
+
+component F3Crow(r, k, n, on, lit) {
+    Group {
+        Group {
+            F3CrowRing(on: on && r.ph == "peck")
+            Group {
+                Group {
+                    Group {
+                        Model("props.glb").part("crow").play(r.clip, loop: r.loop, blend: 0.2, speed: r.spd ?? 1, time: r.ct ?? 0).material(.glyphs("#ffffff", alphabets: f3CrowGlyphsN(n), alphabet: "/\\=", scale: n > 0.5 ? 0.28 : 0.168, ink: (lit ? 2.8 : 1.8) * (1 - 0.15 * n), fill: 0.4 + 0.5 * (1 - n) + (lit ? 0.2 : 0), weight: "bold", inkFloor: 0.4, live: ["rate": 0, "motion": 1])).scale(1.85).castShadow(true).position([0, -0.75, 0]).id("crow\(k)")
+                    }.position([0, 0.75, 0]).rotation(r.bk ?? [0, 0, 0]).animation(duration: r.bd ?? 0.3, curve: "easeInOut")
+                }.rotation([0, r.h, 0]).animation(duration: r.hd ?? 0.3, curve: "easeInOut")
+            }.position([0, r.p[1], 0]).animation(duration: r.d, curve: r.cy ?? "linear")
+        }.position([0, 0, r.p[2]]).animation(duration: r.d, curve: r.cz ?? "linear")
+    }.position([r.p[0], 0, 0]).animation(duration: r.d, curve: r.cx ?? "linear").visible(!contains(["off", "spawn"], r.ph)).hoverable(contains(f3CLive, r.ph))
+}
+
+export component F3Crows(cw, n, hov = "") {
+    for k in range(f3CrowN) key "cw\(k)" {
+        F3Crow(r: cw.list[k], k: k, n: n, on: hov == "crow\(k)", lit: startsWith(hov, "crow") && contains(f3CLive, cw.list[k].ph))
+    }
+}

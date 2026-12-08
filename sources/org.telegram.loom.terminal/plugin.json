@@ -1,0 +1,158 @@
+{
+  "format": 1,
+  "id": "org.telegram.loom.terminal",
+  "name": "Terminal",
+  "version": "1.0.0",
+  "author": "Telegram",
+  "minimumEngineVersion": "1.8.0",
+  "bot": {
+    "username": "terminal_farm_game",
+    "origin": "https://app9248632448.tgcloud.ai",
+    "key": "${FARM_PLUGIN_KEY}"
+  },
+  "documents": {
+    "main": "documents/main.loom",
+    "breach": "documents/breach.loom",
+    "radar": "documents/radar.loom"
+  },
+  "permissions": [
+    {
+      "id": "chats.read",
+      "required": true,
+      "reason": "List your recent chats with their unread counts for /ls, /top, /neofetch and the status bar, find the chat you name in /cd, and show who is typing in the chat you attached."
+    },
+    {
+      "id": "messages.read",
+      "required": true,
+      "reason": "Show the attached chat's messages as the live scrollback, print them with /cat and /tail, search them with /grep and count them for /stats."
+    },
+    {
+      "id": "messages.compose",
+      "required": true,
+      "reason": "Show Telegram's composer as the terminal's input line so you can write to the chat you attached. Telegram sends what you type; the terminal never sees it."
+    },
+    {
+      "id": "profile.read",
+      "required": false,
+      "reason": "Show your own name and username in the prompt, /whoami and /neofetch. Off by default: /whoami asks for it."
+    },
+    {
+      "id": "ui.page",
+      "required": true,
+      "reason": "Open the terminal as a full page from the Chats compose menu or a chat's menu, and show it while no chat is open when you choose that in its details."
+    },
+    {
+      "id": "audio",
+      "required": false,
+      "reason": "Play the sound effects of the games you start with /play: key clicks, explosions, alarms and chords. The games stay silent without it."
+    },
+    {
+      "id": "bot.call",
+      "required": true,
+      "reason": "Play /farm with other players through @terminal_farm_game. Telegram tells the bot your name, username and Telegram ID."
+    },
+    {"id": "share", "required": false, "reason": "Let you send a picture of your farm and an invite link to friends you pick."},
+    {
+      "id": "assets.3d",
+      "required": true,
+      "reason": "Show the 3D farm in /farm: the houses, trees, crops and characters are low-poly 3D models bundled with the plugin."
+    }
+  ],
+  "extensions": [
+    {
+      "point": "chatListMenu",
+      "id": "terminal",
+      "document": "main",
+      "title": "Terminal",
+      "header": "plugin",
+      "keepInNavigation": true
+    },
+    {
+      "point": "page",
+      "id": "page",
+      "document": "main",
+      "title": "Terminal",
+      "header": "plugin",
+      "keepInNavigation": true
+    },
+    {
+      "point": "emptyChat",
+      "id": "home",
+      "document": "main",
+      "title": "Terminal",
+      "header": "plugin"
+    },
+    {
+      "point": "page",
+      "id": "breach",
+      "document": "breach",
+      "title": "Breach",
+      "header": "plugin",
+      "keepInNavigation": true
+    },
+    {
+      "point": "page",
+      "id": "radar",
+      "document": "radar",
+      "title": "Radar",
+      "header": "plugin",
+      "keepInNavigation": true
+    }
+  ],
+  "assetHashes": {
+    "assets/farm-buy-tool.m4a": "e415ee121d1ac55e64cca99295d9320faa28d922e3624cb620ff917322dc676e",
+    "assets/farm-enchant-break.m4a": "21fa6a4bbe834b75b8d4536cad03c5ff089e919171837dc5a66ab7370783c7f4",
+    "assets/farm-enchant-success.m4a": "25110a981ec847ceb2af4442482d08f46341b81e4e154415e2ce9245eed5dda4",
+    "assets/farm-dig.m4a": "ad187dbe60e06894e22ad6122b9948bf687366154f52dda64fea83198bba7ca1",
+    "assets/farm-fertilize.m4a": "5c1c870958ad220daa6ead9915e33c7e18e9084e32c6b4b6a98fb3001407ac95",
+    "assets/farm-plant.m4a": "988d1ebadffa9c8d3f5d8c764cd6a70462285dbce619f7b94873b4169eba66c9",
+    "assets/farm-spray.m4a": "6988bef096f1cc1674d9c7d4b5ea8de7df9b452ff322e1badb60a215e099622b",
+    "assets/farm-water.m4a": "2c7dc416b235c17fb3a6571c59a9f4513035c06a9a82a8a76d3b85dfec3f5a28",
+    "assets/farm-weed.m4a": "a8af5be2413a533ee4989d509b9b939606491cca1a24a81247488c528340aa83",
+    "assets/farm-forge.m4a": "872383cb710ac08745e1ccb733b08db0c819601938ef92f26c2c77afad8a51a0",
+    "assets/breach-buzz.m4a": "247a06cf5dcf6b71e6e69cca3bde389f30623dca60e3c07a96c53f2cdee0eddf",
+    "assets/breach-chord.m4a": "f8038270aba186feabacd961738e81610fea961a582ab8dd56501aee4da65a69",
+    "assets/breach-connect.m4a": "9fcd73d9b3e55c659e69a5bd69b3d259fa525dc2d055ddd41f4d3af3a8242fcb",
+    "assets/breach-implode.m4a": "eb85bcd28c3a97cff11ade1ce644b7725615c822aca0bd749508750e09b4d1e5",
+    "assets/breach-key.wav": "faf1c4c5591b45076c8dd4c5c3e11f48638ecb8db2a00d6edd0c5355e662c025",
+    "assets/breach-pop.m4a": "9eb408a8e97ade733970c8bb25566e955626b81459886c3599ef70f4dbb28163",
+    "assets/breach-tick.m4a": "d40002301ccd1be86968f64f0cc19ef3f6acc580810236f7af2ee6b5df5853e1",
+    "assets/breach-trace.m4a": "5a2d9f8e6f3cba8ef612fbc615aef589c8c099c2278e8e43853558b46c79e78f",
+    "assets/radar-blip.m4a": "3a0d49e9796145db9bb286cff3ec97517c88d5ec0954009c916f3f33f88d906d",
+    "assets/radar-hum.m4a": "a7029d827b3caaaead3239c371e82502999e7524c7c23158e0c4679b7ad11dbe",
+    "assets/radar-lock.m4a": "894c60d99595491dc6bbf880128aeb69bdc00eecefc664c3e38bcccfe4670063",
+    "assets/radar-ping.m4a": "d619374fd6b79e2d5bf475bb4ff94441613ae0490737076e736eb2e13ca78b93",
+    "assets/bamboo.glb": "58c473ae0376f95ab5b57f22057a2d0a3f8258c4fd24deefb35f5af7c4d1cd59",
+    "assets/bed.glb": "30f4913017dcf5b08a21ba89378f31c358b67b8509eefdb0fb8121b5da686e70",
+    "assets/crops.glb": "bbd7c4d443c2867a0bd281cd099498ca5270d14022172c969132aca08eaeaba3",
+    "assets/dog.glb": "68f4bbd4592b659cde9c6a2ee9bf96da1fb14b4922f244cac274bbb317f4163d",
+    "assets/farm-harvest.m4a": "771970361a3e1880d0c74367f3a4f211ed2c4ae1a034a25440af60ceede8ac70",
+    "assets/farm-music.m4a": "62127ddfbb7a2a9a76b7367792bf8bcefbebf27467a056081ffd527b0c0095ca",
+    "assets/farm-music-dusk.m4a": "1aabd5d48ecfa9a34ef0d89ce37845ca344db53ae01814c650f583ee1bf4d1e9",
+    "assets/farmer.glb": "86846a0a2b509dbb27e0e04e6894e5218afb352070fbebf7a0e1949a6318dcba",
+    "assets/ginkgo.glb": "1ca08b46ec77e35d39d409de363c7fe85720e582ae60d2852cf6af224552f9ca",
+    "assets/koi.glb": "910ccbe7df47d75d6989c4255e4ecd46e6f8295438e349310bc058e9468ba329",
+    "assets/kura.glb": "dbc8bccd96584fad9681524d452b84112cf6e60c60b660918417d6871b2abe62",
+    "assets/maple.glb": "8f4b35e0694f8e0ef8fb9f106ea3bd5ea575c9780d1e3f78f7afcd2fa57254cb",
+    "assets/minka.glb": "7142e4a8c41bc9af5d167b4138f761747512f4e58f081ef1bbf9f14cefb43b28",
+    "assets/pepe.glb": "b04d67b3a8a21af74490462dd5f5bf8bfdb0f28f06fa8d83c864f5e2ac9bceb3",
+    "assets/pine.glb": "8f9c25c044db318bea119d38dfaba1299c7ba539b79113e1e55184c00601783d",
+    "assets/props.glb": "75e3bcdb2ffcabcdc9e9a780ee2002b9881db2293cc83b39cc2947c380e450a5",
+    "assets/susuki.glb": "5f0062eaef1d185946961dd66054b3c1e50298a801ad4a502857b9899048350f",
+    "assets/torii.glb": "eff2a0fea6a67849076419520db490fea73bdd87b0dae790328e3ad302e207b7",
+    "assets/toro.glb": "ffab9c6c6f26632993a73aa411e6fcca728b1b9adb123d84f48f47fd4b4e851f",
+    "assets/amb-birds.m4a": "69442eff712c8d25a529c9476401a9a931652870e3ae17836039ac3e5211613d",
+    "assets/amb-chimes.m4a": "f46bc25e9bd32237c3ac96b5bce148eacc65097db30c70197e0099aaf4c2dc8b",
+    "assets/amb-festival.m4a": "0d896478155e3f07bdf1d0c470d451a3fc0099156bab7934b9d79ae835b7f50c",
+    "assets/amb-hail.m4a": "c011ebb1bfbea6ddfaa307f80fb5fbcbfb81d8ae8b8e1fd4e862404bdcefe2f6",
+    "assets/amb-night.m4a": "abe45b214e6269ea2edddb86897920445f2a53b320f46b3704994abf08d3bd89",
+    "assets/amb-pond.m4a": "549ecf708e69f349081d8b98544bb243ab4834fb9a7692e3add39eb2f578f533",
+    "assets/amb-rain-heavy.m4a": "7d98188b5fb55f3d1dcb42f6e1d449014519169d330b3da36471e438159d017a",
+    "assets/amb-rain.m4a": "920dafd1ba1db48eed5a1d0c55c55e5eb2f8442a8906c5a0b36e7ffc9777072c",
+    "assets/amb-shimmer.m4a": "92cbe58c89e30e9d166fba2d8301bba6a7eeb3e8fdfdf9eb292c911d84d8b120",
+    "assets/amb-thunder-1.m4a": "ac889e04c27f256d3f282d8aa6adc23266784c1324526bd5c32ea5f2eebc93cd",
+    "assets/amb-thunder-2.m4a": "27157394b648dc0bfe8dcc27dc7136bc8076b3dcf6fe02dbb74e90e42ce5668c",
+    "assets/amb-wind-strong.m4a": "d0c5b3488c2fdb2140c2f9f88a519ec8799230595b0cb587b68093ea0cce920b",
+    "assets/amb-wind.m4a": "7a2c7e5635b64702e1b812fa0ce851221972fd65a6cbbd4f4eaa81b7fea6c8dc"
+  }
+}

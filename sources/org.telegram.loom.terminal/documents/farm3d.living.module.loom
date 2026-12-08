@@ -1,0 +1,56 @@
+export let f3LivingStart = ["flies": [f3Fly0(0), f3Fly0(1), f3Fly0(2)], "cat": ["ph": "sleep", "p": [2.2, 0.62, -6.7], "h": 90, "clip": "cat.sleep", "loop": true, "d": 0, "t": 30], "hens": [f3Hen0(0), f3Hen0(1), f3Hen0(2)], "coop": [0, 0], "on": false]
+func f3Fly0(k) = ["p": [k == 2 ? -13 : -6 + k * 13, 1.0, k == 2 ? -9 : 8.6], "h": 0, "d": 0, "t": 0]
+func f3FlyHome(k) = k == 2 ? [-13, -9, 2.8, 2.2] : (k == 0 ? [-6.5, 7.5, 4.0, 2.6] : [5.0, 6.8, 5.0, 3.2])
+func f3FlyStep(r, k, c, h) = c.night || c.clock < r.t ? r : f3FlyTo(r, f3FlyHome(k), c, h, k)
+func f3FlyTo(r, home, c, h, k) = [...r, "p": [home[0] + (h - 0.5) * home[2] * 2, (k == 2 ? 0.35 : 0.7) + f3LH(h * 7) * (k == 2 ? 0.6 : 0.9), home[1] + (f3LH(h * 11) - 0.5) * home[3] * 2], "h": f3LHead([r.p[0], r.p[2]], [home[0] + (h - 0.5) * home[2] * 2, home[1] + (f3LH(h * 11) - 0.5) * home[3] * 2]), "d": 1.6 + h * 1.2, "t": c.clock + 1.8 + h * 1.6]
+func f3Hen0(k) = ["p": [0, 0, 0], "h": k * 120, "clip": "chicken.peck", "loop": true, "d": 0, "t": 0]
+export func f3NavPath(p, r) = r == nil || count(r) < 2 ? p : slice(r, 1, count(r))
+func f3InFoot(blk, p) = any(blk ?? [], s => count(s) == 3 ? f3LLen(p, s) < s[2] + 0.3 : f3InBox(p[0] - s[0], p[1] - s[1], (s[4] ?? 0) * 0.017453, s[2] * 0.5 + 0.3, s[3] * 0.5 + 0.3))
+func f3InBox(dx, dz, a, hw, hd) = abs(dx * cos(a) - dz * sin(a)) < hw && abs(dx * sin(a) + dz * cos(a)) < hd
+func f3LH(k) = abs(sin(k * 12.9898 + 4.1) * 43758.5453) - floor(abs(sin(k * 12.9898 + 4.1) * 43758.5453))
+func f3LLen(a, b) = sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]))
+func f3LHead(a, b) = atan2(b[0] - a[0], b[1] - a[1]) * 57.29578
+
+export func f3LivingTick(lv, c) = [...lv, "flies": map(range(3), k => f3FlyStep(lv.flies[k] ?? f3Fly0(k), k, c, f3LH(floor(c.clock) * 3.7 + k * 5.3))), "cat": f3CatStep(lv.cat, c, f3LH(floor(c.clock) * 1.3)), "hens": c.coop == nil ? lv.hens : map(range(3), k => f3HenStep(lv.hens[k], k, c, f3LH(floor(c.clock) * 2.1 + k * 7.7), lv.on)), "coop": c.coop ?? [0, 0], "on": c.coop != nil, "night": c.night]
+
+func f3CatStep(r, c, h) =
+    f3LLen([r.p[0], r.p[2]], c.fpos) < 1.6 && r.ph == "sleep" ? [...r, "ph": "wash", "clip": "cat.wash", "loop": true, "t": c.clock + 5] :
+    c.clock < r.t ? r :
+    r.ph == "sleep" ? (c.night ? [...r, "t": c.clock + 30] : [...r, "ph": "stretch", "clip": "cat.stretch", "loop": false, "t": c.clock + 2.5]) :
+    r.ph == "stretch" ? [...r, "ph": "wash", "clip": "cat.wash", "loop": true, "t": c.clock + 4 + h * 4] :
+    r.ph == "wash" ? f3CatWalk(r, c, 0.8 + h * 5.2) :
+    r.ph == "walk" ? [...r, "ph": "sleep", "clip": "cat.sleep", "loop": true, "d": 0, "t": c.clock + 40 + h * 60] : r
+func f3CatWalk(r, c, x) = [...r, "ph": "walk", "clip": "cat.walk", "loop": true, "p": [x, 0.62, -6.7], "h": x > r.p[0] ? 90 : 270, "d": max(1, abs(x - r.p[0]) / 0.55), "t": c.clock + max(1, abs(x - r.p[0]) / 0.55)]
+
+func f3HenStep(r, k, c, h, on) =
+    !on ? [...r, "p": [c.coop[0] + (k - 1) * 0.9, 0, c.coop[1] + (k % 2) * 0.6], "d": 0, "t": c.clock + h * 2] :
+    f3LLen([r.p[0], r.p[2]], c.fpos) < 1.4 || f3LLen([r.p[0], r.p[2]], c.dpos) < 1.6 ? f3HenFlee(r, c, k, h) :
+    c.clock < r.t ? r :
+    h < 0.45 ? [...r, "clip": "chicken.peck", "loop": true, "d": 0, "t": c.clock + 2 + h * 4] : f3HenWalk(r, c, k, h)
+func f3HenWalk(r, c, k, h) = f3HenGo(r, c, [c.coop[0] + (f3LH(h * 13 + k) - 0.5) * 4.2, c.coop[1] + (f3LH(h * 29 + k) - 0.5) * 3.0], 0.5, h)
+func f3HenGo(r, c, to, speed, h) = f3InFoot(c.blk, to) ? [...r, "clip": "chicken.peck", "loop": true, "d": 0, "t": c.clock + 2 + h * 3] : f3HenTo(r, c, to, speed)
+func f3HenFlee(r, c, k, h) = f3HenGo([...r, "clip": "chicken.flutter"], c, [r.p[0] + (r.p[0] - c.fpos[0]) * 0.8 + (h - 0.5), r.p[2] + (r.p[2] - c.fpos[1]) * 0.8], 1.6, h)
+func f3HenTo(r, c, to, speed) = [...r, "clip": r.clip == "chicken.flutter" ? "chicken.flutter" : "chicken.walk", "loop": true, "p": [to[0], 0, to[1]], "h": f3LHead([r.p[0], r.p[2]], to), "d": max(0.6, f3LLen([r.p[0], r.p[2]], to) / speed), "t": c.clock + max(0.6, f3LLen([r.p[0], r.p[2]], to) / speed) + 0.2]
+
+export func f3CatGlyphs(n) = f3CatG(1 - 0.15 * n)
+func f3CatG(k) = ["fur": ["alphabet": "=+", "ink": 1.3 * k, "weight": "bold"], "furOrange": ["alphabet": "=/", "ink": 1.3 * k, "weight": "bold"], "furDark": ["alphabet": "=", "ink": 1.1 * k, "weight": "bold"], "furPink": ["alphabet": ".", "ink": 1.2 * k, "weight": "bold"], "catEye": ["alphabet": "o", "ink": 1.4 * k, "fill": 0.9, "weight": "bold"], "pupil": ["alphabet": "@", "ink": 1.0, "fill": 1.0, "weight": "bold"]]
+export func f3HenGlyphs(n) = f3HenG(1 - 0.15 * n)
+func f3HenG(k) = ["henWhite": ["alphabet": "=+", "ink": 1.3 * k, "weight": "bold"], "henGold": ["alphabet": "=+", "ink": 1.3 * k, "weight": "bold"], "henBrown": ["alphabet": "=/", "ink": 1.25 * k, "weight": "bold"], "henBrownDark": ["alphabet": "=", "ink": 1.15 * k, "weight": "bold"], "henBlack": ["alphabet": "=", "ink": 1.15 * k, "weight": "bold"], "comb": ["alphabet": "#", "ink": 1.3 * k, "fill": 0.7, "weight": "bold"], "beakYellow": ["alphabet": "#", "ink": 1.2 * k, "weight": "bold"], "legYellow": ["alphabet": "|", "ink": 1.1 * k, "weight": "bold"], "eye": ["alphabet": "@", "ink": 1.0, "fill": 1.0, "weight": "bold"], "eyeRing": ["alphabet": "o", "ink": 1.4 * k, "fill": 0.9, "weight": "bold"]]
+
+export component F3Living(lv, n, cat = true) {
+    if cat {
+        Group {
+            Model("props.glb").part("cat").rotation([0, lv.cat.h, 0]).play(lv.cat.clip, loop: lv.cat.loop, blend: 0.3).material(.glyphs("#ffffff", alphabets: f3CatGlyphs(n), alphabet: "=+", scale: n > 0.5 ? 0.26 : 0.156, ink: 1.4, fill: 0.45 + 0.45 * (1 - n), weight: "bold", inkFloor: 0.4, live: ["rate": 0, "motion": 1])).scale(1.05)
+        }.position(lv.cat.p).animation(duration: lv.cat.d, curve: "linear").hoverable(false)
+    }
+    for k in range(3) key "fly\(k)" {
+        Group {
+            Model("props.glb").part(k == 2 ? "dragonfly" : "butterfly").rotation([0, lv.flies[k].h, 0]).play(k == 2 ? "dragonfly.buzz" : "butterfly.flap", loop: true).material(.glyphs(k == 2 ? "#7ec8f0" : (k == 0 ? "#f4d27a" : "#f2c8d8"), alphabet: "=+*", scale: n > 0.5 ? 0.2 : 0.12, ink: 2.4, fill: 0.5 + 0.4 * (1 - n), weight: "bold")).scale(k == 2 ? 1.3 : 1.4)
+        }.position(lv.flies[k].p).animation(duration: lv.flies[k].d, curve: "easeInOut").visible(!lv.night).hoverable(false)
+    }
+    for k in range(3) key "hen\(k)" {
+        Group {
+            Model("props.glb").part(["chicken.a", "chicken.b", "chicken.c"][k]).rotation([0, lv.hens[k].h, 0]).play(lv.hens[k].clip, loop: lv.hens[k].loop, blend: 0.25).material(.glyphs("#ffffff", alphabets: f3HenGlyphs(n), alphabet: "=+", scale: n > 0.5 ? 0.24 : 0.144, ink: 1.3, fill: 0.45 + 0.45 * (1 - n), weight: "bold", inkFloor: 0.35, live: ["rate": 0, "motion": 1])).scale(1.25)
+        }.position(lv.hens[k].p).animation(duration: lv.hens[k].d, curve: "linear").visible(lv.on).hoverable(false)
+    }
+}

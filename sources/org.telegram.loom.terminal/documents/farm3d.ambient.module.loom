@@ -1,0 +1,35 @@
+import "./farm.core.module.loom"
+
+func ambH(x) = farmFrac(sin(x * 12.9898 + 78.233) * 43758.5453)
+func ambQ(s) = ambH(s + 3) > 0.3 && ambH(s + 11) > 0.55
+func ambLast(s) = ambQ(s) ? s : (ambQ(s - 1) ? s - 1 : (ambQ(s - 2) ? s - 2 : (ambQ(s - 3) ? s - 3 : -1)))
+func ambAt(e, cam, s, u, fw) = [e[0] + cam.r[0] * s + cam.f[0] * fw, e[1] + u, e[2] + cam.r[2] * s + cam.f[2] * fw]
+func ambBolt(e, c, s) = [e[0] + ((c?.px ?? -1.5) + (ambH(s) - 0.5) * 30 - e[0]) * 0.3, e[1] + (6 - e[1]) * 0.3, e[2] + ((c?.pz ?? -1.0) - 8 - ambH(s + 7) * 10 - e[2]) * 0.3]
+
+export func f3Amb(w, fx, n, wind, wx, wz, cam) = f3Amb1(w?.kind ?? "clear", w?.intensity ?? 0.6, fx?.kind ?? "", fx?.phase == "live" ? (fx?.a ?? 0) : 0, n, wind, wx, wz, cam)
+func f3Amb1(k, i, ek, a, n, wind, wx, wz, cam) = f3Amb2(k == "rain" || k == "storm", k == "storm" ? 1 : (k == "rain" ? clamp((i - 0.5) / 0.35, 0, 1) : 0), max(clamp((wind - 2.4) / 1.6, 0, 1), ek == "typhoon" ? a : 0), k, ek, a, n, wind, [cam.e[0] - wx * 8, cam.e[1] + 2, cam.e[2] - wz * 8], cam)
+func f3Amb2(rainy, heavy, strong, k, ek, a, n, wind, up, cam) = [
+    ["amb-rain", ambAt(cam.e, cam, -4, 0, 2), rainy ? 0.2 - 0.08 * heavy : 0, 0.97],
+    ["amb-rain", ambAt(cam.e, cam, 4, 0, 2), rainy ? 0.2 - 0.08 * heavy : 0, 1.03],
+    ["amb-rain-heavy", ambAt(cam.e, cam, 0, 1, 3), 0.5 * heavy, 1],
+    ["amb-wind", up, 0.25 * clamp((wind - 0.3) / 1.7, 0.2, 1) * (1 - strong) * (k == "fog" || k == "snow" ? 0.5 : 1), 1],
+    ["amb-wind-strong", up, 0.42 * strong, 1],
+    ["amb-hail", ambAt(cam.e, cam, 0, 1, 2), ek == "hail" ? 0.32 * a : 0, 1],
+    ["amb-shimmer", ambAt(cam.e, cam, 0, 3, 4), ek == "meteor" || ek == "rainbow" || ek == "harvestMoon" ? 0.2 * a : 0, 1],
+    ["amb-festival", [-34, 3, 26], ek == "lantern" ? 0.85 * max(0.4, a) : 0, 1],
+    ["amb-night", [-9, 0.3, 11], 0.5 * n * (1 - heavy) * (k == "snow" || ek == "frost" ? 0 : 1), 1],
+    ["amb-night", [-16, 0.3, -6], 0.42 * n * (1 - heavy) * (k == "snow" || ek == "frost" ? 0 : 1), 1.06],
+    ["amb-pond", [-13, 0.3, -9], 0.24 * (1 - heavy) * (ek == "flood" ? 1 + a : 1), 1],
+    ["amb-chimes", [3.5, 2.4, -7.6], 0.25 + 0.2 * clamp(wind / 3, 0, 1), 1],
+    ["amb-birds", [-17, 5, -14], rainy || strong > 0.2 ? 0 : 0.32 * (1 - n) * (k == "fog" || k == "snow" ? 0.4 : 1), 1]
+]
+
+export component F3Ambient(w = nil, fx = nil, n = 0.0, wind = 1.0, wx = 1.0, wz = 0.0, cam = nil, c = nil, on = true) {
+    for e in f3Amb(w, fx, n, wind, wx, wz, cam) key "\(e[0])\(e[3])" {
+        Group {}.position(e[1]).sound(e[0], loop: true, volume: e[2], pitch: e[3], playing: on && e[2] > 0.004, fade: 1.2)
+    }
+    if on && (fx?.strike ?? -1) >= 0 {
+        let s = ambLast(fx.strike)
+        Group {}.position(ambBolt(cam.e, c, s)).sound(ambH(s + 5) > 0.5 ? "amb-thunder-1" : "amb-thunder-2", volume: s < 0 ? 0 : 0.6 + 0.25 * ambH(s + 9), pitch: 0.82 + 0.3 * ambH(s + 13), trigger: s, voices: 2)
+    }
+}

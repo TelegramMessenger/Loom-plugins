@@ -1,0 +1,131 @@
+export let farmTui = ["cw": 8, "lh": 15, "size": 12.94, "bg": "#0D0A06EE", "edge": "#A07E48", "edgeOn": "#FFC24A", "ink": "#F4E6C4", "dim": "#C2A97C", "faint": "#7E6C4E", "amber": "#FFC24A", "coin": "#FFD45E", "exp": "#8CC8FF", "seed": "#9AD67E", "water": "#7EC8F0", "soil": "#D8A878", "bad": "#FF8A70", "warn": "#F3A65A", "mate": "#C8A8F0", "inv": "#120C03", "hover": "#3A2A10", "press": "#5C4216", "clear": "#00000000"]
+
+export let farmTuiSkins = [
+    "A": ["tl": "+", "tr": "+", "bl": "+", "br": "+", "h": "-", "v": "|", "wtl": "+", "wtr": "+", "wbl": "+", "wbr": "+", "wh": "=", "wv": "|", "tt": "+", "tb": "+", "lj": "+", "rj": "+", "sel": "brk", "fill": "#", "empty": "-", "drop": "v"],
+    "B": ["tl": "┌", "tr": "┐", "bl": "└", "br": "┘", "h": "─", "v": "│", "wtl": "╔", "wtr": "╗", "wbl": "╚", "wbr": "╝", "wh": "═", "wv": "║", "tt": "┬", "tb": "┴", "lj": "╟", "rj": "╢", "sel": "inv", "fill": "#", "empty": "-", "drop": "▾"],
+    "C": ["tl": "╭", "tr": "╮", "bl": "╰", "br": "╯", "h": "─", "v": "│", "wtl": "╭", "wtr": "╮", "wbl": "╰", "wbr": "╯", "wh": "─", "wv": "│", "tt": "┬", "tb": "┴", "lj": "├", "rj": "┤", "sel": "box", "fill": "=", "empty": "·", "drop": "▾"]
+]
+export let farmTuiPick = "B"
+export let farmTk = farmTuiSkins[farmTuiPick]
+
+export let tuiToolArt = ["empty": ["||||", "\\__/"], "fert": ["\\v/", "[F]"], "cursor": [".-.", "( o )"], "shovel": ["|", "\\_/"], "seed": ["\\|/", "_|_"], "water": ["~~~", "' ' '"], "weed": ["x x", "\\|/\\|/"], "spray": ["ж", "ж  ж"], "hand": ["oOo", "\\___/"]]
+export let tuiToolInk = ["empty": "#7E6C4E", "fert": "#C9A06A", "cursor": "#F4E6C4", "shovel": "#D8A878", "seed": "#9AD67E", "water": "#7EC8F0", "weed": "#B8D878", "spray": "#FF8A70", "hand": "#FFD45E"]
+export let tuiMenuArt = ["players": ":) :)", "quests": "[✓]", "shop": "[$]", "barn": "/#\\", "top": "#1", "news": "(!)", "help": "(?)", "home": "<--", "board": "[=]", "build": "T[#]", "forge": "_T_", "inv": "[::]", "market": "<$>", "menu": "[≡]"]
+export let tuiWeatherArt = ["clear": "-O-", "breeze": "~ ~", "windy": "~~~", "rain": "'''", "storm": "/!\\", "fog": "==="]
+
+export func tuiS(t, c) = ["text": t, "color": c]
+export func tuiSB(t, c) = ["text": t, "color": c, "weight": "heavy"]
+export func tuiRule(ch, n) = padEnd("", max(0, n), ch)
+export func tuiLen(spans) = sum(spans, s => count(s.text))
+export func tuiPad(spans, n) = tuiLen(spans) >= n ? spans : spans + [tuiS(padEnd("", n - tuiLen(spans)), farmTui.clear)]
+export func tuiJoin(lines) = reduce(range(count(lines)), [], (a, i) => a + (i > 0 ? [tuiS("\n", farmTui.clear)] : []) + lines[i])
+export func tuiCenter(t, n) = padEnd(padStart(t, floor((n + count(t)) / 2)), n)
+func tuiWrapAdd(a, w, n) = count(a) == 0 ? [w] : count(last(a)) + 1 + count(w) <= n ? slice(a, 0, count(a) - 1) + [last(a) + " " + w] : a + [w]
+export func tuiWrap(text, n, most) = slice(map(count(text) <= n ? [text] : reduce(split(text, " "), [], (a, w) => tuiWrapAdd(a, w, n)), l => count(l) > n ? substring(l, 0, n - 1) + "…" : l), 0, most)
+export func tuiBar(n, total, w) = "[" + padEnd(padEnd("", clamp(round(n * w / max(1, total)), 0, w), farmTk.fill), w, farmTk.empty) + "]"
+export func tuiCol(ch, n) = join(map(range(max(1, n)), i => ch), "\n")
+export func tuiInv() = farmTk.sel == "inv"
+export func tuiOnC(on, c) = on && tuiInv() ? farmTui.inv : (on ? farmTui.amber : c)
+export func tuiOnBg(on) = on && tuiInv() ? farmTui.amber : farmTui.clear
+export func tuiLabel(on, t, n) = farmTk.sel == "brk" && on ? tuiCenter("[" + t + "]", n) : tuiCenter(t, n)
+export func tuiRowMark(on) = farmTk.sel == "inv" ? " " : (on ? ">" : " ")
+export func tuiEdgeC(on) = on && farmTk.sel == "box" ? farmTui.edgeOn : farmTui.edge
+
+export func tuiTop(cols, title, c, win, tag, tagC) {
+    let h = win ? farmTk.wh : farmTk.h
+    let head = title == "" ? [tuiS((win ? farmTk.wtl : farmTk.tl) + h, c)] : [tuiS((win ? farmTk.wtl : farmTk.tl) + h + "[ ", c), tuiSB(title, farmTui.amber), tuiS(" ]", c)]
+    let tl = tag == "" ? [] : [tuiS(h + "[ ", c), tuiSB(tag, tagC == "" ? farmTui.amber : tagC), tuiS(" ]", c)]
+    return head + tl + [tuiS(tuiRule(h, cols + 4 - tuiLen(head) - tuiLen(tl) - 1) + (win ? farmTk.wtr : farmTk.tr), c)]
+}
+export func tuiBottom(cols, c, win) = [tuiS((win ? farmTk.wbl : farmTk.bl) + tuiRule(win ? farmTk.wh : farmTk.h, cols + 2) + (win ? farmTk.wbr : farmTk.br), c)]
+export func tuiMid(line, cols, c, win) = [tuiS((win ? farmTk.wv : farmTk.v) + " ", c)] + tuiPad(line, cols) + [tuiS(" " + (win ? farmTk.wv : farmTk.v), c)]
+export func tuiBox(cols, title, lines, c, win, tag, tagC) = tuiJoin([tuiTop(cols, title, c == "" ? farmTui.edge : c, win, tag, tagC)] + map(lines, l => tuiMid(l, cols, c == "" ? farmTui.edge : c, win)) + [tuiBottom(cols, c == "" ? farmTui.edge : c, win)])
+export func tuiCols(lines, most) = clamp(reduce(lines, 0, (a, l) => max(a, tuiLen(l))), 8, max(8, most))
+export func tuiNote(text, c, most, mark, markC) = map(range(count(tuiWrap(text, max(8, most - count(mark)), 3))), i => [tuiSB(i == 0 ? mark : padEnd("", count(mark)), markC == "" ? farmTui.amber : markC), tuiS(tuiWrap(text, max(8, most - count(mark)), 3)[i], c)])
+
+export func tuiToolCell(tool, label, on, w) {
+    let art = tuiToolArt[tool] ?? ["?", "?"]
+    let ic = tuiOnC(on, tuiToolInk[tool] ?? farmTui.ink)
+    return [tuiSB(tuiCenter(art[0], w), ic), tuiS("\n", farmTui.clear), tuiSB(tuiCenter(art[1], w), ic), tuiS("\n", farmTui.clear), tuiSB(tuiLabel(on, label, w), tuiOnC(on, farmTui.ink))]
+}
+func tuiEdgeSub(w, sp, c) = count(sp) == 0 ? [tuiS(tuiRule(farmTk.h, w), c)] : [tuiS(tuiRule(farmTk.h, floor(max(0, w - tuiLen(sp)) / 2)), c)] + sp + [tuiS(tuiRule(farmTk.h, w - tuiLen(sp) - floor(max(0, w - tuiLen(sp)) / 2)), c)]
+export func tuiTrayEdge(ws, sel, top, subs) = reduce(range(count(ws)), [], (a, i) => a + [tuiS(i == 0 ? (top ? farmTk.tl : farmTk.bl) : (top ? farmTk.tt : farmTk.tb), tuiEdgeC(sel == i || sel == i - 1))] + tuiEdgeSub(ws[i], subs[i] ?? [], tuiEdgeC(sel == i))) + [tuiS(top ? farmTk.tr : farmTk.br, tuiEdgeC(sel == count(ws) - 1))]
+
+export func tuiMenuW(m, label) = max(count(label), count(tuiMenuArt[m] ?? tuiIcons[m] ?? "?")) + 2
+export func tuiBadge(n) = "(" + (n > 99 ? "99+" : str(n)) + ")"
+export func tuiMenuEdge(items, top, sel, badges) = [tuiS(top ? farmTk.tl : farmTk.bl, farmTui.edge)] + reduce(range(count(items)), [], (a, i) => a + (top && (badges[i] ?? 0) > 0 ? [tuiS(tuiRule(farmTk.h, floor(max(0, items[i][2] - count(tuiBadge(badges[i]))) / 2)), tuiEdgeC(sel == i)), tuiSB(tuiBadge(badges[i]), farmTui.bad), tuiS(tuiRule(farmTk.h, items[i][2] - count(tuiBadge(badges[i])) - floor(max(0, items[i][2] - count(tuiBadge(badges[i]))) / 2)), tuiEdgeC(sel == i))] : [tuiS(tuiRule(farmTk.h, items[i][2]), tuiEdgeC(sel == i))])) + [tuiS(top ? farmTk.tr : farmTk.br, farmTui.edge)]
+func tuiMenuMid(e) = slice(e, 1, count(e) - 1)
+export func tuiMenuJoin(items, top, sel, badges) = reduce(range(count(items)), [], (a, i) => a + [tuiS(top ? farmTk.tt : farmTk.tb, farmTui.edge)] + tuiMenuMid(tuiMenuEdge([items[i]], top, sel == i ? 0 : -1, [badges[i] ?? 0]))) + [tuiS(top ? farmTk.tr : farmTk.br, farmTui.edge)]
+export func tuiMenuCellArt(art, m, label, on, w) = art == nil ? tuiMenuCell(m, label, on, w) : [tuiSB(tuiCenter(art, w), tuiOnC(on, farmTui.amber)), tuiS("\n", farmTui.clear), tuiSB(tuiLabel(on, label, w), tuiOnC(on, farmTui.ink))]
+export func tuiMenuCell(m, label, on, w) = [tuiSB(tuiCenter(tuiMenuArt[m] ?? tuiIcons[m] ?? "?", w), tuiOnC(on, m == "home" ? farmTui.amber : farmTui.dim)), tuiS("\n", farmTui.clear), tuiSB(tuiLabel(on, label, w), tuiOnC(on, farmTui.ink))]
+
+export func tuiPiece(first, lines, w, c) = tuiJoin([[tuiS((first ? farmTk.tl : farmTk.tt) + tuiRule(farmTk.h, w + 2), c == "" ? farmTui.edge : c)]] + map(lines, l => [tuiS((first ? farmTk.v : farmTk.v) + " ", c == "" ? farmTui.edge : c)] + tuiPad(l, w + 1)) + [[tuiS((first ? farmTk.bl : farmTk.tb) + tuiRule(farmTk.h, w + 2), c == "" ? farmTui.edge : c)]])
+export func tuiPieceTag(first, lines, w, tag, tagC) = tuiJoin([[tuiS((first ? farmTk.tl : farmTk.tt) + farmTk.h + "[ ", farmTui.edge), tuiSB(farmFitT(tag, w - 4), tagC), tuiS(" ]" + tuiRule(farmTk.h, w - 3 - count(farmFitT(tag, w - 4))), farmTui.edge)]] + map(lines, l => [tuiS(farmTk.v + " ", farmTui.edge)] + tuiPad(l, w + 1)) + [[tuiS((first ? farmTk.bl : farmTk.tb) + tuiRule(farmTk.h, w + 2), farmTui.edge)]])
+export func farmFitT(t, n) = count(t) > n ? substring(t, 0, max(1, n - 1)) + "…" : t
+export func tuiCap(n) = tuiJoin([[tuiS(farmTk.tr, farmTui.edge)]] + map(range(n), i => [tuiS(farmTk.v, farmTui.edge)]) + [[tuiS(farmTk.br, farmTui.edge)]])
+export let tuiToolMini = ["fert": "[F]", "cursor": "(o)", "shovel": "_/", "seed": "\\|/", "water": "~~", "weed": "x", "spray": "ж", "hand": "[#]"]
+export let tuiNb = " "
+export func tuiBarS(n, total, w, c) = [tuiS("[", farmTui.faint), tuiSB(padEnd("", clamp(round(n * w / max(1, total)), 0, w), farmTk.fill), c), tuiS(padEnd("", w - clamp(round(n * w / max(1, total)), 0, w), farmTk.empty), farmTui.faint), tuiS("]", farmTui.faint)]
+export let tuiIcons = ["build": "T[#]", "decor": "{*}", "fence": "|-|", "path": "::", "tree": "/^\\", "visit": "-->", "raid": ">:)", "gift": "[+]", "wardrobe": "[^]", "share": "<^>", "photo": "[o]", "warn": "/!\\", "health": "+", "sick": "x_x", "storm": "/!\\", "fire": "^^", "crow": "v^v", "online": "*", "away": "o", "ok": "[✓]", "lock": "[=]", "coin": "($)", "seed": ".:.", "exp": "xp"]
+export func tuiIcon(name) = tuiIcons[name] ?? tuiMenuArt[name] ?? tuiToolMini[name] ?? "?"
+export func tuiWarnLines(text, most) = tuiNote(text, farmTui.ink, most, "/!\\ ", farmTui.warn)
+
+export component TuiCard(win = true) {
+    VStack(spacing: 0, alignment: .leading) {
+        content
+    }.background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+}
+
+export component TuiLines(cols, lines, win = true) {
+    Text(spans: tuiJoin(map(lines, l => tuiMid(l, cols, farmTui.edge, win)))).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh)
+}
+
+export component TuiHead(cols, title, win = true, close = "close", closeId = "farm-close") {
+    HStack(spacing: 0, alignment: .center) {
+        Text(spans: [tuiS((win ? farmTk.wtl : farmTk.tl) + (win ? farmTk.wh : farmTk.h) + "[ ", farmTui.edge), tuiSB(farmFitT(title, cols - 8), farmTui.amber), tuiS(" ]" + tuiRule(win ? farmTk.wh : farmTk.h, cols - 7 - count(farmFitT(title, cols - 8))), farmTui.edge)]).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).lineLimit(1)
+        Text(close == "" ? tuiRule(win ? farmTk.wh : farmTk.h, 3) : "[x]").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(close == "" ? farmTui.edge : farmTui.ink).hoverColor(close == "" ? farmTui.clear : farmTui.hover).pressColor(close == "" ? farmTui.clear : farmTui.press).pressOpacity(1)
+            .cursor(close == "" ? "arrow" : "pointingHand").onTap { if close != "" { emit("farm", close, nil, nil) } }.id(closeId)
+        Text((win ? farmTk.wh : farmTk.h) + (win ? farmTk.wtr : farmTk.tr)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+    }
+}
+
+export component TuiRule(cols, win = true) {
+    Text(spans: [tuiS((win ? farmTk.lj : "├") + tuiRule(farmTk.h, cols + 2) + (win ? farmTk.rj : "┤"), farmTui.edge)]).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+}
+
+export component TuiEnd(cols, win = true) {
+    Text(spans: tuiBottom(cols, farmTui.edge, win)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+}
+
+export component TuiRow(cols, on = false, win = true) {
+    HStack(spacing: 0, alignment: .center) {
+        Text(win ? farmTk.wv : farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge).frame(width: 2 * farmTui.cw, alignment: .leading)
+        HStack(spacing: 0, alignment: .center) {
+            content
+            Spacer()
+        }.frame(width: cols * farmTui.cw).background(tuiOnBg(on)).hoverColor(on && tuiInv() ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press)
+        Text(" " + (win ? farmTk.wv : farmTk.v)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+    }.pressOpacity(1)
+}
+
+export func tuiTabMax(cols, tabs, labels) = sum(range(count(tabs)), i => count(labels[i] ?? tabs[i]) + 2) <= cols ? 99 : max(4, floor(cols / max(1, count(tabs))) - 2)
+
+export component TuiTabs(cols, tabs, labels, cur, kind, win = true) {
+    HStack(spacing: 0, alignment: .center) {
+        Text(win ? farmTk.wv : farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge).frame(width: 2 * farmTui.cw, alignment: .leading)
+        for i in range(count(tabs)) key tabs[i] {
+            Text(tuiLabel(cur == tabs[i], farmFitT(labels[i] ?? tabs[i], tuiTabMax(cols, tabs, labels)), count(farmFitT(labels[i] ?? tabs[i], tuiTabMax(cols, tabs, labels))) + 2)).font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(tuiOnC(cur == tabs[i], farmTui.dim)).background(tuiOnBg(cur == tabs[i])).hoverColor(cur == tabs[i] && tuiInv() ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press).pressOpacity(1).margin(trailing: farmTui.cw)
+                .cursor("pointingHand").onTap { emit("farm", kind, tabs[i], nil) }.id("farm-tab-" + tabs[i])
+        }
+        Spacer()
+        Text(" " + (win ? farmTk.wv : farmTk.v)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+    }.frame(width: (cols + 4) * farmTui.cw)
+}
+
+export component TuiButton(label, primary = true, off = false) {
+    Text("[ " + label + " ]").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(off ? farmTui.faint : (primary ? farmTui.inv : farmTui.amber)).background(primary && !off ? farmTui.amber : farmTui.clear).hoverColor(primary && !off ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press).pressOpacity(1).cursor(off ? "arrow" : "pointingHand")
+}
+
+export component TuiNoteBox(text, mark = "? ", c = "", markC = "", most = 60) {
+    Text(spans: tuiBox(tuiCols(tuiNote(text, c == "" ? farmTui.ink : c, most, mark, markC), most), "", tuiNote(text, c == "" ? farmTui.ink : c, most, mark, markC), farmTui.edge, false, "", "")).font(size: farmTui.size, weight: .semibold).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+}

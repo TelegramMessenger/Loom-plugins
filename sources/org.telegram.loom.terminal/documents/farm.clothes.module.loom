@@ -1,0 +1,49 @@
+import "./farm.core.module.loom"
+import "./farm.tui.module.loom"
+
+export let fcSlot = ["kasa": "head", "hood": "head", "menpo": "face", "longscarf": "neck", "sode": "shoulders", "cloak": "back", "cape": "back", "ronin": "back", "haori": "body", "obi": "waist", "wraps": "hands", "hakama": "legs", "tabi": "feet"]
+export let fcFit = ["kasa": [0, 1.63, 0.05, 0.73], "hood": [0, 1.5, -0.03, 0.82], "menpo": [0, 1.41, 0.05, 0.54], "longscarf": [0.01, 0.96, -0.05, 0.7], "sode": [0, 1.19, -0.02, 0.8], "cloak": [0, 0.84, -0.08, 0.98], "cape": [0, 1.1, -0.02, 0.93], "ronin": [0, 0.71, -0.09, 1], "haori": [0, 0.91, 0, 0.95], "obi": [0, 0.71, 0.02, 0.39], "wraps": [0, 0.82, 0, 0.8], "hakama": [0, 0.53, 0, 0.83], "tabi": [0, 0.28, 0.06, 0.59]]
+export let fcInk = "#DCE4F2"
+let fcGlyphs = ["skin": ["alphabet": "skin", "fill": 0.6, "ink": 2.4], "hair": ["alphabet": "/\\|", "weight": "bold"], "eyes": ["alphabet": "#", "fill": 0.9]]
+export func fcMesh(id) = "wear." + (fcSlot[id] ?? "body") + "." + id
+func fcMine(f) = f.me?.wardrobe ?? ["owned": [], "outfit": [:], "earned": []]
+export func fcOwned(f, id) = contains(fcMine(f).owned ?? [], id)
+export func fcWorn(f, id) = (fcMine(f).outfit ?? [:])[fcSlot[id] ?? ""] == id
+func fcEarned(f, id) = contains(fcMine(f).earned ?? [], id)
+func fcItem(f, id) = first(f.wearCat?.items ?? [], it => it.id == id)
+export func fcName(f, id) = farmTr("Farm.Wear.Name." + id, fcItem(f, id)?.name ?? id)
+func fcSlotName(id) = l10n("Farm.Wear.Slot." + (fcSlot[id] ?? "body"))
+func fcPerk(f, id) = fcSlotName(id) + " · " + (fcItem(f, id)?.perk ?? "")
+
+export func fcShopHead() = farmFit(l10n("Farm.Shop.Item"), 18) + padStart(l10n("Farm.Shop.Price"), 10) + padStart(l10n("Farm.Shop.Level"), 24)
+export func fcShopRows(f) = f.wearCat == nil ? [["key": "wait", "text": l10n(f.wearDown == true ? "Farm.Wear.Down" : "Farm.Loading"), "c": f.wearDown == true ? farmTui.warn : farmTui.dim, "act": "", "a": nil, "perk": "", "locked": false]] : fcShopRows1(f, f.me?.level ?? 1, f.wearCat.items ?? [])
+func fcShopRows1(f, lv, items) = fcShopRows2(f, lv, items, first(items, x => (x.level ?? 1) > lv && !fcOwned(f, x.id) && !fcEarned(f, x.id))?.id ?? "")
+func fcShopRows2(f, lv, items, next) = map(filter(items, it => (it.level ?? 1) <= lv || it.id == next || fcOwned(f, it.id) || fcEarned(f, it.id)), it => fcShopRow(f, lv, it))
+func fcLocked(f, lv, it) = !fcOwned(f, it.id) && !fcEarned(f, it.id) && lv < (it.level ?? 1)
+func fcState(f, lv, it) = fcWorn(f, it.id) ? l10n("Farm.Shop.Wearing") : fcOwned(f, it.id) ? l10n("Farm.Shop.Own") : fcEarned(f, it.id) ? l10n("Farm.Wear.Earned") : lv < (it.level ?? 1) || it.unlock == nil ? l10n("Farm.Lv", str(it.level ?? 1)) : l10n("Farm.Shop.FreeIf", farmTr("Farm.Wear.Free." + it.id, it.unlockText ?? ""))
+func fcPrice(f, it) = fcEarned(f, it.id) ? l10n("Farm.Free") : "¥" + farmGrouped(it.price ?? 0)
+func fcColor(f, it) = fcWorn(f, it.id) ? farmTui.amber : fcOwned(f, it.id) ? farmTui.seed : fcEarned(f, it.id) ? farmTui.coin : farmTui.ink
+func fcBtns(f, lv, it) = fcLocked(f, lv, it) ? nil : [[fcWorn(f, it.id) ? "Farm.Wear.Off" : fcOwned(f, it.id) ? "Farm.Inv.Equip" : fcEarned(f, it.id) ? "Farm.Wear.TakeFree" : "Farm.Wear.BuyOn", "wear", it.id]]
+func fcShopRow(f, lv, it) = ["key": "w:" + it.id, "text": farmFit(fcName(f, it.id), 18) + padStart(fcPrice(f, it), 10) + padStart(fcState(f, lv, it), 24), "c": fcColor(f, it), "act": "wear", "a": it.id, "perk": fcPerk(f, it.id), "locked": fcLocked(f, lv, it), "btns": fcBtns(f, lv, it)]
+
+export func fcInvCells(f) = map(fcMine(f).owned ?? [], id => ["key": "w:" + id, "kind": "wear", "id": id, "n": 1, "on": fcWorn(f, id), "text": id, "c": farmTui.ink, "act": "wear", "a": id, "perk": "", "locked": false])
+export func fcInvInfo(f, c) = [fcSlotName(c.id) + (c.on == true ? " · " + l10n("Farm.Shop.Wearing") : ""), fcItem(f, c.id)?.perk ?? ""]
+export func fcInvActs(f, c) = [[c.on == true ? "Farm.Wear.Off" : "Farm.Inv.Equip", "wear", c.id]]
+export func fcOutfit(f) = map(filter(keys(fcMine(f).outfit ?? [:]), s => str(fcMine(f).outfit[s] ?? "") != ""), s => "wear." + s + "." + fcMine(f).outfit[s])
+export func fcPanel(w, h, label) = farmTk.tl + tuiRule(farmTk.h, w - 2) + farmTk.tr + join(map(range(h - 2), i => "\n" + farmTk.v + padEnd("", w - 2) + farmTk.v), "") + "\n" + farmTk.bl + tuiRule(farmTk.h, max(0, floor((w - 4 - count(label)) / 2))) + " " + label + " " + tuiRule(farmTk.h, max(0, w - 4 - count(label) - floor((w - 4 - count(label)) / 2))) + farmTk.br
+export func fcTryOn(f, id) = map(filter(keys(fcMine(f).outfit ?? [:]), s => s != fcSlot[id] && str(fcMine(f).outfit[s] ?? "") != ""), s => "wear." + s + "." + fcMine(f).outfit[s]) + [fcMesh(id)]
+func fcHide(o) = ["wear.*", "kit.*", "tools"] + (contains(o, "wear.neck.longscarf") ? ["body.scarf"] : []) + (contains(o, "wear.legs.hakama") ? ["body.trousers"] : []) + (contains(o, "wear.head.hood") ? ["body.hair"] : []) + (contains(o, "wear.feet.tabi") ? ["body.boots"] : [])
+
+export component InvWear3D(id, at, big = false) {
+    let fit = fcFit[id] ?? [0, 1, 0, 1]
+    let k = (big ? 0.82 : 0.7) / fit[3]
+    Group {
+        Model("farmer.glb").meshes(hide: ["body.*", "wear.*", "kit.*", "tools"], show: [fcMesh(id)]).play("idle", loop: false).position([-fit[0] * k, -fit[1] * k, -fit[2] * k]).scale(k).material(.glyphs(fcInk, alphabet: "=+#", scale: 0.6, ink: 4, fill: 0.9, weight: "bold", inkFloor: 0.7)).hoverable(false)
+    }.position(at).rotation([10, 0, 0]).spin([0, 30, 0])
+}
+
+export component InvWearer3D(outfit, at, k, turn = 30) {
+    Group {
+        Model("farmer.glb").meshes(hide: fcHide(outfit), show: outfit).play("idle", loop: true).position([0, -0.985 * k, 0]).scale(k).material(.glyphs("#ffffff", alphabets: fcGlyphs, alphabet: "=+:", scale: 0.45, ink: 3.6, fill: 0.7, weight: "bold", inkFloor: 0.5)).hoverable(false)
+    }.position(at).spin([0, turn, 0])
+}

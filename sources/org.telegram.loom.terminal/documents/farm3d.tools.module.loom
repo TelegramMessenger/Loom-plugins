@@ -1,0 +1,75 @@
+import "./farm.core.module.loom"
+
+export let f3ToolIds = ["shovel", "seed", "water", "weed", "spray", "hand"]
+export let f3ToolPart = ["shovel": "spade", "seed": "pouch", "water": "joro", "weed": "kuwa", "spray": "sprayer", "hand": "kama"]
+let f3ToolWork = ["spade": "work", "kuwa": "work", "joro": "water", "sprayer": "water", "pouch": "plant", "kama": "harvest"]
+export let f3TipRgb = ["spade": [168, 178, 188], "kuwa": [168, 178, 188], "kama": [184, 192, 202], "joro": [196, 140, 90], "pouch": [90, 106, 168], "sprayer": [120, 164, 100]]
+export let f3TipAt = ["spade": [0.9, 0, 0], "kuwa": [0.93, 0, -0.1], "joro": [0.1, 0.14, 0], "pouch": [0, 0.12, 0], "sprayer": [0.03, 0.1, 0], "kama": [0.18, 0, -0.1]]
+export let f3GradeRgb = ["ng": [154, 154, 154], "d": [192, 138, 74], "c": [184, 196, 208], "b": [106, 168, 255], "a": [176, 122, 255], "s": [255, 194, 74]]
+export let f3ToolGlyphs = ["kitwood": ["alphabet": "|=", "scale": 0.3], "kitwoodDark": ["alphabet": "=#", "scale": 0.3], "kitmetal": ["alphabet": "+=", "scale": 0.28], "kitcord": ["alphabet": "~=", "scale": 0.28], "kitiron": ["alphabet": "#=", "scale": 0.3]]
+let f3Hold = ["spade": [[[-0.236, -0.185, 0], [0, 0, 38]], [[0, 0, 0], [0, 0, 0]], [[-0.02, 0, 0], [0, 0, 0]], [[0.615, 0.45, -0.41], [-90, 0, 0]], [[-0.72, 0.957, -0.605], [0, -22.4, -90]]], "pouch": [[[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [180, 0, 0]], [[0.1, 0, 0], [0, 0, 0]], [[0.44, 0.64, -0.39], [180, -76, 0]], [[-0.62, 0.21, -0.27], [180, -76, 0]]], "joro": [[[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0, 0, 0]], [[0.1, 0, 0], [0, 0, 0]], [[0.44, 0.665, -0.39], [180, -76, 0]], [[-0.62, 0.235, -0.27], [180, -76, 0]]], "kuwa": [[[-0.252, -0.197, 0], [0, 0, 38]], [[0, 0, 0], [0, 0, 0]], [[-0.05, 0, 0], [0, 0, 0]], [[0.5, 0.45, -0.27], [180, 0, 0]], [[-0.72, 0.973, -0.395], [0, -22.4, -90]]], "sprayer": [[[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0, 0, 0]], [[0.1, 0, 0], [0, 0, 0]], [[0.44, 0.675, -0.39], [180, -76, 0]], [[-0.62, 0.245, -0.27], [180, -76, 0]]], "kama": [[[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0, 0, 0]], [[0.1, 0, 0], [0, 0, 0]], [[0.42, 0.45, -0.35], [-90, 78.7, 0]], [[-0.6, 0.45, -0.61], [-90, 90, 0]]]]
+let f3Bells = [[5.2, 0.67, -7.2, 80], [5.62, 0.67, -7.25, 104]]
+let f3LifeSpots = [[0.35, -6.6], [5.4, -6.25]]
+
+export func f3Keep(t, g) = t == "fert" || contains(f3ToolIds, t ?? "") ? t : (g.held ?? "hand")
+func f3HeldPart(g, f) = f3Keep(f.tool, g) == "fert" ? "pouch" : f.me?.tools == nil || f.me.tools[f3Keep(f.tool, g)] == nil ? "" : (f3ToolPart[f3Keep(f.tool, g)] ?? "")
+func f3PoseOf(c, id) = c == "rest" ? 2 : (c == "porch" || c == "sit" || c == "sleep" ? 3 : (c == "curl" ? 4 : (c == f3ToolWork[id] ? 1 : 0)))
+func f3Lv(f, g) = f3Lv1(f.me?.tools == nil ? nil : f.me.tools[f3Keep(f.tool, g)])
+func f3Lv1(t) = [clamp(t?.e ?? 0, 0, 16), f3GradeRgb[t?.g ?? "ng"] ?? [154, 154, 154]]
+export func f3KitMix(a, b, t) = round(a[0] + (b[0] - a[0]) * t) * 65536 + round(a[1] + (b[1] - a[1]) * t) * 256 + round(a[2] + (b[2] - a[2]) * t)
+export func f3Hue(e) = e < 4 ? 0 : min(1, 0.5 + (e - 4) / 6)
+export func f3Jump(e, a, b, c) = (e >= 7 ? a : 0) + (e >= 10 ? b : 0) + (e >= 13 ? c : 0)
+func f3H(k) = abs(sin(k * 12.9898 + 4.1) * 43758.5453) - floor(abs(sin(k * 12.9898 + 4.1) * 43758.5453))
+
+export func f3Life(g, night) = f3Life1([...g, "calm": (g.walking ? (g.work ?? -1) > -5 : g.clipUntil > 0 || (g.seat ?? "") != "") ? g.clock : (g.calm ?? g.clock)], night, g.lifeAt ?? g.clock)
+func f3Life1(g, night, t0) = g.walking || g.clipUntil > 0 || (g.seat ?? "") != "" ? g : g.clip == "idle" ? (g.clock - g.calm >= 6 ? [...g, "clip": "rest", "lifeAt": g.clock] : g) : g.clip == "rest" ? (!night && g.clock - t0 >= 14 + floor(f3H(t0 * 0.37) * 22) ? [...g, "lifeTo": f3LifeSpots[f3H(t0 * 0.73) < 0.5 ? 0 : 1], "lifeW": f3H(t0 * 0.73) < 0.5 ? -5 : -6] : g) : (g.clip == "porch" || g.clip == "curl") && g.clock - t0 >= (g.clip == "porch" ? 24 + f3H(t0 * 0.91) * 20 : 14 + f3H(t0 * 0.53) * 10) ? [...g, "clip": "idle", "calm": g.clock] : g
+export func f3LifeAt(g) = [...g, "walking": false, "legDur": 0, "restAt": g.clock, "fh": g.fh + (((0 - g.fh) % 360 + 540) % 360 - 180), "clip": g.work == -5 ? "porch" : "curl", "clipUntil": 0, "lifeAt": g.clock]
+
+export component F3Held(g, f, n) {
+    let id = f3HeldPart(g, f)
+    let fert = f3Keep(f.tool, g) == "fert"
+    let ps = f3PoseOf(g.clip, id)
+    let h = (f3Hold[id] ?? f3Hold.kama)[ps]
+    let lv = f3Lv(f, g)
+    let e = lv[0]
+    let t = max(0, e - 3)
+    if id != "" {
+        Model("farmer.glb").part("farmer_kit").meshes(hide: ["kit.*"], show: ["kit." + id]).attach(ps < 3 ? "prop_R" : "").position(h[0]).rotation(h[1]).material(.glyphs(fert ? "#B08A5C" : "#ffffff", alphabets: f3ToolGlyphs, alphabet: "|=", scale: n > 0.5 ? 0.42 : 0.28, ink: 2.6, fill: f3DayFill(0.4, n), weight: "bold", inkFloor: 0.3)).id("f3tool").hoverable(false)
+        Model("farmer.glb").part("farmer_kit").meshes(hide: ["kit.*"], show: ["kit." + id + ".tip"]).attach(ps < 3 ? "prop_R" : "").position(h[0]).rotation(h[1]).material(.glyphs(fert ? f3KitMix([138, 106, 60], [138, 106, 60], 0) : f3KitMix(f3TipRgb[id], lv[1], f3Hue(e)), alphabet: e >= 13 ? "#*#*+" : (e >= 10 ? "#*=#+" : (e >= 7 ? "#=+#" : "=#+")), scale: n > 0.5 ? 0.4 : 0.26, ink: e < 4 ? 2.5 : (2.4 + 0.06 * t + f3Jump(e, 0.1, 0.1, 0)) * (1 + 0.3 * n), fill: e < 4 ? f3DayFill(0.4, n) : min(0.95, 0.5 + 0.03 * t + f3Jump(e, 0.05, 0, 0)), weight: "bold", inkFloor: e < 4 ? 0.3 : min(1, 0.4 + 0.045 * t + f3Jump(e, 0.1, 0.1, 0)), live: ["rate": e >= 7 ? 0.15 + 0.08 * (e - 7) : 0, "motion": 1])).hoverable(false)
+    }
+}
+
+export component F3Porch(g, f, n) {
+    let lv = f3Lv(f, g)
+    let e = lv[0]
+    let t = max(0, e - 3)
+    let id = f3HeldPart(g, f)
+    let curl = g.clip == "curl"
+    let hue = f3KitMix(f3TipRgb[id] ?? [168, 178, 188], lv[1], f3Hue(e))
+    if e >= 4 {
+        Group {
+            Particles3D(count: 3 + round(1.6 * (e - 4)) + f3Jump(e, 2, 3, 3), at: [0, 0, 0], area: [0.45, 0.32, 0.45], velocity: [[-0.05, 0.02, -0.05], [0.05, 0.1 + 0.02 * t, 0.05]], wander: 0.12, life: [1.3, 2.4], glyphs: e >= 10 ? "+'^~*" : (e >= 7 ? "'^~+" : "'`"), color: [f3KitMix(lv[1], [255, 255, 255], 0.25 + 0.04 * t), f3KitMix([0, 0, 0], lv[1], 0.6)], size: [0.09 + 0.004 * t, 0.04], lit: false, seed: 23)
+            if e >= 13 {
+                Particles3D(count: 8 + 5 * (e - 13), at: [0, 0, 0], area: [0.6, 0.5, 0.6], velocity: [[-0.05, -0.02, -0.05], [0.05, 0.08, 0.05]], wander: 0.3, life: [1.6, 2.8], glyphs: "*+", color: [f3KitMix(lv[1], [255, 255, 255], 0.55), hue], size: [0.11, 0.04], lit: false, seed: 17)
+            }
+        }.attach(to: "f3tool").position(f3TipAt[id])
+    }
+    for b in f3Bells key "bell\(b[3])" {
+        Model("farmer.glb").part("farmer_kit").meshes(hide: ["kit.*"], show: ["kit.dumbbell"]).attach(to: curl ? "farmer" : "", joint: curl ? (b[3] < 90 ? "prop_R" : "prop_L") : "").position(curl ? [0, 0, 0] : [b[0], b[1], b[2]]).rotation([0, curl ? 0 : b[3], 0]).scale(curl ? 1 : 1.35).material(.glyphs("#ffffff", alphabets: f3ToolGlyphs, alphabet: "#=", scale: n > 0.5 ? 0.42 : 0.28, ink: 2.6, fill: f3DayFill(0.4, n), weight: "bold", inkFloor: 0.3)).hoverable(false)
+    }
+}
+
+export func f3Toward(a, b, k) = f3Toward1(a, b, k, sqrt(pow(b[0] - a[0], 2) + pow(b[1] - a[1], 2)))
+func f3Toward1(a, b, k, l) = l < 0.001 ? a : [a[0] + (b[0] - a[0]) / l * min(k, l), a[1] + (b[1] - a[1]) / l * min(k, l)]
+export func f3PetAt(g, d) = (g.dAwake ?? true) ? f3PetMid(g, d, [(g.fx + d[0]) / 2, (g.fz + d[1]) / 2]) : [f3Toward(d, [g.fx, g.fz], 0.8), d]
+func f3PetMid(g, d, m) = [f3Toward(m, [g.fx, g.fz], 0.5), f3Toward(m, d, 0.47)]
+export func f3DogBusy(g) = (g.dRun ?? false) && (g.dDur ?? 0) > 0 || g.dclip == "bark" && g.dUntil > g.clock
+export func f3Woof(g) = (g.dAwake ?? true) ? ["name": "breach-pop", "volume": 0.05, "pitch": 0.92, "at": nil] : nil
+export func f3DogClip(g, asleep) = asleep && (g.dDur ?? 0) <= 0 ? "sleep" : g.dclip
+export func f3DogTop(g, hov, clock, asleep, feed) = hov == "dog" && !feed ? l10n("Farm.Pet.Hover") : asleep ? "" : (g.dclip == "wag" && g.dUntil > clock ? "^_^" : (clock >= g.bark && clock - g.bark < 1.6 ? "bark bark" : ""))
+
+export component F3DogHov(on) {
+    Panel3D(.texture, width: 1.9) {
+        Text(" .-=~~~~=-.\n(          )\n '-=____=-' ").font(size: 32, weight: .heavy).monospaced().color("#ffe0a0").lineLimit(4).frame(width: 320, alignment: .center)
+    }.rotation([90, 180, 0]).material(.unlit).castShadow(false).receiveShadow(false).position([0, 0.06, 0]).visible(on).hoverable(false)
+}

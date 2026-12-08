@@ -1,0 +1,378 @@
+import "./farm.core.module.loom"
+import "./farm.world.module.loom"
+import "./farm.nav.module.loom"
+import "./farm.social.module.loom"
+import "./farm.visit.module.loom"
+import "./farm.tools.module.loom"
+import "./farm.market.module.loom"
+import "./farm.clothes.module.loom"
+import "./farm.pepe.module.loom"
+import "./farm.tui.module.loom"
+
+export let farmStart = ["walk": -1, "facing": "r", "walking": false, "walkSeq": 0, "zoom": 1, "n": 0, "view": "home", "owner": "", "me": nil, "home": nil, "visit": nil, "catalog": nil, "news": [], "unread": 0, "players": [], "total": 0, "top": [], "topBy": "exp", "topMe": nil, "tool": "hand", "seed": "carrot", "hover": -1, "status": "", "tone": "dim", "offline": "", "demo": false, "fx": [], "fxSeq": 0, "skew": 0, "syncedAt": 0, "started": false, "levelUps": 0, "barks": 0, "gain": nil, "swoop": 0]
+export let farmTools = ["fert", "shovel", "seed", "water", "weed", "spray", "hand"]
+export let farmToolAction = ["fert": "fertilize", "hand": "harvest", "water": "water", "weed": "weed", "spray": "spray", "shovel": "clear", "seed": "plant"]
+export let farmWindows = ["raid", "gift", "wardrobe", "forge", "inv", "market", "shop", "barn", "players", "quests", "top", "news", "board", "help", "admin"]
+export let farmSteps = [0, 0.18, 0.36, 0.54, 0.72, 1]
+export let farmLogo = ["  _   _                         _____                    ", " | | | | __ _ _ __  _ __  _   _|  ___|_ _ _ __ _ __ ___  ", " | |_| |/ _` | '_ \\| '_ \\| | | | |_ / _` | '__| '_ ` _ \\ ", " |  _  | (_| | |_) | |_) | |_| |  _| (_| | |  | | | | | |", " |_| |_|\\__,_| .__/| .__/ \\__, |_|  \\__,_|_|  |_| |_| |_|", "             |_|   |_|    |___/                          "]
+export func farmSpec(text, n) = text == "" || text == "all" || text == "*" ? range(n) : reduce(split(text, ","), [], (a, part) => a + farmSpecPart(trim(part), n))
+export func farmSpecPart(part, n) = contains(part, "-") ? farmSpan(parseInt(split(part, "-")[0]) ?? 0, parseInt(split(part, "-")[1] ?? "") ?? 0, n) : (parseInt(part) != nil && parseInt(part) >= 1 && parseInt(part) <= n ? [parseInt(part) - 1] : [])
+export func farmSpan(a, b, n) = a < 1 || b < a ? [] : map(range(min(b, n) - a + 1), k => a - 1 + k)
+export func farmOut(f, fx) = ["farm": f, "fx": fx]
+export func farmSound(name, volume, pitch) = ["kind": "sound", "name": name, "volume": volume, "pan": 0, "pitch": pitch]
+export func farmCall(name, input) = ["kind": "call", "name": name, "input": input]
+export func farmSay(f, text, tone) = [...f, "status": text, "tone": tone]
+export func farmAct(input) = farmCall("act", input)
+export func farmHello(f) = farmCall("hello", [...(f.session != nil && f.session != "" ? ["session": f.session] : [:]), ...(f.catalog?.version != nil ? ["catalogVersion": f.catalog.version] : [:])])
+export func farmTap(kind) = ["kind": "haptic", "tap": kind]
+export func farmEventHaptics(events) = any(events ?? [], e => e.kind == "levelUp") ? [["kind": "haptic", "steps": ["levelChange", 90, "generic", 90, "levelChange"]]] : any(events ?? [], e => e.kind == "caught" || e.kind == "bitten") ? [farmTap("levelChange")] : any(events ?? [], e => e.kind == "expanded" || e.kind == "bought") ? [farmTap("alignment")] : []
+export func farmPick(f, action, plots, t) =
+    action == "harvest" ? filter(plots, i => farmStageOf(farmPlot(farmShown(f), i), t) == "ripe" && (farmMine(f) || farmCanSteal(f, i))) :
+    action == "water" ? filter(plots, i => farmPlot(farmShown(f), i)?.dry == true && farmStageOf(farmPlot(farmShown(f), i), t) != "withered") :
+    action == "weed" ? filter(plots, i => (farmPlot(farmShown(f), i)?.weeds ?? 0) > 0) :
+    action == "spray" ? filter(plots, i => (farmPlot(farmShown(f), i)?.bugs ?? 0) > 0) :
+    action == "clear" ? filter(plots, i => farmStageOf(farmPlot(farmShown(f), i), t) == "withered") :
+    action == "plant" ? filter(plots, i => farmPlot(farmShown(f), i) != nil && farmStageOf(farmPlot(farmShown(f), i), t) == "empty") :
+    action == "fertilize" ? filter(plots, i => farmPlot(farmShown(f), i)?.crop != nil && !contains(["empty", "ripe", "withered"], farmStageOf(farmPlot(farmShown(f), i), t))) :
+    plots
+export func farmNone(action) = l10n("Farm.None." + action)
+export func farmWhyNot(f, action, i, t) = farmWhyAt(f, action == "steal" ? "harvest" : action, i, farmPlot(farmShown(f), i), farmStageOf(farmPlot(farmShown(f), i), t), t, farmNone(action))
+func farmWhyAt(f, action, i, pl, st, t, none) = action == "harvest" && pl != nil && pl.crop != nil && st != "ripe" && st != "withered" ? l10n("Farm.NoneAt.Unripe", str(i + 1), farmCropName(f, pl.crop), farmLeft(pl.ripeAt - t)) : action == "harvest" && st == "withered" ? l10n("Farm.NoneAt.Withered", str(i + 1)) : action == "harvest" && pl != nil && pl.crop == nil ? l10n("Farm.NoneAt.Empty", str(i + 1)) : l10n("Farm.PlotSays", str(i + 1), none)
+export func farmWalk(f, plot) = plot < 0 || plot == f.walk ? f : [...f, "facing": farmSpot(plot)[0] * farmCW < (f.lastX ?? farmSpot(-1)[0] * farmCW) ? "l" : "r", "lastX": farmSpot(plot)[0] * farmCW, "walk": plot, "walkSeq": f.walkSeq + 1, "walking": true, "mark": nil]
+export func farmWalkTo(f, a) {
+    let s = farmScale(a[3], f.zoom)
+    let x = clamp((a[0] - a[2] / 2 - (f.pan ?? [0, 0])[0]) / s + farmStageCols * farmCW / 2, 60, farmStageCols * farmCW - 60)
+    let y = clamp((a[1] - a[3] / 2 - (f.pan ?? [0, 0])[1]) / s + farmWorldRows * farmCH / 2, (farmFY - 1) * farmCH, (farmWorldRows - 4) * farmCH)
+    return farmOut([...f, "walk": -2, "facing": x < (f.lastX ?? farmSpot(-1)[0] * farmCW) ? "l" : "r", "lastX": x, "walking": true, "walkSeq": f.walkSeq + 1, "mark": [x, y], "hover": -1], [["kind": "steer", "id": "farmer", "x": x, "y": y - 46, "speed": 95], ["kind": "steer", "id": "dog", "x": x - 100 - (f.walkSeq % 3) * 10, "y": y - 26, "speed": 70], ["kind": "steer", "id": "pepe", "x": x + 110, "y": y - 30 - (f.walkSeq % 2) * 20, "speed": 40]])
+}
+export func farmSteer(id, at, dx, dy, speed) = ["kind": "steer", "id": id, "x": (at[0] + dx) * farmCW + 21, "y": (at[1] + dy) * farmCH + 33, "speed": speed]
+export func farmSteers(f, plot) = plot < 0 || plot == f.walk ? [] : [["kind": "steer", "id": "farmer", "x": farmPlotCX(plot) * farmCW, "y": (farmPlotCY(plot) + 2.6) * farmCH - 46, "speed": 95, "plot": plot], [...farmSteer("dog", farmSpot(plot), -16 - (f.walkSeq % 3) * 2, 3, 70), "plot": plot], [...farmSteer("pepe", farmSpot(plot), -30 + (f.walkSeq % 4) * 3, -5 + (f.walkSeq % 2) * 8, 45), "plot": plot]]
+export func farmGo(f, plot, fx) = f.walking == true && plot >= 0 && plot != f.walk ? farmOut([...f, "queue": (f.queue ?? []) + [plot], "guideStep": max(f.guideStep ?? 0, 2)], fx) : farmOut(farmWalk([...f, "guideStep": max(f.guideStep ?? 0, 2)], plot), fx + farmSteers(f, plot))
+export func farmHolds(f, plot) = plot != nil && plot >= 0 && f.walking == true && (plot == f.walk || contains(f.queue ?? [], plot))
+export func farmApplyHeld(f, entries) = reduce(entries, ["farm": f, "fx": []], (acc, e) => farmMerge(acc, farmAfterAct(acc.farm, e.r, e.owner)))
+export func farmMerge(acc, out) = ["farm": out.farm, "fx": acc.fx + out.fx]
+export func farmArrived(f, now) {
+    let mine = filter(f.held ?? [], e => e.plot == f.walk)
+    let rest = filter(f.held ?? [], e => e.plot != f.walk)
+    let done = farmApplyHeld([...f, "route": [], "wp": nil, "walking": false, "working": f.walk >= 0, "workAt": farmClock(f, now), "facing": f.walk >= 0 ? "r" : f.facing, "held": rest], mine)
+    let q = done.farm.queue ?? []
+    return count(q) > 0 ? farmOut(farmWalk([...done.farm, "queue": slice(q, 1, count(q))], q[0]), done.fx + farmSteers(done.farm, q[0])) : farmOut(done.farm, done.fx + [["kind": "steer", "id": "farmer", "x": 0, "y": 0, "speed": 0]])
+}
+export let farmDogSpots = [[-12, -5], [-26, 6], [-31, 1], [2, -4], [-38, -3], [-18, 10]]
+export let farmPepeSpots = [[-60, -10], [-52, -9], [-64, -8], [-48, -10], [-56, -11]]
+export func farmIdleSteers(f, now) = f.walking == true ? [] : (floor(now) % 7 == 0 ? [farmSteer("dog", farmDogSpots[floor(now / 7) % count(farmDogSpots)], farmFX, farmFY, 38)] : []) + (floor(now) % 9 == 4 ? [farmSteer("pepe", farmPepeSpots[floor(now / 9) % count(farmPepeSpots)], farmFX, farmFY, 26)] : [])
+export func farmPetSteers(events) = reduce(filter(events ?? [], e => e.plot != nil && contains(["chased", "bitten", "caught", "frozen", "blocked", "eaten", "golden", "pepeWatered", "pepeWeeded", "pepeHarvested"], e.kind)), [], (a, e) => a + [[...farmSteer(e.kind == "eaten" || e.kind == "golden" || fpIsWork(e) ? "pepe" : "dog", farmSpot(e.plot), 4, 2, 90), "plot": e.plot]])
+export func farmMounted(f) = [...f, "walking": false, "walk": -1, "queue": [], "bubble": nil, "watch": nil, "mark": nil, "route": [], "wp": nil]
+export func farmStuck(f, now) = f.walking == true && f.watch != nil && f.watch[0] == f.walkSeq && (now - f.watch[1] >= 20 || now - f.watch[1] >= 1.5 && f.pos != nil && f.lastPos != nil && abs(f.pos[0] - f.lastPos[0]) + abs(f.pos[1] - f.lastPos[1]) < 2)
+export func farmSecond(f0, now) {
+    let f = f0.walking == true ? [...f0, "watch": f0.watch != nil && f0.watch[0] == f0.walkSeq ? f0.watch : [f0.walkSeq, now], "lastPos": f0.pos] : f0.watch == nil ? f0 : [...f0, "watch": nil, "lastPos": nil]
+    let un = farmStuck(f0, now) ? farmArrived(f, now) : farmOut(f, [])
+    let held = count(un.farm.held ?? []) > 0 ? farmHeldTick(un.farm, now) : farmOut(un.farm.bubble != nil && un.farm.walking == true && now - (un.farm.bubbleAt ?? now) >= 3 ? [...un.farm, "walking": false] : un.farm, [])
+    let reopen = held.farm.closedUntil != nil && now >= held.farm.closedUntil
+    return farmRouted(farmOut(reopen ? [...held.farm, "closedUntil": nil, "closedText": nil] : held.farm, un.fx + held.fx + farmIdleSteers(held.farm, now) + (reopen ? [farmHello(held.farm)] : [])))
+}
+export func farmHeldTick(f, now) {
+    let late = filter(f.held ?? [], e => now - e.at >= (f.g3 == true ? 9 : 4))
+    let done = farmApplyHeld([...f, "held": filter(f.held ?? [], e => now - e.at < (f.g3 == true ? 9 : 4)), "walking": count(late) > 0 ? false : f.walking, "queue": count(late) > 0 ? [] : f.queue], late)
+    return farmOut(done.farm, done.fx)
+}
+export func farmDragged(f, d, ended) = ended ? [...f, "pan": [clamp(((f.panBase ?? [0, 0])[0]) + d[0] * 1.12, -360, 360), clamp(((f.panBase ?? [0, 0])[1]) + d[1] * 1.12, -220, 220)], "panBase": [clamp(((f.panBase ?? [0, 0])[0]) + d[0] * 1.12, -360, 360), clamp(((f.panBase ?? [0, 0])[1]) + d[1] * 1.12, -220, 220)], "dragging": false] : [...f, "pan": [clamp(((f.panBase ?? [0, 0])[0]) + d[0], -360, 360), clamp(((f.panBase ?? [0, 0])[1]) + d[1], -220, 220)], "dragging": true, "hover": -1]
+func farmSoundOrder(evs) = filter(evs, e => e.kind != "achievement" && e.kind != "bought") + filter(evs, e => e.kind == "achievement" || e.kind == "bought")
+export func farmBurstOf(e, mine) = e.plot == nil ? [] : [["kind": "burst", "plot": e.plot, "ev": e.kind, "crop": e.crop, "x": farmPlotCX(e.plot) * farmCW, "y": (farmPlotCY(e.plot) - 1) * farmCH, "count": e.kind == "harvested" || e.kind == "stolen" ? 22 : 12, "power": e.kind == "harvested" || e.kind == "stolen" ? 520 : 300, "colors": e.kind == "watered" ? ["#8EC8F0", "#D6EDEE", "#5A8EA6"] : e.kind == "planted" ? ["#E8D29A", "#A88466"] : e.kind == "weeded" ? ["#9CD88A", "#5E8048"] : e.kind == "sprayed" ? ["#FFFFFF", "#C8E8EC"] : e.kind == "cleared" ? ["#A08A68", "#6C503E"] : e.kind == "expanded" ? ["#C8B48E", "#A08A68", "#8CB070"] : [farmFruitColor[e.crop ?? ""] ?? "#FFD36E", "#FFD36E", "#9CD88A"]]]
+export func farmActOn(f, action, plots, extra, t) {
+    let picked = farmPick(f, action, plots, t)
+    let steal = action == "harvest" && !farmMine(f)
+    return steal && farmRaidQuote(f) != nil ? farmWindow(f, "raid") : count(picked) == 0 ? farmOut(farmSay(f, count(plots) == 1 ? farmWhyNot(f, steal ? "steal" : action, plots[0], t) : farmNone(steal ? "steal" : action), "dim"), [farmSound("breach-tick", 0.25, 0.7)]) : farmGo(f, first(picked) ?? -1, [farmTap("generic"), farmAct([...extra, "action": steal ? "steal" : action, "plots": picked, "owner": farmOwner(f)])])
+}
+export func farmPlant(f, crop, plots, t) {
+    let c = farmCrop(f, crop)
+    let have = farmSeeds(f, crop)
+    let picked = slice(farmPick(f, "plant", plots, t), 0, max(0, have))
+    return c == nil ? farmOut(farmSay(f, l10n("Farm.NoCrop", crop), "err"), []) : !farmMine(f) ? farmOut(farmSay(f, l10n("Farm.NotYours"), "err"), []) : have <= 0 ? farmOut(farmSay([...f, "seed": crop, "view": "shop"], l10n("Farm.NoSeeds", crop), "warn"), [farmSound("breach-tick", 0.25, 0.7)]) : count(picked) == 0 ? farmOut(farmSay(f, farmNone("plant"), "dim"), []) : farmGo([...f, "seed": crop], first(picked) ?? -1, [farmTap("generic"), farmAct(["action": "plant", "crop": crop, "plots": picked, "owner": farmOwner(f)])])
+}
+export func farmFindPlayer(f, q) = q == "" ? nil : (parseInt(q) != nil ? f.players[parseInt(q) - 1] : first(f.players, c => lower(c.username ?? "") == lower(substring(q, startsWith(q, "@") ? 1 : 0)) || startsWith(lower(c.name ?? ""), lower(q))))
+export func farmVisit(f, c) = c == nil ? farmOut(farmSay(f, l10n("Farm.NoPlayer"), "err"), []) : (c.id == f.me?.id ? farmHome(f) : farmOut(farmSay([...f, "view": "visit", "owner": c.id, "hover": -1, "visit": f.visit?.owner?.id == c.id ? f.visit : ["owner": c, "farm": ["owner": c.id, "plots": []], "canSteal": [], "dog": nil, "board": []]], l10n("Farm.Visiting", farmHandle(c)), "dim"), [farmCall("farm", ["owner": c.id]), farmSound("radar-blip", 0.3, 0.8)]))
+export func farmHome(f) = farmOut(farmSay([...f, "view": "home", "owner": f.me?.id ?? "", "hover": -1], l10n("Farm.Home"), "dim"), [farmHello(f)])
+export let farmWinPitch = ["shop": 1.12, "barn": 1.02, "players": 1.26, "top": 1.32, "news": 1.18, "board": 1.08, "help": 1.22]
+export func farmUi(f, pitch) = farmSound("breach-key", 0.28, pitch * (1 + ((f.n + f.walkSeq + (f.sel ?? 0) + count(f.status)) % 7 - 3) * 0.01))
+export func farmWindow(f, w) = farmOut([...f, "sel": 0, "tab": w == "shop" ? (contains(["seeds", "pets", "items", "decor", "tools", "clothes"], f.tab) ? f.tab : "seeds") : (w == "players" ? "friends" : f.tab), "guideStep": w == "shop" || w == "barn" ? 3 : f.guideStep ?? 0, "view": f.view == w ? (f.visit != nil && f.owner != f.me?.id ? "visit" : "home") : w], [farmUi(f, f.view == w ? 0.92 : farmWinPitch[w] ?? 1.15)] + (w == "players" ? [farmCall("players", ["friends": true]), farmCall("friends", ["op": "list"])] : w == "top" ? [farmCall("leaderboard", ["by": f.topBy])] : w == "news" ? [farmCall("news", [:])] : w == "market" ? [mkCall(mkQ(f))] : []) + (f.view == w ? [] : farmVisitOpen(f, w)) + (f.view != w && (w == "shop" || w == "inv") && f.wearCat == nil ? [farmCall("wardrobe", [:])] : []))
+export func farmBack(f) = f.owner != "" && f.owner != f.me?.id && f.visit != nil ? "visit" : "home"
+export func farmPrice(f, item) = contains(fpIds, item) ? fpUpPrice(f, item) : farmCrop(f, item)?.seedPrice ?? farmItemOf(f, item)?.price ?? 0
+export func farmBuy(f, item, qty) = item == "" ? farmWindow([...f, "view": "home"], "shop") : (farmCrop(f, item) == nil && !contains(["fertilizer", "dog", "dogFood"], item) && farmItemOf(f, item) == nil ? farmOut(farmSay(f, l10n("Farm.NoCrop", item), "err"), []) : (f.me?.coins ?? 0) < farmPrice(f, item) * max(1, qty) ? farmOut(farmSay([...f, "shake": [item, (f.shake ?? ["", 0])[1] + 1]], l10n("Farm.Shop.Need", farmGrouped(farmPrice(f, item) * max(1, qty) - (f.me?.coins ?? 0))), "err"), [farmSound("breach-buzz", 0.22, 1.6)]) : farmOut([...f, "pop": [item, "+" + str(max(1, qty)), (f.pop ?? ["", "", 0])[2] + 1]], [farmTap("alignment"), farmAct(["action": "buy", "item": item, "qty": max(1, qty)]), farmUi(f, 1.3)]))
+export func farmSelRow(f, now) = farmWindowRows(f, farmClock(f, now))[clamp(f.sel ?? 0, 0, max(0, count(farmWindowRows(f, farmClock(f, now))) - 1))]
+export func farmUnit(f, r) = r.act == "sell" ? (r.a == "all" ? 0 : farmCrop(f, r.a)?.sellPrice ?? 0) : farmPrice(f, r.a)
+export func farmQtyMax(f, r) = r.act == "sell" ? (r.a == "all" ? 1 : (f.me?.inventory?.barn ?? [:])[r.a] ?? 1) : max(1, min(99, floor((f.me?.coins ?? 0) / max(1, farmUnit(f, r)))))
+export func farmQtyOf(f, r) = r != nil && f.qtyKey == r.key ? f.qty ?? 1 : 1
+export func farmQtySet(f, a, now) {
+    let r = farmSelRow(f, now)
+    let q = r == nil ? 1 : clamp(a == "max" ? farmQtyMax(f, r) : (a == "x5" ? 5 : farmQtyOf(f, r) + a), 1, max(1, farmQtyMax(f, r)))
+    return r == nil ? farmOut(f, []) : farmOut([...f, "qtyKey": r.key, "qty": q], [farmUi(f, 1.2 + q * 0.004)])
+}
+export func farmSellQty(f, r, q) = farmOut([...f, "pop": [r.key, "-" + str(r.a == "all" ? farmQtyMax(f, r) : q), (f.pop ?? ["", "", 0])[2] + 1]], [farmTap("alignment"), farmAct(["action": "sell", "crop": r.a, "qty": r.a == "all" ? nil : q]), farmUi(f, 1.25)])
+export func farmBuyQty(f, now, n) {
+    let r = farmSelRow(f, now)
+    let q = n > 0 ? n : farmQtyOf(f, r)
+    return r == nil || r.locked || (r.act != "buy" && r.act != "sell") ? farmOut(f, []) : (r.act == "sell" ? farmSellQty(f, r, q) : farmBuy(f, r.a, q))
+}
+export func farmItemName(w) = w == "food" || w == "dogfood" ? "dogFood" : w == "fert" ? "fertilizer" : w
+export let farmCmds = ["plant", "water", "weed", "spray", "harvest", "steal", "clear", "fert", "buy", "sell", "shop", "forge", "inv", "market", "barn", "friends", "visit", "home", "top", "news", "board", "say", "feed", "expand", "prank", "help", "q"]
+export func farmSuggest(f, text) {
+    let words = filter(split(lower(trim(text)), " "), w => w != "")
+    let verb = first(words) ?? ""
+    let names = verb == "plant" || verb == "seed" || verb == "buy" || verb == "sell" ? map(f.catalog?.crops ?? [], c => c.id) + (verb == "buy" ? map(f.catalog?.items ?? [], it => it.id) : []) : verb == "visit" ? map(f.players, c => "@" + (c.username ?? c.name ?? "")) : []
+    return text == "" ? [] : count(words) <= 1 && !endsWith(text, " ") ? map(slice(filter(farmCmds + (f.me?.admin == true ? filter(farmAdminCmds, c => !contains(farmCmds, c)) : []), c => startsWith(c, verb)), 0, 4), c => [c, contains(farmCmds, c) ? l10n("Farm.Cmd." + c) : l10n("Farm.Admin.Tag")]) : map(slice(filter(names, n => startsWith(lower(n), words[1] ?? "")), 0, 4), n => [verb + " " + n, ""])
+}
+export func farmComplete(f, text) = (first(farmSuggest(f, text)) ?? [text])[0] + (count(filter(split(trim(text), " "), w => w != "")) <= 1 ? " " : "")
+export func farmSayTo(f, words, rest) {
+    let named = startsWith(words[1] ?? "", "@") ? farmFindPlayer(f, words[1]) : nil
+    let to = named?.id ?? (farmMine(f) ? nil : f.visit?.owner?.id)
+    let body = named != nil ? trim(substring(rest, count(words[1]))) : rest
+    return to == nil || body == "" ? farmOut(farmSay(f, l10n("Farm.SayUsage"), "err"), []) : farmOut(f, [farmCall("say", ["to": to, "text": substring(body, 0, 140)])])
+}
+export let farmAdminCmds = ["admin", "give", "level", "seeds", "tool", "weather", "event", "events", "invisible", "purgetest", "stats", "flags", "unflag", "shadow", "unshadow", "ban", "unban", "maintenance", "disable", "enable", "minversion"]
+export let farmAdminHelp = ["admin", "give", "level", "seeds", "tool", "weather", "weatherOff", "event", "events", "invisible", "purgetest", "stats", "flags", "shadow", "ban", "maintenance", "disable", "minversion"]
+export func farmIsAdminVerb(f, verb, a2) = f.me?.admin == true && contains(farmAdminCmds, verb) && (verb != "seeds" || parseInt(a2) != nil)
+export func farmAdminCall(f, verb, text) = farmOut(farmSay(f, l10n("Farm.Admin.Sending", verb), "dim"), [farmCall("admin", ["cmd": verb, "args": trim(substring(trim(text), count(verb)))]), farmUi(f, 1.08)])
+export func farmAdminReply(f0, input, r) {
+    let f = [...f0, "me": r?.me ?? f0.me, "weather": r?.weather ?? f0.weather]
+    let text = r?.text ?? ""
+    let lines = filter(split(text, "\n"), l => l != "")
+    let long = count(lines) > 2 || count(text) > 120
+    let tone = startsWith(text, "Usage") || startsWith(text, "No ") ? "warn" : "fg"
+    let next = long ? [...farmSay(f, l10n("Farm.Admin.Done", input?.cmd ?? ""), tone), "view": "admin", "sel": 0, "adminText": text, "adminCmd": input?.cmd ?? ""] : farmSay(f, text == "" ? l10n("Farm.Admin.Done", input?.cmd ?? "") : join(lines, " · "), tone)
+    return farmOut(next, [farmSound("radar-blip", 0.3, 1.3)])
+}
+export func farmAdminRows(f) {
+    let wrapped = reduce(split(f.adminText ?? "", "\n"), [], (a, l) => a + tuiWrap(l, 52, 6))
+    return map(range(count(wrapped)), k => farmRow("a" + str(k), wrapped[k], startsWith(wrapped[k], "Usage") ? farmPx.gold : farmPx.bone, "", nil, "", false))
+}
+export func farmAdminHelpRows(f) = f.me?.admin == true ? [farmRow("ah", l10n("Farm.Help.Admin"), farmPx.gold, "", nil, "", false)] + map(farmAdminHelp, c => farmRow("ah" + c, l10n("Farm.AdminUse." + c), farmPx.bone, "", nil, "", false)) : []
+export func farmCommand(f, text, now) {
+    let words = filter(split(lower(trim(text)), " "), w => w != "")
+    let verb = first(words) ?? ""
+    let a1 = words[1] ?? ""
+    let a2 = words[2] ?? ""
+    let t = farmClock(f, now)
+    let n = count(farmShown(f)?.plots ?? [])
+    return verb == "" ? farmOut(f, []) : farmIsAdminVerb(f, verb, a2) ? farmAdminCall(f, verb, text) : f.view == "market" && f.tab == "sell" && parseInt(verb == "price" ? a1 : verb) != nil ? farmOut(mkSetPrice(f, parseInt(verb == "price" ? a1 : verb)), []) : (verb == "friend" || verb == "add") && startsWith(a1, "@") ? farmSocial(f, "add:" + a1, now) : verb == "upgrade" && parseInt(a1) != nil ? farmOut(farmSay(f, l10n("Farm.Soil.Upgrading", a1), "dim"), [farmAct(["action": "upgrade", "plot": parseInt(a1) - 1])]) : verb == "plant" || verb == "p" ? farmCrop(f, a1) != nil ? farmPlant(f, a1, farmSpec(a2, n), t) : farmPlant(f, f.seed, farmSpec(a1, n), t) : verb == "water" || verb == "w" ? farmActOn(f, "water", farmSpec(a1, n), [:], t) : verb == "weed" || verb == "rake" ? farmActOn(f, "weed", farmSpec(a1, n), [:], t) : verb == "spray" || verb == "bugs" ? farmActOn(f, "spray", farmSpec(a1, n), [:], t) : verb == "harvest" || verb == "h" || verb == "steal" || verb == "s" ? farmActOn(f, "harvest", farmSpec(a1, n), [:], t) : verb == "clear" || verb == "dig" || verb == "shovel" ? farmActOn(f, "clear", farmSpec(a1, n), [:], t) : verb == "fert" || verb == "fertilize" ? farmOut(f, [farmAct(["action": "fertilize", "plot": (parseInt(a1) ?? 1) - 1])]) : verb == "prank" ? farmMine(f) ? farmOut(farmSay(f, l10n("Farm.PrankHome"), "err"), []) : farmOut(f, [farmAct(["action": "prank", "owner": farmOwner(f), "plot": (parseInt(a1) ?? 1) - 1, "kind": a2 == "bug" || a2 == "bugs" ? "bug" : "weed"])]) : verb == "buy" ? farmBuy(f, farmItemName(a1), parseInt(a2) ?? 1) : verb == "sell" ? farmOut(f, [farmAct(["action": "sell", "crop": a1 == "" ? "all" : a1, "qty": parseInt(a2)])]) : verb == "expand" ? farmOut(f, [farmAct(["action": "expand"])]) : verb == "feed" ? farmOut(f, [farmAct(["action": "feedDog"])]) : verb == "visit" || verb == "v" || verb == "go" ? farmVisit(f, farmFindPlayer(f, a1)) : verb == "home" || verb == "back" ? farmHome(f) : verb == "seed" || verb == "seeds" ? farmCrop(f, a1) != nil ? farmOut([...f, "seed": a1, "tool": "seed"], []) : farmWindow(f, "shop") : verb == "top" ? farmWindow([...f, "view": "home", "topBy": contains(["exp", "coins", "thief"], a1) ? a1 : f.topBy], "top") : verb == "friends" || verb == "players" || verb == "who" ? farmWindow(f, "players") : verb == "bag" || verb == "barn" || verb == "inv" ? farmWindow(f, "barn") : contains(farmWindows, verb) ? farmWindow(f, verb) : verb == "say" || verb == "msg" ? farmSayTo(f, words, trim(substring(trim(text), count(verb)))) : contains(farmTools, verb) ? farmOut([...f, "tool": verb], []) : farmOut(farmSay(f, l10n("Farm.UnknownDid", verb, first(farmCmds, c => startsWith(c, substring(verb, 0, 2))) ?? first(farmCmds, c => startsWith(c, substring(verb, 0, 1))) ?? "help"), "err"), [farmSound("breach-tick", 0.25, 0.6)])
+}
+export func farmEvent(f, kind, a, b, now) = farmRouted(farmEvent0(f, kind, a, b, now))
+export func farmEvent0(f, kind, a, b, now) {
+    let t = farmClock(f, now)
+    return f.menu == true && (kind == "escape" || kind == "outside") ? farmOut([...f, "menu": false], []) : kind == "menu" ? farmOut([...f, "menu": a != nil ? a : f.menu != true, "hover": -1, "bubble": nil, "seedPick": false], a == nil ? [farmSound("breach-key", 0.22, 1.25)] : []) : kind == "tap" && !farmMine(f) && (f.tool == "seed" || f.tool == "shovel" || f.tool == "fert") ? farmOut(farmSay(f, l10n("Farm.Visit.OwnOnly"), "warn"), [farmSound("breach-tick", 0.25, 0.7)]) : kind == "raidGo" ? farmGo([...f, "view": farmBack(f)], farmRaidPlot(f), [farmTap("generic"), farmAct(farmRaidInput(f))]) : kind == "visitAct" && a == "home" ? farmHome(f) : kind == "visitAct" && (a == "raid" || a == "gift") ? farmWindow(f, a) : kind == "visitAct" ? farmVisitEvent(f, "visitHelp", a, b, now) : kind == "window" && a == "share" ? farmVisitEvent(f, "share", a, b, now) : (kind == "escape" || (kind == "key" && a == "escape")) && (f.shareCard == true || f.raidResult != nil) ? farmOut([...f, "shareCard": false, "raidResult": nil], []) : contains(farmVisitKinds, kind) ? farmVisitEvent(f, kind, a, b, now) : kind == "walk3" ? farmOut([...f, "walk": -2, "walking": true, "walkSeq": f.walkSeq + 1, "mark": nil, "hover": -1, "bubble": nil], [["kind": "steer", "id": "farmer", "at3": a, "speed": 95]]) : kind == "spot" ? farmSpotGo(f, a, now) : kind == "qty" ? farmQtySet(f, a, now) : kind == "buyQty" ? farmBuyQty(f, now, 0) : kind == "row" ? farmRowAct(f, a, now) : kind == "tab" ? farmOut([...f, "tab": a, "sel": 0], [farmSound("breach-key", 0.18, 1.6)] + (a == "find" && f.who == nil ? [farmCall("who", [:])] : []) + (a == "clothes" && f.wearCat == nil ? [farmCall("wardrobe", [:])] : [])) : kind == "social" ? farmSocial(f, a, now) : kind == "winScroll" ? farmOut([...f, "sel": clamp((f.sel ?? 0) + (a > 0 ? -1 : 1), 0, max(0, count(farmWindowRows(f, farmClock(f, now))) - 1))], []) : kind == "outside" ? farmOut([...f, "view": farmBack(f), "hover": -1, "bubble": nil, "seedPick": false], contains(farmWindows, f.view) ? [farmUi(f, 0.92)] : []) : kind == "loadArt" ? farmLoadArt(f) : kind == "pet" ? (farmMine(f) && f.me?.dog != nil ? farmOut([...f, "petSay": [f.status, f.tone]], [farmAct(["action": "pet"])]) : farmOut(f, [])) : kind == "feedDog" ? (farmMine(f) ? farmOut(f, [farmAct(["action": "feedDog"])]) : farmOut(f, [])) : kind == "noop" ? farmOut(f, []) : kind == "key" ? farmKey(f, a, now, b) : kind == "walkTo" ? (a == nil || a[0] == nil || a[2] == nil ? farmOut(f, []) : farmWalkTo(f, a)) : kind == "drag" ? farmOut(farmDragged([...f, "guideOff": f.guideOff == true || (f.guideStep ?? 0) >= 2], a, b), []) : kind == "recenter" ? farmOut([...f, "pan": [0, 0], "panBase": [0, 0], "zoom": 1, "zoomRaw": 1], []) : kind == "guide" ? farmOut([...f, "guideOff": true], []) : kind == "arrive" ? (a == "farmer" ? (count(f.route ?? []) > 0 ? farmNextWp(f) : farmArrived(f, now)) : farmOut(f, [["kind": "steer", "id": a, "x": 0, "y": 0, "speed": 0]])) : kind == "zoom" ? farmOut([...f, "zoomRaw": clamp((f.zoomRaw ?? f.zoom ?? 1) * (1 + a), 0.75, 2.5), "zoom": round(clamp((f.zoomRaw ?? f.zoom ?? 1) * (1 + a), 0.75, 2.5) * 8) / 8], []) : kind == "tap" && f.tool == "cursor" ? farmOut([...f, "hover": a], []) : kind == "tool" ? farmOut([...f, "tool": a, "guideStep": max(f.guideStep ?? 0, 1), "seedPick": a == "seed" && f.tool == "seed" ? f.seedPick != true : false, "seedSel": max(0, farmIndexOf(farmOwnedSeeds(f), f.seed))], [farmSound("breach-key", 0.3, 1.2)]) : kind == "peek" ? farmOut([...f, "hover": b, "peek": a], []) : kind == "hover" ? farmOut([...f, "hover": b ? a : (f.hover == a ? -1 : f.hover)], []) : kind == "tap" && f.tool == "seed" ? farmPlant(f, f.seed, [a], t) : kind == "tap" ? farmActOn(f, farmToolAction[f.tool] ?? "harvest", [a], [:], t) : kind == "window" ? farmWindow(f, a) : kind == "close" ? farmOut([...f, "view": farmBack(f)], [farmUi(f, 0.92)]) : kind == "visit" ? farmVisit(f, first(f.players + map(f.top, x => x), c => c.id == a) ?? ["id": a, "name": a]) : kind == "home" ? farmHome(f) : kind == "expand" ? farmMine(f) && a == count(f.home?.plots ?? []) ? farmOut(f, [farmAct(["action": "expand"])]) : farmOut(farmSay(f, l10n("Farm.Hover.Locked"), "dim"), []) : kind == "buy" ? farmBuy(f, a, 1) : kind == "buyTool" ? ftBuy(f, a) : kind == "seedShop" ? farmWindow([...f, "seedPick": false, "tab": "seeds"], "shop") : kind == "pick" ? farmOut([...f, "seed": a, "tool": "seed", "view": farmBack(f), "seedPick": false], [farmSound("breach-key", 0.3, 1.1)]) : kind == "sell" ? farmOut(f, [farmAct(["action": "sell", "crop": a, "qty": nil])]) : kind == "topBy" ? farmWindow([...f, "view": "home", "topBy": a], "top") : kind == "bubbleAct" ? farmBubbleAct([...f, "bubble": nil], a) : kind == "escape" && f.seedPick == true ? farmOut([...f, "seedPick": false], []) : kind == "escape" && f.bubble != nil ? farmOut([...f, "bubble": nil], []) : kind == "escape" ? contains(farmWindows, f.view) ? farmOut([...f, "view": farmBack(f)], []) : (f.view == "visit" ? farmHome(f) : farmOut(f, [["kind": "exit"]])) : farmOut(f, [])
+}
+export func farmRowAct(f, k, now) {
+    let r = farmWindowRows(f, farmClock(f, now))[k]
+    return r == nil ? farmOut(f, []) : (f.sel ?? 0) != k && !startsWith(str(r.a ?? ""), "invite:") ? farmOut([...f, "sel": k], [farmSound("breach-key", 0.15, 1.8)]) : r.act == "" || r.locked ? farmOut(farmSay([...f, "shake": [r.key, (f.shake ?? ["", 0])[1] + 1]], r.locked ? l10n("Farm.NeedLevel", "") : f.status, "dim"), []) : (r.act == "buy" || r.act == "sell" ? farmBuyQty([...f, "sel": k], now, 0) : farmEvent([...f, "sel": k], r.act, r.a, nil, now))
+}
+export func farmSpotAt(id) = startsWith(id, "plot") ? [farmPlotCX(parseInt(substring(id, 4, count(id))) ?? 0) - 7, farmPlotCY(parseInt(substring(id, 4, count(id))) ?? 0) - 1.5] : (first(farmSpots, sp => sp.id == id) ?? farmSpots[0]).sx != nil ? [farmFX + (first(farmSpots, sp => sp.id == id) ?? farmSpots[0]).sx, farmFY + (first(farmSpots, sp => sp.id == id) ?? farmSpots[0]).sy] : farmHomeSpot()
+export func farmSpotGo(f, id, now) {
+    let at = farmSpotAt(id)
+    return !farmMine(f) ? farmOut(f, []) : farmOut([...f, "bubble": id, "bubbleAt": now, "walk": -3, "walking": true, "walkSeq": f.walkSeq + 1, "facing": at[0] * farmCW < (f.lastX ?? farmSpot(-1)[0] * farmCW) ? "l" : "r", "lastX": at[0] * farmCW, "mark": nil, "hover": -1], [[...farmSteer("farmer", at, 0, 0, 95), "spot": id]])
+}
+export func farmDecorInfo(it, id) = ["title": farmDecorName(id, it?.name ?? farmTr("Farm.Decor." + (first(split(id, ":")) ?? id), id) + farmVariant(id)), "text": farmTr("Farm.Flavor." + (first(split(id, ":")) ?? id), it?.perk ?? ""), "need": "", "button": "", "act": ""]
+export func farmBubbleAct(f, a) = startsWith(a ?? "", "win:") ? farmWindow(f, substring(a, 4, count(a))) : a == "shopPets" ? farmWindow([...f, "tab": "pets"], "shop") : a == "shopItems" ? farmWindow([...f, "tab": "items"], "shop") : a == "feedDog" ? farmOut(f, [farmAct(["action": "feedDog"])]) : a == "expand" ? farmOut(f, [farmAct(["action": "expand"])]) : farmOut(f, [])
+export func farmItemOf(f, id) = first((f.catalog?.items ?? []) + (f.catalog?.decor ?? []), it => it.id == id)
+export func farmBubbleInfo(f, id0, t) {
+    let id = first(split(id0 ?? "", "#")) ?? ""
+    let lv = f.me?.level ?? 1
+    let coins = f.me?.coins ?? 0
+    let dog = farmItemOf(f, "dog") ?? ["price": 800, "level": 5, "name": "REDO the dog"]
+    let pepe = farmItemOf(f, "pepe") ?? ["price": 8888, "level": 10, "name": "Plush Pepe"]
+    let i = startsWith(id, "plot") ? parseInt(substring(id, 4, count(id))) ?? 0 : -1
+    let next = count(f.home?.plots ?? [])
+    return id == "host" ? farmHostInfo(f, t) : id == "house" ? ["title": l10n("Farm.Spot.House"), "text": l10n("Farm.Spot.HouseText"), "need": "", "button": l10n("Farm.Spot.Open"), "act": "win:quests"] : id == "kura" ? ["title": l10n("Farm.Spot.Kura"), "text": l10n("Farm.Spot.KuraText"), "need": "", "button": l10n("Farm.Spot.Open"), "act": "win:barn"] : id == "torii" ? ["title": l10n("Farm.Spot.Torii"), "text": l10n("Farm.Spot.ToriiText"), "need": "", "button": l10n("Farm.Spot.Open"), "act": "win:players"] : startsWith(id, "dec:") ? farmDecorInfo(farmItemOf(f, substring(id, 4, count(id))), substring(id, 4, count(id))) : id == "kennel" ? (f.me?.dog == nil ? ["title": dog.name, "text": dog.perk ?? l10n("Farm.Dog.Perk"), "need": farmNeeds(lv, coins, dog.level ?? 5, dog.price ?? 800), "button": l10n("Farm.Bubble.Shop"), "act": "shopPets"] : (f.me.dog.fedUntil ?? 0) < t || f.me.dog.hungry == true ? ["title": f.me.dog.name ?? "REDO", "text": l10n("Farm.Dog.Hungry"), "need": "", "button": l10n("Farm.Bubble.Feed"), "act": "feedDog"] : ["title": f.me.dog.name ?? "REDO", "text": (farmItemOf(f, "dogSkin:" + (f.me.dog.skin ?? "guard")) ?? [:]).perk ?? l10n("Farm.Dog.Perk"), "need": l10n("Farm.Bubble.Fed", farmLeft((f.me.dog.fedUntil ?? t) - t)), "button": "", "act": ""]) :
+        id == "pond" ? (contains(f.me?.pets ?? [], "pepe") ? ["title": pepe.name, "text": pepe.perk ?? l10n("Farm.Pepe.Perk"), "need": "", "button": "", "act": ""] : ["title": pepe.name, "text": pepe.perk ?? l10n("Farm.Pepe.Perk"), "need": farmNeeds(lv, coins, pepe.level ?? 10, pepe.price ?? 8888), "button": l10n("Farm.Bubble.Shop"), "act": "shopPets"]) :
+        id == "well" ? ["title": l10n("Farm.Bubble.WellTitle"), "text": l10n("Farm.Bubble.Well"), "need": "", "button": "", "act": ""] :
+        id == "crows" ? ["title": l10n("Farm.Bubble.CrowsTitle"), "text": l10n("Farm.Bubble.Crows"), "need": "", "button": "", "act": ""] :
+        id == "scarecrow" ? ["title": l10n("Farm.Bubble.DecorTitle"), "text": l10n("Farm.Bubble.Decor"), "need": "", "button": l10n("Farm.Bubble.Shop"), "act": "shopItems"] :
+        i == next ? ["title": l10n("Farm.Bubble.PlotTitle", str(i + 1)), "text": l10n("Farm.Bubble.Plot"), "need": farmNeeds(lv, coins, farmPlotLevel(f, i), farmPlotPrice(f, i)), "button": l10n("Farm.Bubble.Expand", farmGrouped(farmPlotPrice(f, i))), "act": "expand"] :
+        ["title": l10n("Farm.Card.Locked"), "text": l10n(farmMine(f) ? "Farm.Hover.Locked" : "Farm.Hover.LockedVisit"), "need": "", "button": "", "act": ""]
+}
+export func farmNeeds(lv, coins, level, price) = join(filter([lv < level ? l10n("Farm.Bubble.NeedLv", str(level), str(lv)) : "", coins < price ? l10n("Farm.Bubble.NeedCoins", farmGrouped(price - coins)) : ""], x => x != ""), " · ")
+export func farmTakes(name, text) = name == "escape" || name == "q" || (text == "" && contains(["up", "down", "left", "right", "return", "=", "+", "-", "e"], name))
+export func farmItems(f) = map(farmWindowRows(f, 0), r => r.key)
+export func farmIndexOf(list, id) = first(filter(range(count(list)), i => list[i].id == id)) ?? -1
+export func farmOwnedSeeds(f) = filter(f.catalog?.crops ?? [], c => farmSeeds(f, c.id) > 0)
+export func farmSeedFix(f) = f.me == nil || f.catalog == nil || farmSeeds(f, f.seed) > 0 || count(farmOwnedSeeds(f)) == 0 ? f : [...f, "seed": farmOwnedSeeds(f)[0].id]
+export func farmSeedPicked(f, crop) = farmOut([...f, "seed": crop, "tool": "seed", "seedPick": false], [farmSound("breach-key", 0.3, 1.1)])
+export func farmSeedKey(f, name) {
+    let list = farmOwnedSeeds(f)
+    let n = count(list) + 1
+    let sel = clamp(f.seedSel ?? 0, 0, n - 1)
+    return name == "escape" ? farmOut([...f, "seedPick": false], [farmUi(f, 0.92)]) : name == "up" || name == "down" ? farmOut([...f, "seedSel": (sel + (name == "up" ? n - 1 : 1)) % n], [farmSound("breach-key", 0.16, 1.5)]) : sel < count(list) ? farmSeedPicked(f, list[sel].id) : farmWindow([...f, "seedPick": false, "tab": "seeds"], "shop")
+}
+export func farmKey(f, name, now, mods) = f.seedPick == true && contains(["up", "down", "return", "escape"], name) ? farmSeedKey(f, name) : farmKey1(f, name, now, mods)
+export func farmKey1(f, name, now, mods) {
+    let items = farmItems(f)
+    let n = max(1, count(items))
+    let sel = clamp(f.sel ?? 0, 0, n - 1)
+    let open = contains(farmWindows, f.view)
+    return name == "=" || name == "+" || name == "-" ? farmEvent(f, "zoom", name == "-" ? -0.12 : 0.14, nil, now) : name == "escape" || name == "q" ? farmEvent(f, "escape", nil, nil, now) : open && (name == "up" || name == "down") ? farmOut([...f, "sel": (sel + (name == "up" ? n - 1 : 1)) % n], [farmSound("breach-key", 0.2, 1.4)]) : open && name == "return" && contains(mods ?? [], "shift") ? farmBuyQty(f, now, 5) : open && name == "return" && count(items) > 0 ? farmEvent(f, "row", sel, nil, now) : open && (name == "left" || name == "right") && count(farmTabs(f)) > 0 ? farmEvent(f, f.view == "top" ? "topBy" : "tab", farmTabs(f)[(max(0, findIndex(farmTabs(f), x => x == (f.view == "top" ? f.topBy : (f.tab ?? farmTabs(f)[0])))) + (name == "left" ? count(farmTabs(f)) - 1 : 1)) % count(farmTabs(f))], nil, now) : !open && name != "return" ? farmOut([...f, "pan": [clamp((f.pan ?? [0, 0])[0] + (name == "left" ? 90 : name == "right" ? -90 : 0), -360, 360), clamp((f.pan ?? [0, 0])[1] + (name == "up" ? 70 : name == "down" ? -70 : 0), -220, 220)], "panBase": [clamp((f.pan ?? [0, 0])[0] + (name == "left" ? 90 : name == "right" ? -90 : 0), -360, 360), clamp((f.pan ?? [0, 0])[1] + (name == "up" ? 70 : name == "down" ? -70 : 0), -220, 220)]], []) : farmOut(f, [])
+}
+export func farmDayDue(f, now) = farmWeatherOf(f, farmClock(f, now))?.day != nil && (f.dayEdge == nil || farmClock(f, now) >= f.dayEdge)
+export func farmDayTick(f, now) = f.dayEdge == nil ? farmOut([...f, "dayEdge": farmNextEdge(farmWeatherOf(f, farmClock(f, now)).day, farmClock(f, now))], []) : farmTick([...f, "dayEdge": farmNextEdge(farmWeatherOf(f, farmClock(f, now)).day, farmClock(f, now) + 1000)], now)
+export func farmStale(f, now) = !f.demo && f.me != nil && now > 0 && now - f.syncedAt > 30
+export func farmTick(f, now) = !f.started ? farmOut([...f, "started": true, "syncedAt": now, "status": l10n("Farm.Loading"), "tone": "dim"], [farmHello(f)]) : farmOut([...f, "syncedAt": now], [farmMine(f) ? farmHello(f) : farmCall("farm", ["owner": f.owner])])
+export func farmEventText(f, e) = fpEvText(f, e) ?? e.text ?? l10n("Farm.Event." + e.kind, str(e.qty ?? 0), farmCropName(f, e.crop ?? ""), str(e.exp ?? 0), str(e.coins ?? 0))
+export func farmEventSound(e) =
+    e.kind == "harvested" || e.kind == "stolen" ? farmSound("farm-harvest", 0.42, 1) :
+    e.kind == "watered" ? farmSound("farm-water", 0.45, 1) :
+    e.kind == "planted" ? farmSound("farm-plant", 0.45, 1) :
+    e.kind == "pranked" ? farmSound("farm-plant", 0.38, 1.15) :
+    e.kind == "weeded" ? farmSound("farm-weed", 0.45, 1) :
+    e.kind == "cleared" ? farmSound("farm-dig", 0.42, 1) :
+    e.kind == "upgraded" ? farmSound("farm-dig", 0.4, 0.9) :
+    e.kind == "sprayed" ? farmSound("farm-spray", 0.4, 1) :
+    e.kind == "fertilized" ? farmSound("farm-fertilize", 0.4, 1) :
+    e.kind == "fed" ? farmSound("farm-fertilize", 0.36, 0.8) :
+    e.kind == "bitten" || e.kind == "chased" ? farmSound("breach-buzz", 0.55, 0.55) :
+    e.kind == "golden" || e.kind == "dug" || e.kind == "firstHarvest" ? farmSound("breach-chord", 0.4, 1.5) :
+    e.kind == "frozen" ? farmSound("radar-lock", 0.4, 1.8) :
+    e.kind == "eaten" ? farmSound("breach-pop", 0.4, 0.7) :
+    fpIsWork(e) ? farmSound(e.kind == "pepeHarvested" ? "farm-harvest" : (e.kind == "pepeWeeded" ? "farm-weed" : "farm-water"), 0.3, 1.25) :
+    e.kind == "blocked" ? farmSound("radar-ping", 0.35, 0.8) :
+    e.kind == "levelUp" ? farmSound("breach-chord", 0.5, 1) :
+    e.kind == "expanded" || e.kind == "bought" ? farmSound("breach-key", 0.32, 0.9) :
+    e.kind == "toolBought" ? farmSound("farm-buy-tool", 0.5, 1) :
+    farmSound("radar-blip", 0.35, 2)
+export func farmShownAt(nf, old, tNow) = [...nf, "fx": map(nf.fx ?? [], e => e.shown != nil ? e : [...e, "shown": tNow]), "gain": nf.gain != nil && nf.gain.shown == nil ? [...nf.gain, "shown": tNow] : nf.gain, "levelUpShown": (nf.levelUps ?? 0) != (old.levelUps ?? 0) ? tNow : old.levelUpShown, "statusAt": nf.status != old.status ? tNow : old.statusAt]
+export func farmFxOf(f, events, owner, at) = map(range(count(events)), k => [...events[k], "id": f.fxSeq + k + 1, "at": at ?? 0, "owner": owner, "glyph": farmFruit[events[k].crop ?? ""] ?? "*"])
+export func farmGained(events) = ["exp": sum(events, e => e.exp ?? 0), "coins": sum(events, e => e.coins ?? 0)]
+export func farmAfterAct(f, r, owner) {
+    let fx = farmFxOf(f, r.events ?? [], owner, r.now)
+    let mine = r.farm == nil || r.farm.owner == f.me?.id || r.farm.owner == r.me?.id
+    let next = [...f, "me": r.me ?? f.me, "home": mine && r.farm != nil ? (r.farm.layout == nil && f.home?.layout != nil ? [...r.farm, "layout": f.home.layout] : r.farm) : f.home, "visit": !mine && f.visit != nil ? [...f.visit, "farm": r.farm, "canSteal": filter(f.visit.canSteal, i => farmStageOf(farmPlot(r.farm, i), r.now) == "ripe" && !contains(farmPlot(r.farm, i)?.stolenBy ?? [], f.me?.id))] : f.visit, "fx": slice(f.fx + fx, max(0, count(f.fx) + count(fx) - 10), count(f.fx) + count(fx)), "fxSeq": f.fxSeq + count(fx), "levelUps": f.levelUps + count(filter(r.events ?? [], e => e.kind == "levelUp")), "levelUpAt": any(r.events ?? [], e => e.kind == "levelUp") ? r.now ?? 0 : f.levelUpAt, "barks": f.barks + count(filter(r.events ?? [], e => e.kind == "bitten" || e.kind == "chased")), "gain": count(fx) > 0 ? [...farmGained(r.events ?? []), "id": f.fxSeq + 1, "at": r.now ?? 0] : f.gain, "built": (first(r.events ?? [], e => e.kind == "expanded") ?? [:]).plot ?? f.built, "buildSeq": f.fxSeq + count(fx)]
+    return farmOut(farmSay(next, r.error ?? (count(fx) > 0 ? farmEvStatus(f, r.events, first(r.events, e => e.kind == "firstHarvest")) : f.status), r.error != nil ? "err" : "fg"), r.error != nil ? [farmSound("breach-buzz", 0.3, 1.4), ["kind": "shrug"]] : reduce(slice(farmSoundOrder(r.events ?? []), 0, 3), [], (a, e) => findIndex(a, x => x.name == farmEventSound(e).name) >= 0 ? a : a + [farmEventSound(e)]) + reduce(slice(r.events ?? [], 0, 4), [], (a, e) => a + farmBurstOf(e, mine)) + farmPetSteers(r.events) + farmEventHaptics(r.events))
+}
+export func farmReply(f, name, input, r, now) = input?.action == "shoo" && r?.error != nil ? farmOut(f, []) : input?.action == "pet" && (r?.error != nil || !any(r?.events ?? [], e => e.kind == "petted" && (e.exp ?? 0) > 0)) ? farmOut(f, []) : farmFreshTool(farmWorldIn(farmReply0(f, name, input, farmEvFix(r), now), r, name), f, name, r)
+func farmFreshTool(out, f, name, r) = name == "hello" && f.me == nil && r?.me != nil && f.tool == "hand" && (r.me.stats?.harvested ?? 0) == 0 && !any(r.farm?.plots ?? [], p => p.crop != nil) ? [...out, "farm": [...out.farm, "tool": "seed", "seed": (r.me.inventory?.seeds?.carrot ?? 0) > 0 ? "carrot" : (first(keys(r.me.inventory?.seeds ?? [:])) ?? "carrot")]] : out
+func farmIsWorld(e) = e != nil && (e?.current != nil || e?.next != nil || e?.forecast != nil)
+func farmEvFix(r) = farmIsWorld(r?.events) ? [...r, "events": r.events.list ?? []] : r
+export func farmWorldOf(r) = farmIsWorld(r?.worldEvents) ? r.worldEvents : farmIsWorld(r?.events) ? r.events : (farmIsWorld(r?.farm?.events) ? r.farm.events : (farmIsWorld(r?.weather?.events) ? r.weather.events : r?.world))
+func farmWorldIn(out, r, name) = farmWorldOf(r) == nil ? out : (name == "farm" && out.farm.visit != nil ? [...out, "farm": [...out.farm, "visit": [...out.farm.visit, "world": farmWorldOf(r)]]] : [...out, "farm": [...out.farm, "world": farmWorldOf(r)]])
+func farmReply0(f, name, input, r, now) {
+    let synced = [...f, "polling": false, "skew": r.now != nil && now > 0 && abs(r.now - now * 1000) > 5000 ? r.now - now * 1000 : f.skew, "syncedAt": now, "offline": f.demo ? f.offline : ""]
+    return name == "admin" ? farmAdminReply(synced, input, r) : name == "wardrobe" || name == "share" ? farmVisitReply(synced, name, r) : name == "friends" || name == "who" ? farmOut(farmSocialReply(synced, name, r), []) : name == "hello" ? farmOut(farmSay([...synced, "session": r.session ?? synced.session, "weather": r.weather ?? r.farm?.weather ?? synced.weather, "me": r.me, "home": r.farm, "catalog": r.catalog ?? synced.catalog, "referral": r.referral ?? synced.referral, "friendsInfo": r.friends ?? synced.friendsInfo, "week": r.week ?? synced.week, "closed": r.closed ?? [], "news": r.news ?? [], "unread": r.unread ?? 0, "fx": f.fx + farmFxOf(f, r.events ?? [], r.me?.id, r.now), "fxSeq": f.fxSeq + count(r.events ?? []), "barks": f.barks + count(filter(r.events ?? [], e => e.kind == "dug" || e.kind == "chased")), "owner": synced.owner == "" ? r.me.id : synced.owner], synced.status == l10n("Farm.Loading") ? l10n((r.me?.exp ?? 0) == 0 && (r.me?.stats?.harvested ?? 0) == 0 ? "Farm.WelcomeNew" : farmGreetKey(r.weather?.day ?? r.farm?.weather?.day, r.now ?? 0), r.me.name ?? "") : synced.status, "dim"), f.session == nil ? [farmCall("players", [:]), farmCall("leaderboard", ["by": "exp"])] : []) : name == "farm" ? farmOut(farmVisitArrived([...synced, "visit": ["owner": r.owner, "farm": r.farm, "canSteal": r.canSteal ?? [], "dog": r.dog, "pets": r.pets ?? [], "decor": r.decor ?? [], "board": r.board ?? [], "rules": r.visit, "outfit": r.outfit ?? []]], r), []) : name == "players" ? farmOut([...synced, "players": r.players ?? [], "total": r.total ?? count(r.players ?? [])], []) : name == "leaderboard" ? farmOut([...synced, "top": r.top ?? [], "topBy": r.by ?? f.topBy, "topMe": r.me, "rankExp": (r.by ?? f.topBy) == "exp" ? (r.me?.rank ?? synced.rankExp) : synced.rankExp], []) : name == "news" ? farmOut([...synced, "news": r.news ?? [], "unread": 0], []) : name == "say" ? farmOut(farmSay([...synced, "visit": synced.visit == nil ? nil : [...synced.visit, "board": slice([r.message] + synced.visit.board, 0, 20)]], l10n("Farm.Said"), "fg"), [farmSound("radar-blip", 0.3, 1.5)]) : farmHolds(f, first(input.plots ?? []) ?? input.plot) ? farmOut([...synced, "held": (f.held ?? []) + [["r": r, "owner": input.owner ?? f.me?.id, "plot": first(input.plots ?? []) ?? input.plot, "at": now]]], []) : farmVisitKeep(farmAfterAct(synced, r, input.owner ?? f.me?.id), r)
+}
+export func farmPollFx(f) = farmOut([...f, "polling": true], [farmHello(f)])
+export func farmFailed(f, name, err, now) {
+    let kind = err?.type ?? "NETWORK"
+    let code = err?.parameters?.code ?? ""
+    let retry = err?.parameters?.retryAfter ?? 0
+    let text = code == "MAINTENANCE" || code == "DISABLED" || code == "BUSY" || code == "REAUTH" ? (err?.message ?? l10n("Farm.Error.Server")) : code == "UNSIGNED" ? l10n("Farm.Error.Unsigned") : code == "OLD_PLUGIN" ? l10n("Farm.Error.Old") : code == "BANNED" ? l10n("Farm.Error.Banned") : code == "NO_FIXTURE" ? l10n("Farm.Error.Fixture", name) : kind == "LIMIT" || code == "LIMIT" ? l10n("Farm.Error.Limit") : kind == "DENIED" ? l10n("Farm.Error.Denied") : kind == "ENDPOINT_ERROR" ? (err?.message ?? l10n("Farm.Error.Server")) : l10n("Farm.Error.Network") + " · " + kind + ": " + (err?.message ?? str(err))
+    return name == "wardrobe" ? farmOut([...f, "wearDown": true], []) : f.polling == true ? farmOut([...f, "polling": false, "closedUntil": code == "MAINTENANCE" ? now + max(30, retry) : f.closedUntil], []) : code == "MAINTENANCE" && f.me != nil ? farmOut(farmSay([...f, "closedUntil": now + max(30, retry), "closedText": text, "syncedAt": now], text, "warn"), [farmSound("breach-tick", 0.25, 0.7)]) : code == "REAUTH" ? farmOut(farmSay([...f, "session": nil, "syncedAt": now], text, "warn"), []) : code == "BUSY" || code == "DISABLED" ? farmOut(farmSay([...f, "syncedAt": now], text, "warn"), [farmSound("breach-tick", 0.25, 0.7)]) : code == "SESSION" && name != "hello" ? farmOut([...f, "session": nil], [farmHello(f)]) : name == "hello" && f.me == nil ? farmOut([...f, "demo": true, "offline": text, "offlineWhy": kind + (code != "" ? " " + code : "") + ": " + (err?.message ?? ""), "syncedAt": now], [farmHello(f), farmCall("players", [:])]) : farmOut(farmSay([...f, "offline": kind == "NETWORK" ? text : f.offline, "syncedAt": now], text, "err"), [farmSound("breach-buzz", 0.3, 1.4)])
+}
+export func farmHoverLines(f, pl, t) {
+    let stage = farmStageOf(pl, t)
+    let c = farmCrop(f, pl?.crop ?? "")
+    return pl == nil ? [l10n(farmMine(f) ? "Farm.Hover.Locked" : "Farm.Hover.LockedVisit")] : stage == "empty" ? [l10n("Farm.Hover.Empty"), l10n(farmMine(f) ? "Farm.Hover.PlantHint" : "Farm.Hover.Nothing")] : stage == "withered" ? [l10n("Farm.Hover.Withered", farmCropName(f, pl?.crop ?? "")), l10n("Farm.Hover.DigHint")] : [(farmCropName(f, pl?.crop ?? "")) + " · " + l10n("Farm.Stage." + stage) + " " + farmBar(farmProgress(pl, t), 1, 10) + (stage == "ripe" ? "" : "  " + l10n("Farm.Hover.Left", farmLeft(pl.ripeAt - t))), l10n("Farm.Hover.Yield", str(pl.left), str(pl.yield), str(pl.season), str(pl.seasons)), farmTroubles(pl) == 0 ? l10n("Farm.Hover.Healthy") : join(filter([pl.dry ? l10n("Farm.Hover.Dry") : "", pl.weeds > 0 ? l10n("Farm.Hover.Weeds", str(pl.weeds)) : "", pl.bugs > 0 ? l10n("Farm.Hover.Bugs", str(pl.bugs)) : ""], s => s != ""), " · ")]
+}
+export func farmShopLine(f, c) = farmFit(farmCropName(f, c.id), 15) + padEnd(l10n("Farm.Lv", str(c.level)), 6) + padStart("¥" + str(c.seedPrice), 7) + padStart(farmLeft(c.growMinutes * 60000), 11) + padStart("+" + str(c.exp), 6) + padStart("x" + str(farmSeeds(f, c.id)), 6)
+export func farmShopHead() = farmFit(l10n("Farm.Shop.Crop"), 15) + padEnd(l10n("Farm.Shop.Level"), 6) + padStart(l10n("Farm.Shop.Price"), 7) + padStart(l10n("Farm.Shop.Grows"), 11) + padStart(l10n("Farm.Shop.Exp"), 6) + padStart(l10n("Farm.Shop.Have"), 6)
+export func farmBarnLine(f, id) = farmFit(farmCropName(f, id), 11) + " " + padStart("x" + str(f.me.inventory.barn[id]), 5) + padStart("¥" + str(farmCrop(f, id)?.sellPrice ?? 0), 6) + padStart("= ¥" + farmGrouped((farmCrop(f, id)?.sellPrice ?? 0) * f.me.inventory.barn[id]), 10) + "  [" + l10n("Farm.Barn.SellTag") + "]"
+export func farmPlayerLine(f, k, c, t) = padStart(str(k + 1), 2) + " " + farmFit(farmHandle(c), 15) + " " + padEnd(l10n("Farm.Lv", str(c.level)), 6) + (c.ripe ? l10n("Farm.Ripe") : "      ") + (c.hasDog ? " /^-^\\" : "      ") + "  " + farmAgo(t - (c.lastSeen ?? t))
+export func farmTopLine(c) = padStart("#" + str(c.rank), 4) + " " + farmFit(farmHandle(c), 16) + " " + padEnd(l10n("Farm.Lv", str(c.level)), 6) + padStart(farmGrouped(c.value ?? 0), 9)
+export func farmNewsLine(f, n, t) = padEnd(farmAgo(t - n.at), 8) + (ftNews(f, n) ?? l10n("Farm.News." + n.kind, n.actor == nil ? "" : farmHandle(n.actor), str(n.qty ?? 0), farmCropName(f, n.crop ?? ""), n.text ?? ""))
+export func farmBoardLine(m) = farmHandle(m.from) + ": " + m.text
+export func farmShopTabOf(it) = it.kind == "dog" || it.kind == "food" || it.kind == "skin" || it.kind == "pet" ? "pets" : "items"
+export func farmRow(key, text, c, act, a, perk, locked) = ["key": key, "text": text, "c": c, "act": act, "a": a, "perk": perk, "locked": locked]
+export func farmOwned(f, it) = it.kind == "dog" ? (f.me?.dog != nil ? 1 : 0) : it.kind == "skin" ? (contains(f.me?.skins ?? [], it.skin ?? "") ? 1 : 0) : it.kind == "pet" || it.kind == "decor" ? (contains((f.me?.pets ?? []) + (f.me?.decor ?? []), it.id) ? 1 : 0) : (f.me?.inventory?.items ?? [:])[it.id] ?? 0
+export func farmDecorLine(f, d) = farmFit(farmDecorName(d.id, d.name), 18) + padStart("¥" + farmGrouped(d.price), 8) + padStart((f.me?.level ?? 1) < (d.level ?? 1) ? l10n("Farm.Lv", str(d.level)) : str(((f.me?.inventory?.decor ?? [:])[d.id] ?? 0) + count(filter(f.home?.layout ?? [], it => it.item == d.id))) + "/" + str(d.cap ?? 1), 7)
+export func farmItemLine(f, it) = farmFit(farmDecorName(it.id, it.name), 18) + padStart(it.price == 0 ? l10n("Farm.Free") : "¥" + farmGrouped(it.price), 8) + padStart((f.me?.level ?? 1) < (it.level ?? 1) ? l10n("Farm.Lv", str(it.level)) : "x" + str(farmOwned(f, it)), 7)
+export func farmWindowRows(f, t) {
+    let lv = f.me?.level ?? 1
+    let ids = filter(keys(f.me?.inventory?.barn ?? [:]), id => (f.me.inventory.barn[id] ?? 0) > 0)
+    return contains(farmVisitWindows, f.view) ? farmVisitRows(f, t) : f.view == "forge" ? [] : f.view == "inv" ? invRows(f) : f.view == "market" ? mkRows(f, t) : f.view == "top" && f.topBy == "gear" ? mkGearRows(f) : f.view == "shop" && f.tab == "tools" ? ftShopRows(f) : f.view == "shop" && f.tab == "clothes" ? fcShopRows(f) : f.view == "shop" && f.tab == "pets" ? fpShopRows(f) : f.view == "shop" && f.tab == "decor" ? map(filter(f.catalog?.decor ?? [], d => d.reward == nil), d => farmRow(d.id, farmDecorLine(f, d), farmPx.bone, "buy", d.id, d.perk ?? "", lv < (d.level ?? 1))) : f.view == "shop" ? ((f.tab ?? "seeds") == "seeds" ? map(f.catalog?.crops ?? [], c => farmRow(c.id, farmShopLine(f, c), f.seed == c.id ? "#8CD07A" : farmPx.bone, "buy", c.id, l10n("Farm.Shop.CropPerk", farmLeft(c.growMinutes * 60000), str(c.yield ?? 0), str(c.sellPrice)), lv < c.level)) : map(filter(f.catalog?.items ?? [], it => farmShopTabOf(it) == f.tab && (it.reward == nil || farmOwned(f, it) > 0)), it => it.reward != nil && it.kind != "skin" ? farmRow(it.id, farmFit(farmDecorName(it.id, it.name), 18) + padStart(l10n("Farm.Shop.Own"), 15), farmPx.bone, "", nil, it.perk ?? "", false) : farmRow(it.id, farmItemLine(f, it), farmPx.bone, "buy", it.id, it.perk ?? "", lv < (it.level ?? 1)))) :
+        f.view == "barn" ? map(ids, id => farmRow(id, farmBarnLine(f, id), farmPx.bone, "sell", id, "", false)) + (count(ids) > 0 ? [farmRow("all", l10n("Farm.Barn.SellAll", farmGrouped(sum(ids, id => (farmCrop(f, id)?.sellPrice ?? 0) * f.me.inventory.barn[id]))), farmPx.gold, "sell", "all", "", false)] : []) :
+        f.view == "players" ? farmSocialRows(f, t) :
+        f.view == "quests" ? farmQuestRows(f) :
+        f.view == "top" ? map(f.top, c => farmRow(c.id, farmTopLine(c), c.rank <= 3 ? farmPx.gold : farmPx.bone, "visit", c.id, "", false)) :
+        f.view == "news" ? map(f.news, n => farmRow(str(n.id), farmNewsLine(f, n, t), n.kind == "stolen" ? "#F08C80" : n.kind == "levelUp" ? farmPx.gold : farmPx.bone, "", nil, "", false)) :
+        f.view == "board" ? map(f.visit?.board ?? [], m => farmRow(str(m.id), farmBoardLine(m), farmPx.bone, "", nil, "", false)) :
+        f.view == "admin" ? farmAdminRows(f) :
+        map(range(18), k => farmRow("h" + str(k), l10n("Farm.Help." + str(k)), startsWith(l10n("Farm.Help." + str(k)), "[ ") ? farmPx.gold : farmPx.bone, "", nil, "", false)) + farmAdminHelpRows(f)
+}
+export func farmWindowHead(f) = contains(farmVisitWindows, f.view) ? farmVisitHead(f) : f.view == "market" ? mkHead(f) : f.view == "shop" && f.tab == "tools" ? ftShopHead() : f.view == "shop" && f.tab == "clothes" ? fcShopHead() : f.view == "shop" && (f.tab ?? "seeds") == "seeds" ? farmShopHead() : f.view == "shop" ? farmFit(l10n("Farm.Shop.Item"), 18) + padStart(l10n("Farm.Shop.Price"), 8) + padStart(l10n("Farm.Shop.Have"), 7) : f.view == "players" ? l10n("Farm.Players.Head", str(f.total)) : f.view == "barn" ? l10n("Farm.Barn.Seeds", join(map(filter(keys(f.me?.inventory?.seeds ?? [:]), id => (f.me.inventory.seeds[id] ?? 0) > 0), id => farmCropName(f, id) + " x" + str(f.me.inventory.seeds[id])), ", ")) : ""
+export func farmWindowFoot(f) = contains(farmVisitWindows, f.view) ? farmVisitFoot(f) : f.view == "admin" ? l10n("Farm.Admin.Foot", f.adminCmd ?? "") : f.view == "market" ? mkFoot(f) : f.view == "shop" ? l10n("Farm.Shop.Keys") : f.view == "barn" && count(filter(keys(f.me?.inventory?.barn ?? [:]), id => (f.me.inventory.barn[id] ?? 0) > 0)) == 0 ? l10n("Farm.Barn.Empty") : f.view == "top" ? l10n("Farm.Top.Me", str(f.topMe?.rank ?? 0), farmGrouped(f.topMe?.value ?? 0)) : f.view == "news" && count(f.news) == 0 ? l10n("Farm.News.Empty") : f.view == "board" ? (farmMine(f) ? l10n("Farm.Board.Home") : l10n("Farm.Board.Hint", farmHandle(f.visit?.owner))) : ""
+export func farmTabs(f) = contains(farmVisitWindows, f.view) ? farmVisitTabs(f) : f.view == "shop" ? ["seeds", "pets", "items"] + (f.catalog?.decor != nil ? ["decor"] : []) + (ftOn(f) ? ["tools"] : []) + ["clothes"] : f.view == "inv" ? invTabs : f.view == "market" ? mkTabs(f) : f.view == "top" ? ["exp", "week", "friends", "coins", "thief"] + (ftOn(f) ? ["gear"] : []) : f.view == "players" ? farmPeopleTabs : []
+export let farmUI = ["panel": color(light: "#121820D9", dark: "#0B1016A6"), "ink": "#EEE8DA", "dim": "#A7B0B4", "faint": "#6F7A80", "gold": "#F2C46A", "goldDeep": "#C98E2E", "mint": "#8FE0B4", "exp": "#9FB8FF", "expDeep": "#5D74C8", "warn": "#F3A65A", "err": "#F08C80", "chip": "#FFFFFF14", "line": "#FFFFFF24", "on": "#F2C46A"]
+export let farmToolIcon = ["cursor": "magnifyingglass", "shovel": "hammer.fill", "seed": "leaf.fill", "water": "drop.fill", "weed": "scissors", "spray": "ant.fill", "hand": "hand.raised.fill"]
+export let farmMenu = [["players", "friends"], ["quests", "board"], ["build", "build"], ["shop", "shop"], ["forge", "forge"], ["inv", "inv"], ["market", "market"], ["barn", "barn"], ["top", "top"], ["news", "news"], ["wardrobe", "wardrobe"], ["share", "share"], ["help", "help"]]
+export let farmToolIconName = ["cursor": "look", "shovel": "shovel", "seed": "plant", "water": "water", "weed": "weed", "spray": "spray", "hand": "hand"]
+export func farmRipeCount(f, t) = count(filter(farmShown(f)?.plots ?? [], pl => farmStageOf(pl, t) == "ripe" && (farmMine(f) || farmCanSteal(f, pl.index))))
+export func farmNextRipe(f, t) = minBy(filter(farmShown(f)?.plots ?? [], pl => pl.crop != nil && farmStageOf(pl, t) != "ripe" && farmStageOf(pl, t) != "withered"), pl => pl.ripeAt ?? 0)
+export func farmHoverHint(f, pl, i, t) = "#" + str(i + 1) + " " + (pl == nil ? l10n("Farm.Card.Locked") : farmStageOf(pl, t) == "empty" ? l10n("Farm.Hover.Empty") : (farmCropName(f, pl.crop ?? "") ?? pl.crop)) + " · " + (pl == nil ? (farmMine(f) && i == count(farmShown(f)?.plots ?? []) ? l10n("Farm.Card.Buy", farmGrouped(farmPlotPrice(f, i)), str(farmPlotLevel(f, i))) : l10n(farmMine(f) ? "Farm.Hover.Locked" : "Farm.Hover.LockedVisit")) : farmVerb(f, pl, t))
+export func farmPeekHint(info) = info.title + ((info.text ?? "") != "" ? " · " + info.text : "")
+export func farmHint(f, t) = f.hover >= 0 ? farmHoverHint(f, farmPlot(farmShown(f), f.hover), f.hover, t) : (f.peek ?? "") != "" ? farmPeekHint(farmRepairPeek(f, farmBubbleInfo(f, f.peek, t), f.peek, t)) : farmHintIdle(f, t)
+export func farmHintIdle(f, t) = farmMine(f) && (f.me?.stats?.harvested ?? 1) == 0 && (f.me?.level ?? 9) <= 2 ? l10n("Farm.Hint.Step", str(farmRipeCount(f, t) > 0 ? 3 : (any(farmShown(f)?.plots ?? [], pl => pl.crop != nil) ? 2 : 1)), farmHintIdle0(f, t)) : farmHintIdle0(f, t)
+func farmHintIdle0(f, t) {
+    let plots = farmShown(f)?.plots ?? []
+    let ripe = farmRipeCount(f, t)
+    let dry = first(plots, pl => pl.dry == true && pl.crop != nil && farmStageOf(pl, t) != "withered" && farmStageOf(pl, t) != "ripe")
+    let weedy = first(plots, pl => (pl.weeds ?? 0) > 0 && farmStageOf(pl, t) != "withered")
+    let buggy = first(plots, pl => (pl.bugs ?? 0) > 0 && farmStageOf(pl, t) != "withered")
+    let dead = first(plots, pl => farmStageOf(pl, t) == "withered")
+    let empty = first(plots, pl => farmStageOf(pl, t) == "empty")
+    let seeds = farmSeeds(f, f.seed)
+    let next = farmNextRipe(f, t)
+    return !farmMine(f) ? (ripe > 0 ? (f.visit?.dog != nil && f.visit.dog.kennel != false ? l10n("Farm.Hint.Steal", str(ripe)) : (first(split(l10n("Farm.Hint.Steal", str(ripe)), " (")) ?? "")) : dry != nil ? l10n("Farm.Hint.HelpWater", str(dry.index + 1)) : l10n("Farm.Hint.Visit")) :
+        f.tool == "fert" ? l10n("Farm.Hint.Fert") :
+        f.tool == "seed" && !(seeds <= 0 && any(plots, pl => pl.crop != nil && farmStageOf(pl, t) != "withered")) ? (seeds <= 0 ? l10n("Farm.Hint.NoSeeds", farmCropName(f, f.seed)) : empty != nil ? l10n("Farm.Hint.Plant", farmCropName(f, f.seed), str(seeds)) : l10n("Farm.Hint.NoEmpty")) :
+        ripe > 0 ? l10n(f.tool == "hand" ? "Farm.Hint.HarvestNow" : "Farm.Hint.Harvest", str(ripe)) :
+        dry != nil ? l10n(f.tool == "water" ? "Farm.Hint.WaterNow" : "Farm.Hint.Water", str(dry.index + 1)) :
+        weedy != nil ? l10n(f.tool == "weed" ? "Farm.Hint.WeedNow" : "Farm.Hint.Weed", str(weedy.index + 1)) :
+        buggy != nil ? l10n(f.tool == "spray" ? "Farm.Hint.SprayNow" : "Farm.Hint.Spray", str(buggy.index + 1)) :
+        dead != nil ? l10n(f.tool == "shovel" ? "Farm.Hint.DigNow" : "Farm.Hint.Dig", str(dead.index + 1)) :
+        empty != nil && seeds > 0 ? l10n("Farm.Hint.PickSeeds", farmCropName(f, f.seed), str(seeds)) :
+        empty != nil && !((f.me?.stats?.harvested ?? 1) == 0 && next != nil) ? l10n("Farm.Hint.BuySeeds") :
+        next != nil ? l10n("Farm.Hint.Wait", farmCropName(f, next.crop), farmLeft(next.ripeAt - t)) : l10n("Farm.Hint.Idle")
+}
+export func farmVerb(f, pl, t) {
+    let stage = farmStageOf(pl, t)
+    let c = farmCrop(f, pl?.crop ?? "")
+    return pl == nil ? "" : farmRepairOn(f) && (farmMine(f) || f.view == "visit") && farmRepairPlot(pl, t, nil) != nil ? l10n("Farm.Verb.Repair") : f.tool == "cursor" ? l10n("Farm.Verb.Look") : f.tool == "fert" ? l10n(pl.crop != nil && !contains(["empty", "ripe", "withered"], stage) ? "Farm.Verb.Fert" : "Farm.Verb.NoFert") : f.tool == "hand" ? (stage == "ripe" ? l10n(farmMine(f) ? "Farm.Verb.Harvest" : "Farm.Verb.Steal", str(pl.left ?? 0), farmCropName(f, pl?.crop ?? "")) : l10n("Farm.Verb.NotRipe")) : f.tool == "water" ? (pl.dry ? l10n("Farm.Verb.Water") : l10n("Farm.Verb.Moist")) : f.tool == "weed" ? ((pl.weeds ?? 0) > 0 ? l10n("Farm.Verb.Weed") : l10n("Farm.Verb.NoWeeds")) : f.tool == "spray" ? ((pl.bugs ?? 0) > 0 ? l10n("Farm.Verb.Spray") : l10n("Farm.Verb.NoBugs")) : f.tool == "shovel" ? (stage == "withered" ? l10n("Farm.Verb.Dig") : l10n("Farm.Verb.NoDig")) : stage == "empty" ? (farmSeeds(f, f.seed) > 0 ? l10n("Farm.Verb.Plant", farmCropName(f, f.seed)) : l10n("Farm.Verb.NoSeeds", f.seed)) : l10n("Farm.Verb.Busy")
+}
+export func farmPlotPrice(f, i) = (f.catalog?.plotPrices ?? [])[count(f.catalog?.plotPrices ?? []) >= farmSlots ? i : i - (farmSlots - count(f.catalog?.plotPrices ?? []))] ?? 0
+export func farmPlotLevel(f, i) = (f.catalog?.plotLevels ?? [])[i - (farmSlots - count(f.catalog?.plotLevels ?? []))] ?? 1
+export func farmArtStep(a, k) = farmArtPart(a, k)
+export func farmArtEnd(k, mode) = mode == "all" ? farmArtN : min(farmArtN, k + (mode == "step" ? 5 : 6))
+export func farmArtProgress(a) = [a?.next ?? 0, farmArtN]
+export func farmArtReady(a) = a != nil && (a.next ?? 0) >= farmArtN
+export func farmLoadArt(f) = farmOut(f, map(range(farmArtN), k => ["kind": "art", "g": k]))
+export let farmPx = ["fill": color(light: "#2A2119F2", dark: "#17120FF0"), "fillOn": "#3E2D17F4", "wood": "#8A6444", "woodOn": "#D09A44", "inner": "#3A2A1E", "line": "#0E0A08", "bone": "#F4EEE0", "dim": "#BCAE98", "faint": "#8A7E6C", "gold": "#F2C46A", "exp": "#9CC8FF", "expOff": "#3A3A4A", "red": "#E0524A"]
+export func farmFeet(f) = f.pos != nil ? [f.pos[0], f.pos[1] + 46] : [farmHomeSpot()[0] * farmCW + 33, farmHomeSpot()[1] * farmCH + 94]
+export func farmRouted(out) = out.farm.g3 == true ? out : farmRouteAt(out, findIndex(out.fx, e => e.kind == "steer" && e.id == "farmer" && e.speed > 0 && e.routed != true))
+func farmRouteAt(out, k) = k < 0 ? out : farmRouteFx(out, k, out.fx[k], farmFeet(out.farm))
+func farmRouteFx(out, k, st, from) {
+    let pts = map(farmRoute(from, [st.x, st.y + 46]), p => [p[0], p[1] - 46])
+    return farmOut([...out.farm, "route": slice(pts, 1, count(pts)), "wp": pts[0], "wpSpeed": st.speed, "facing": pts[0][0] < from[0] - 4 ? "l" : (pts[0][0] > from[0] + 4 ? "r" : out.farm.facing)], map(range(count(out.fx)), i => i == k ? [...st, "x": pts[0][0], "y": pts[0][1], "routed": true] : out.fx[i]))
+}
+export func farmNextWp(f) = farmOut([...f, "wp": f.route[0], "route": slice(f.route, 1, count(f.route)), "facing": f.route[0][0] < (f.wp ?? f.route[0])[0] - 4 ? "l" : (f.route[0][0] > (f.wp ?? f.route[0])[0] + 4 ? "r" : f.facing)], [["kind": "steer", "id": "farmer", "x": f.route[0][0], "y": f.route[0][1], "speed": f.wpSpeed ?? 95, "routed": true]])
+export func farmRouteTick(f, pos) = f.walking == true && count(f.route ?? []) > 0 && f.wp != nil && pos != nil && abs(pos[0] - f.wp[0]) + abs(pos[1] - f.wp[1]) < 34 ? farmNextWp(f) : farmOut(f, [])
+
+export func farmPlotHealth(pl, t) = pl == nil || pl.crop == nil || (pl.health == nil && count(pl.problems ?? []) == 0 && pl.overripeAt == nil) ? nil : ["hp": clamp(pl.health ?? 1, 0, 1), "lines": slice(map(pl.problems ?? [], p => farmProblemLine(p, t)) + farmRotLine(pl, t), 0, 3)]
+func farmNextAt(p, t) = minBy(filter([p.graceUntil, p.slowsFrom, p.dmgFrom, p.pausesFrom, p.wiltAt, p.deathAt], x => x != nil && x > t), x => x)
+func farmProblemLine(p, t) = farmProblemLine1(p, t, farmNextAt(p, t), (p.lost ?? 0) > 0 || t >= (p.graceUntil ?? 99999999999999))
+func farmProblemLine1(p, t, nx, harming) = nx != nil ? [l10n("Farm.Health.In", l10n("Farm.Health.Kind." + p.kind), farmLeft(nx - t)), harming ? "bad" : (nx - t < 600000 ? "warn" : "dim")] : [l10n("Farm.Health.Now", l10n("Farm.Health.Kind." + p.kind)), "bad"]
+func farmRotLine(pl, t) = pl.rotAt == nil || pl.overripeAt == nil || farmStageOf(pl, t) != "ripe" ? [] : (t >= pl.overripeAt ? [[l10n("Farm.Health.Rotting", str(pl.rotting ?? 0)), "bad"]] : (pl.overripeAt - t < 3 * 3600000 ? [[l10n("Farm.Health.Rots", farmLeft(pl.overripeAt - t)), pl.overripeAt - t < 1800000 ? "warn" : "dim"]] : []))
+
+export func farmMenuWord(text) = farmMenuWord1(lower(trim(text)))
+func farmMenuWord1(w) = contains(w, " ") || w == "" ? "" : ((first(farmMenu, m => m[0] == w || lower(l10n("Farm.Button." + m[0])) == w) ?? [""])[0])
+
+func farmEvHead(k) = join(slice(split(k, ":"), 0, 2), ":")
+func farmEvN(k) = parseInt(last(split(k, ":")) ?? "0") ?? 0
+export func farmEvQuiet(a, b) = a != "" && b != "" && farmEvHead(a) == farmEvHead(b) && farmEvN(b) < farmEvN(a)
+func farmGreetKey(d, t) = d == nil || t <= 0 ? "Farm.Welcome" : farmGreetAt(d, farmPhase(d, t))
+func farmGreetAt(d, p) = p >= d.nightFrom && p < d.nightTo ? "Farm.WelcomeNight" : farmGreetS(farmFrac(p - d.nightTo) / max(0.01, 1 - (d.nightTo - d.nightFrom)))
+func farmGreetS(s) = s < 0.3 ? "Farm.Welcome" : (s < 0.72 ? "Farm.WelcomeDay" : "Farm.WelcomeEve")
+export func farmRepairOn(f) = f.catalog != nil
+export func farmRepairTarget(f, id, t) = !farmRepairOn(f) || !(farmMine(f) || f.view == "visit") ? nil : (startsWith(id ?? "", "bed") ? farmRepairPlot(farmPlot(farmShown(f), parseInt(substring(id, 3, count(id))) ?? -1), t, farmMine(f) ? nil : farmShown(f)?.owner) : (startsWith(id ?? "", "it") && farmMine(f) ? farmRepairItem(first(farmShown(f)?.layout ?? [], it => "it" + str(it.uid) == id), t) : nil))
+func farmRepairPlot(pl, t, owner) = pl != nil && any(pl.damage ?? [], d => d.repaired != true && (d.lost ?? 0) == 0 && (d.at ?? 0) <= t && (d.repairBy ?? 99999999999999) > t) ? ["plot", pl.index, owner] : nil
+func farmRepairPeek(f, info, peek, t) = farmRepairOn(f) && farmMine(f) && contains(peek, "#") && farmRepairItem(first(f.home?.layout ?? [], it => str(it.uid) == last(split(peek, "#"))), t) != nil ? [...info, "text": l10n("Farm.Verb.RepairItem")] : info
+func farmRepairItem(it, t) = it != nil && it.damaged != nil && it.damaged.repaired != true && (it.damaged.at ?? 0) <= t && (it.damaged.repairBy ?? 99999999999999) > t ? ["uid", it.uid] : nil
+func farmRepairSay(f, rp) = rp[0] == "plot" ? l10n("Farm.Repair.Bed", str(rp[1] + 1)) : farmRepairSayIt(f, first(f.home?.layout ?? [], it => it.uid == rp[1])?.item ?? "")
+func farmRepairSayIt(f, id) = l10n("Farm.Repair.Item", farmDecorName(id, first(f.catalog?.decor ?? [], d => d.id == id)?.name))
+export func farmRepair(f, rp) = farmGo(farmSay(f, farmRepairSay(f, rp), "fg"), rp[0] == "plot" ? rp[1] : -1, [farmAct(rp[0] == "plot" ? (rp[2] != nil ? ["action": "repair", "plot": rp[1], "owner": rp[2]] : ["action": "repair", "plot": rp[1]]) : ["action": "repair", "uid": rp[1]]), farmTap("generic"), farmSound("breach-key", 0.24, 0.9)])
+func farmEvStatus(f, evs, fh) = fh != nil ? (first(split(l10n("Farm.FirstHarvest"), "!")) ?? "") + "! " + l10n("Farm.Repair.Exp", str(fh.exp ?? 0)) : join(map(slice(evs, 0, 3), e => farmEvLine(f, e)), " · ")
+func farmEvLine(f, e) = e.kind == "repaired" ? (e.plot != nil ? l10n("Farm.Repair.Bed", str(e.plot + 1)) : farmRepairSayIt(f, e.item ?? (first(f.home?.layout ?? [], it => it.uid == e.uid)?.item ?? ""))) + " " + l10n("Farm.Event.repaired") + ((e.exp ?? 0) > 0 ? " " + l10n("Farm.Repair.Exp", str(e.exp)) : "") : ftEvLine(f, e, farmEventText(f, e))

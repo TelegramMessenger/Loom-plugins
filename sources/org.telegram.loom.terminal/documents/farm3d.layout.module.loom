@@ -1,0 +1,129 @@
+import "./farm.core.module.loom"
+import "./farm3d.life.module.loom"
+
+export let f3Wood = "==#/|=#-=\\"
+export let f3Stone = "#o%+#o"
+export let f3Kit = [
+    "torii": [["torii.glb", "", [0, 0, 0], 1, f3Wood, ""]],
+    "toro": [["toro.glb", "", [0, 0, 0], 1, f3Stone, ""]],
+    "kura": [["kura.glb", "", [0, 0, 0], 1, f3Wood, ""]],
+    "bridge": [["props.glb", "bridge", [0, 0, 0], 1.5, f3Wood, ""]],
+    "well": [["props.glb", "well", [0, 0, 0], 1, f3Stone, ""]],
+    "scarecrow": [["props.glb", "kakashi", [0, 0, 0], 1, f3Wood, ""]],
+    "witchhat": [["props.glb", "kakashi", [0, 0, 0], 1, f3Wood, ""], ["crops.glb", "decor.witchhat", [0, 2.28, 0], 1, "#o%+", ""]],
+    "kennel": [["props.glb", "kennel", [0, 0, 0], 1, f3Wood, ""]],
+    "fence": [["props.glb", "fence", [0, 0, 0], 1, f3Wood, ""]],
+    "stones": [["props.glb", "stones", [0, 0, 0], 1, f3Stone, ""]],
+    "gravel": [["props.glb", "path.gravel", [0, 0, 0], 1, ":.,'", ""]],
+    "rock": [["props.glb", "rock", [0, 0, 0], 1, f3Stone, ""]],
+    "bench": [["props.glb", "bench.wood", [0, 0, 0], 1.2, f3Wood, ""]],
+    "hexpot": [["crops.glb", "decor.hexpot", [0, 0, 0], 1, "#o%+", ""], ["crops.glb", "decor.hexpot.glow", [0, 0, 0], 1, "*+", ""]],
+    "snowglobe": [["crops.glb", "decor.snowglobe", [0, 0, 0], 1.1, "#o%+", ""]],
+    "lantern": [["props.glb", "lantern.post", [0, 0, 0], 1, f3Wood, "post"], ["crops.glb", "decor.lantern", [0, 2.4, 0.08], 1, "#o%+", ""], ["crops.glb", "decor.lantern.glow", [0, 2.4, 0.08], 1, "*+", ""]],
+    "goldlantern": [["props.glb", "lantern.post.gold", [0, 0, 0], 1, f3Wood, "post"], ["crops.glb", "decor.goldlantern", [0, 2.4, 0.08], 1, "#o%+", ""], ["crops.glb", "decor.goldlantern.glow", [0, 2.4, 0.08], 1, "*+", ""]],
+    "windmill": [["crops.glb", "decor.windmill", [0, 0, 0], 3.4, "#o%+", ""], ["crops.glb", "decor.windmill.blades", [0, 3.47, 0.92], 3.4, "#o%+", "blades"]],
+    "fountain": [["crops.glb", "decor.fountain", [0, 0, 0], 1.8, "#o%+", ""], ["crops.glb", "decor.fountain.water", [0, 0, 0], 1.8, "~=", "water"]],
+    "statue": [["crops.glb", "decor.statue", [0, 0, 0], 1.5, "#o%+", ""]],
+    "trophy": [["crops.glb", "decor.trophy", [0, 0, 0], 1.2, "#o%+", ""]],
+    "windbreak": [["props.glb", "windbreak", [0, 0, 0], 1, "|/=", ""]],
+    "tarp": [["props.glb", "tarp.frame", [0, 0, 0], 1, "|=", ""], ["props.glb", "tarp.cloth", [0, 0, 0], 1, "=~", "clip:tarp.flutter"]],
+    "lightningRod": [["props.glb", "lightningRod.pole", [0, 0, 0], 1, "|=", ""], ["props.glb", "lightningRod.tip", [0, 0, 0], 1, "^*", ""]],
+    "sandbags": [["props.glb", "sandbags", [0, 0, 0], 1, "=o", ""]],
+    "omamoriShrine": [["props.glb", "omamoriShrine.frame", [0, 0, 0], 1, f3Wood, ""], ["props.glb", "omamoriShrine.charms", [0, 0, 0], 1, "#=", "clip:omamoriShrine.sway"]]
+]
+export let f3TreeScale = ["maple": 1.15, "ginkgo": 1.25, "pine": 1.15, "bamboo": 1.05]
+export let f3FootCells = ["torii": [10, 4], "toro": [2, 2], "bridge": [12, 4], "well": [4, 4], "kura": [10, 12], "scarecrow": [4, 4], "kennel": [4, 4], "maple": [4, 4], "ginkgo": [4, 4], "pine": [4, 4], "bamboo": [4, 4],
+    "fence": [4, 2], "stones": [6, 2], "gravel": [2, 2], "rock": [4, 4], "bench": [4, 2], "witchhat": [4, 4], "hexpot": [2, 2], "snowglobe": [2, 2], "lantern": [2, 2], "windmill": [6, 6], "fountain": [6, 6], "statue": [4, 4], "goldlantern": [2, 2], "trophy": [2, 2], "windbreak": [4, 2], "tarp": [6, 4], "lightningRod": [2, 2], "sandbags": [4, 2], "omamoriShrine": [2, 2]]
+export let f3Caps = ["torii": 2, "toro": 8, "bridge": 2, "well": 1, "kura": 1, "scarecrow": 2, "kennel": 1, "fence": 30, "stones": 20, "gravel": 40, "rock": 10, "bench": 6]
+export let f3Spot = ["kennel": "kennel", "well": "well", "kura": "kura", "torii": "torii"]
+export let f3Bands = [[-18, -15, -13, 13.5], [-15, -13, -17, 17.5], [-13, -10, -21, 22], [-10, -6, -24, 24], [-6, 8, -25.5, 25.5], [8, 11, -24, 24], [11, 13, -21.5, 20], [13, 15, -20, 16.5], [15, 16, -18, 12]]
+export let f3Blocked = [["house", -1.5, 8.5, -14, -6], ["beds", -8, 8, -1.5, 5], ["pond", -16, -10, -11.5, -6.5], ["road", -1.5, 1.5, -6, 16]]
+export let f3Village = [
+    ["uid": 9001, "item": "torii", "x": -12.5, "z": 9, "rot": 0], ["uid": 9002, "item": "toro", "x": -9, "z": 0, "rot": 0], ["uid": 9003, "item": "toro", "x": 10, "z": -3.5, "rot": 0],
+    ["uid": 9004, "item": "toro", "x": 11, "z": 8.5, "rot": 0], ["uid": 9005, "item": "toro", "x": -7, "z": -8.5, "rot": 0], ["uid": 9006, "item": "bridge", "x": -11.5, "z": -9, "rot": 90],
+    ["uid": 9007, "item": "well", "x": -10, "z": -2.5, "rot": 0], ["uid": 9008, "item": "kura", "x": 13, "z": -8, "rot": 0], ["uid": 9009, "item": "scarecrow", "x": 9.5, "z": 4.5, "rot": 0],
+    ["uid": 9010, "item": "fence", "x": 16, "z": -1, "rot": 270], ["uid": 9011, "item": "fence", "x": 16, "z": 1, "rot": 270], ["uid": 9012, "item": "fence", "x": 16, "z": 3, "rot": 270],
+    ["uid": 9013, "item": "fence", "x": 16, "z": 5, "rot": 270], ["uid": 9014, "item": "fence", "x": 16, "z": 7, "rot": 270], ["uid": 9015, "item": "stones", "x": -9.5, "z": 6.5, "rot": 0],
+    ["uid": 9016, "item": "stones", "x": -10, "z": 4.5, "rot": 0], ["uid": 9017, "item": "rock", "x": -17, "z": -7.5, "rot": 0], ["uid": 9018, "item": "rock", "x": -9, "z": -11.5, "rot": 180],
+    ["uid": 9019, "item": "pine:a", "x": -4, "z": -13.5, "rot": 0], ["uid": 9020, "item": "bamboo:c", "x": -18, "z": -12, "rot": 0], ["uid": 9021, "item": "bamboo:b", "x": -21.5, "z": -6, "rot": 0],
+    ["uid": 9022, "item": "maple:c", "x": 18, "z": -12, "rot": 0], ["uid": 9023, "item": "maple:a", "x": 15.5, "z": 13.5, "rot": 0], ["uid": 9024, "item": "maple:b", "x": -3, "z": 13, "rot": 0],
+    ["uid": 9025, "item": "ginkgo:c", "x": -20, "z": 5, "rot": 0], ["uid": 9026, "item": "ginkgo:c", "x": 8.5, "z": -16, "rot": 0], ["uid": 9027, "item": "pine:c", "x": 22, "z": -4, "rot": 0]
+]
+export let f3VillageDecor = [
+    ["uid": 9030, "item": "kennel", "x": -5.5, "z": -5, "rot": 0], ["uid": 9031, "item": "hexpot", "x": -3, "z": -6.5, "rot": 0], ["uid": 9032, "item": "snowglobe", "x": 6.5, "z": -5, "rot": 0],
+    ["uid": 9033, "item": "lantern", "x": 9, "z": -5, "rot": 0], ["uid": 9034, "item": "goldlantern", "x": -3, "z": -4.5, "rot": 0], ["uid": 9035, "item": "windmill", "x": 12.5, "z": 4, "rot": 0],
+    ["uid": 9036, "item": "fountain", "x": -5, "z": -11, "rot": 0], ["uid": 9037, "item": "statue", "x": -3, "z": 7, "rot": 180], ["uid": 9038, "item": "trophy:gold", "x": -4, "z": -3, "rot": 0],
+    ["uid": 9039, "item": "trophy:silver", "x": -5.5, "z": -2.5, "rot": 0], ["uid": 9040, "item": "trophy:bronze", "x": -7, "z": -2.5, "rot": 0], ["uid": 9041, "item": "witchhat", "x": 9.5, "z": 4.5, "rot": 0]
+]
+
+export func f3Set(r, k, v) = mergeRecord(r, jsonParse("{" + jsonEncode(k) + ":" + jsonEncode(v) + "}") ?? [:])
+export func f3Base(item) = first(split(item ?? "", ":")) ?? ""
+export func f3Var(item) = split(item ?? "", ":")[1] ?? "a"
+export func f3IsTree(k) = k == "maple" || k == "ginkgo" || k == "pine" || k == "bamboo"
+export func f3Parts(item) = f3Base(item) == "trophy" ? [["props.glb", "trophy." + f3Var(item), [0, 0, 0], 1, "#o%+", ""]] : f3IsTree(f3Base(item)) ? f3TreeParts(f3Base(item), f3Var(item), f3TreeScale[f3Base(item)] ?? 1.2) : (f3Kit[f3Base(item)] ?? f3Kit["rock"])
+func f3TreeParts(k, v, s) = [[k + ".glb", k + "." + v + ".wood", [0, 0, 0], s, k == "bamboo" ? "|=|-" : "wood", "tree"], [k + ".glb", k + "." + v + ".leaves", [0, 0, 0], s, k, "leaves"]]
+export let f3LeafSpec = ["maple": ["**%#*%", 1.3, 0.95], "ginkgo": ["YVvWY", 1.35, 0.95], "pine": ["*#x*+", 1.4, 0.85], "bamboo": ["/\\/|(", 1.6, 1.0]]
+export func f3PartsFor(it) = it.y != nil ? map(filter(f3Parts(it.item), q => q[5] != "post"), q => [q[0], q[1], [q[2][0], 0, q[2][2]], q[3], q[4], q[5]]) : f3Parts(it.item)
+export func f3KitScale(it, parts) = it.s != nil ? it.s / ((first(parts, q => q[0] != "") ?? ["", "", [0, 0, 0], 1])[3]) : 1
+export func f3Tint3(item) = "#ffffff"
+
+export func f3DecorDef(f, item) = f.dmap != nil ? (f.dmap[item] ?? [])[0] : first(f.catalog?.decor ?? [], d => d.id == item)
+export func f3DMap(f) = f.catalog?.decor != nil && (f.dmap == nil || f.dmapN != count(f.catalog.decor)) ? [...f, "dmap": groupBy(f.catalog.decor, d => d.id), "dmapN": count(f.catalog.decor)] : f
+export func f3CellsOf(f, item) = f3DecorDef(f, item) != nil ? [f3DecorDef(f, item).w, f3DecorDef(f, item).d] : (f3FootCells[f3Base(item)] ?? [2, 2])
+export func f3Size(f, item, rot) = f3Size1(f3CellsOf(f, item), (round(rot / 90) % 2 + 2) % 2 == 1)
+func f3Size1(c, turned) = turned ? [c[1] * 0.5, c[0] * 0.5] : [c[0] * 0.5, c[1] * 0.5]
+export func f3RectOf(f, it) = f3Rect1(it.x, it.z, f3Size(f, it.item, it.rot))
+func f3Rect1(x, z, s) = [x - s[0] / 2, x + s[0] / 2, z - s[1] / 2, z + s[1] / 2]
+func f3Over(a, b) = a[0] < b[1] - 0.001 && b[0] < a[1] - 0.001 && a[2] < b[3] - 0.001 && b[2] < a[3] - 0.001
+
+export func f3V3(f) = f.catalog?.decor != nil
+export func f3LayoutRaw(farm, owned) = farm?.layout ?? (f3Village + filter(f3VillageDecor, d => contains(owned, f3Base(d.item)) || contains(owned, d.item)) + (contains(owned, "witchhat") ? [] : []))
+export func f3Layout(f) = f3LayoutFix(f3LayoutRaw(farmShown(f), farmMine(f) ? (f.me?.decor ?? []) + (f.me?.dog != nil ? ["kennel"] : []) : (f.visit?.decor ?? []) + (f.visit?.dog != nil ? ["kennel"] : [])))
+func f3LayoutFix(l) = filter(l, it => !(it.item == "scarecrow" && any(l, o => o.item == "witchhat" && o.x == it.x && o.z == it.z)))
+export func f3ItemOf(lay, uid) = first(lay, it => str(it.uid) == str(uid))
+export func f3UidOf(id) = startsWith(id ?? "", "it") ? substring(id, 2, count(id)) : ""
+
+export func f3Grid(f) = f.catalog?.farmGrid
+export func f3BandsOf(f) = map(f3Grid(f)?.bands ?? [], b => [b.z0 ?? b.zFrom, b.z1 ?? b.zTo, b.x0 ?? b.xFrom, b.x1 ?? b.xTo])
+export func f3BlockedOf(f) = count(f3Grid(f)?.blocked ?? []) > 0 ? map(f3Grid(f).blocked, b => [b.id, b.x0, b.x1, b.z0, b.z1]) : f3Blocked
+export func f3Check(f, lay, item, x, z, rot, uid) = f3Base(item) == "tarp" && !any(f3BedCenters, c => abs(c[0] - x) < 0.3 && abs(c[1] - z) < 0.3) ? "TARP_BED" : f3Check1(f, lay, item, rot, uid, f3Rect1(x, z, f3Size(f, item, rot)), f3Base(item) == "bridge", f3Base(item) == "tarp")
+export let f3BedCenters = map(range(18), i => [(i % 6 - 2.5) * 2.55, 1.4 + (floor(i / 6) - 1) * 2.05])
+export func f3BedSnap(q) = minBy(f3BedCenters, c => abs(c[0] - q[0]) + abs(c[1] - q[1]))
+func f3Check1(f, lay, item, rot, uid, r, bridge, tarp) =
+    !contains(f3DecorDef(f, item)?.rots ?? [0, 90, 180, 270], rot) ? "BAD_ROT" :
+    !f3InBands(count(f3BandsOf(f)) > 0 ? f3BandsOf(f) : f3Bands, r) ? "OUT_OF_BOUNDS" :
+    bridge && !f3Spans(r, rot) ? "BRIDGE_SPAN" :
+    first(f3BlockedOf(f), b => (!bridge || b[0] != "pond") && (!tarp || b[0] != "beds") && f3Over(r, [b[1], b[2], b[3], b[4]])) != nil ? "BLOCKED:" + first(f3BlockedOf(f), b => (!bridge || b[0] != "pond") && (!tarp || b[0] != "beds") && f3Over(r, [b[1], b[2], b[3], b[4]]))[0] :
+    first(lay, o => str(o.uid) != str(uid) && f3Over(r, f3RectOf(f, o))) != nil ? "OVERLAP:" + first(lay, o => str(o.uid) != str(uid) && f3Over(r, f3RectOf(f, o))).item : ""
+func f3InBands(bands, r) = r[2] >= -18 && r[3] <= 16 && all(filter(bands, b => b[0] < r[3] && r[2] < b[1]), b => r[0] >= b[2] && r[1] <= b[3])
+func f3Spans(r, rot) = rot % 180 == 0 ? r[0] <= -16 && r[1] >= -10 && r[2] >= -11.5 && r[3] <= -6.5 : r[2] <= -11.5 && r[3] >= -6.5 && r[0] >= -16 && r[1] <= -10
+export func f3Snap(v) = round(v * 2) / 2
+export func f3GroundPt(e, p) = abs(p[1] - e[1]) < 0.001 ? [p[0], p[2]] : [e[0] + (p[0] - e[0]) * (0.0 - e[1]) / (p[1] - e[1]), e[2] + (p[2] - e[2]) * (0.0 - e[1]) / (p[1] - e[1])]
+
+export func f3SpotName(it) = it == nil ? "" : (f3Spot[f3Base(it.item)] ?? "dec:" + it.item) + "#" + str(it.uid)
+export func f3FrontOf(f, it) = f3Front1(it, f3Size(f, it.item, it.rot), -1.5 - it.x, 1.0 - it.z)
+func f3Front1(it, s, dx, dz) = abs(dx) * s[1] > abs(dz) * s[0] ? [it.x + (dx > 0 ? 1 : -1) * (s[0] / 2 + 0.7), it.z + clamp(dz, -s[1] / 2, s[1] / 2) * 0.5] : [it.x + clamp(dx, -s[0] / 2, s[0] / 2) * 0.5, it.z + (dz > 0 ? 1 : -1) * (s[1] / 2 + 0.7)]
+export func f3SelL(f, lay, h) = f3SelIt(f, f3ItemOf(lay, f3UidOf(h)))
+func f3SelIt(f, it) = it == nil ? nil : f3SelIt1(it, f3Size(f, it.item, 0))
+func f3SelIt1(it, s) = [it.x, it.z, s[0] + 0.7, s[1] + 0.7, it.rot, max(s[0], s[1]) >= 2.6 ? "rect" : "ell"]
+export func f3Lamps(lay) = slice(filter(lay, it => f3Base(it.item) == "toro" || f3Base(it.item) == "lantern" || f3Base(it.item) == "goldlantern"), 0, 3)
+export func f3CrowAt(lay) = first(lay, it => f3Base(it.item) == "scarecrow")
+export func f3Hat(lay) = any(lay, it => f3Base(it.item) == "witchhat")
+export func f3Holes(f, lay) = map(filter(lay, it => max(f3Size(f, it.item, 0)[0], f3Size(f, it.item, 0)[1]) >= 2 && !f3IsTree(f3Base(it.item))), it => [it.x, it.z, max(f3Size(f, it.item, it.rot)[0], f3Size(f, it.item, it.rot)[1]) * 0.55])
+export func f3NavBlocked(f, lay) = [[3.5, -10.5, 9.4, 6.6], [-13, -9, 6.2, 5.2]] + map(filter(lay, it => !contains(["bridge", "gravel", "stones"], f3Base(it.item))), it => f3IsTree(f3Base(it.item)) || f3Base(it.item) == "toro" ? [it.x, it.z, 0.5] : [it.x, it.z, f3CellsOf(f, it.item)[0] * 0.5, f3CellsOf(f, it.item)[1] * 0.5, it.rot])
+export func f3NavOpen(f, lay) = map(filter(lay, it => f3Base(it.item) == "bridge"), it => [it.x, it.z, f3CellsOf(f, it.item)[0] * 0.5, f3CellsOf(f, it.item)[1] * 0.5 + 0.4, it.rot])
+export func f3SpotPos(f, lay, id) = f3SpotPos1(f, f3ItemOf(lay, split(id ?? "", "#")[1] ?? ""))
+func f3SpotPos1(f, it) = it == nil ? nil : f3FrontOf(f, it)
+export let f3ProjIdle = ["plots": map(range(18), i => [0, 0]), "spots": [:]]
+export func f3ProjL(base, c, w, h, lay, bubble, minY) = f3ProjClamp(!contains(bubble ?? "", "#") ? base : f3ProjL1(base, c, w, h, bubble, f3ItemOf(lay, split(bubble, "#")[1] ?? "")), bubble, minY)
+func f3ProjL1(base, c, w, h, bubble, it) = it == nil ? base : [...base, "spots": f3Set(base.spots, bubble, f3ProjectWith(f3Sub([it.x, 1.6, it.z], c.e), c.f, c.r, c.u, c.th, w, h))]
+func f3ProjClamp(p, bubble, minY) = bubble == nil || minY <= 0 ? p : (startsWith(bubble, "plot") ? [...p, "plots": map(p.plots, v => [v[0], max(v[1], minY)])] : (p.spots[bubble] == nil ? p : [...p, "spots": f3Set(p.spots, bubble, [p.spots[bubble][0], max(p.spots[bubble][1], minY)])]))
+
+export func f3Health(pl, st, t) = pl == nil || pl.crop == nil ? ["hp": 1, "over": false, "rot": 0, "dry": false, "mc": ""] : ["hp": clamp(pl.health ?? 1, 0.15, 1), "over": st == "ripe" && pl.overripeAt != nil && t >= pl.overripeAt, "rot": st == "ripe" && pl.overripeAt != nil && pl.rotAt != nil && t >= pl.overripeAt ? floor(clamp((t - pl.overripeAt) / max(1, pl.rotAt - pl.overripeAt), 0, 1) * 4) / 4 : 0, "dry": pl.paused == true, "mc": f3MarkCol(pl.problems ?? [], t)]
+func f3MarkCol(ps, t) = any(ps, p => (p.lost ?? 0) > 0 || t >= (p.graceUntil ?? 99999999999999)) ? "#ff8a70" : (any(ps, p => (p.graceUntil ?? 99999999999999) - t < 600000) ? "#ffc24a" : "")
+
+export let f3Scenery = [["uid": "s1", "item": "pine:b", "x": -23.5, "z": -15.5, "rot": 0, "s": 1.25], ["uid": "s2", "item": "bamboo:a", "x": 23.5, "z": -14.5, "rot": 90, "s": 1.1], ["uid": "s3", "item": "maple:a", "x": -25, "z": 12.5, "rot": 0, "s": 1.2],
+    ["uid": "s4", "item": "ginkgo:b", "x": 21.5, "z": 15, "rot": 180, "s": 1.2], ["uid": "s5", "item": "pine:c", "x": 27, "z": 2, "rot": 90, "s": 1.15], ["uid": "s6", "item": "bamboo:c", "x": -27.5, "z": -3, "rot": 0, "s": 1.05],
+    ["uid": "s7", "item": "rock", "x": -15.4, "z": -7.1, "rot": 40, "s": 0.7], ["uid": "s8", "item": "rock", "x": -10.5, "z": -11.1, "rot": 200, "s": 0.55],
+    ["uid": "s9", "item": "maple:c", "x": -15.6, "z": -11.2, "rot": 30, "s": 0.85], ["uid": "s10", "item": "pine:a", "x": 7.9, "z": -13.6, "rot": 0, "s": 1.05], ["uid": "s11", "item": "bamboo:b", "x": -1.0, "z": -13.4, "rot": 0, "s": 0.95]]
+export let f3Wildflowers = [[-6.5, 8.6, 3.2, 1.8], [7.2, 9.8, 2.8, 1.6], [-19.5, 3.5, 2.4, 2.2]]

@@ -1,0 +1,390 @@
+import "./farm.core.module.loom"
+import "./farm3d.world.module.loom"
+import "./farm3d.terrain.module.loom"
+import "./farm3d.flora.module.loom"
+import "./farm3d.life.module.loom"
+import "./farm3d.dog.module.loom"
+import "./farm3d.pepe.module.loom"
+import "./farm.pepe.module.loom"
+import "./farm3d.build.module.loom"
+import "./farm3d.social3d.module.loom"
+import "./farm3d.layout.module.loom"
+import "./farm3d.sky.module.loom"
+import "./farm3d.crows.module.loom"
+import "./farm3d.weather.module.loom"
+import "./farm3d.events.module.loom"
+import "./farm.wardrobe.module.loom"
+import "./farm3d.living.module.loom"
+import "./farm3d.tools.module.loom"
+import "./farm.tools.module.loom"
+import "./farm3d.ambient.module.loom"
+
+export let f3Start = ["ms": -1, "clock": 0.0, "live": true, "yaw": 34.0, "pitch": 40.0, "dist": 36.0, "cy": 110.0, "cp": 72.0, "cd": 96.0, "vy": 0.0, "drag": false, "y0": 34.0, "p0": 40.0, "ldx": 0.0,
+    "fx": 1.4, "fz": -4.6, "legDur": 0, "wseq": 0, "dseq": 0, "pseq": 0, "dDur": 0, "pDur": 0, "T": 0.0, "seat": "", "restAt": 0.0, "blink": false, "fw": true, "fh": 180.0, "fhg": 180.0, "path": [], "walking": false, "goAt": 0.0, "work": -1, "tool": "hand", "speed": 3.8, "clip": "idle", "clipUntil": 0.0, "act": "", "actAt": -10.0,
+    "harvestAt": -10.0, "hFrom": [0, 0, 0], "hColor": "#e8742c", "bubble": "", "bubbleUntil": 0.0, "puffs": [[0, 0, 0, 3], [0, 0, 0, 3], [0, 0, 0, 3], [0, 0, 0, 3]], "puffK": 0, "puffSeq": 0, "hSeq": 0, "hPhase": 3, "hTo": [0, 0], "popSeq": 0, "popPhase": 3,
+    "dx": -4.4, "dz": -3.4, "dh": 150.0, "dgx": -4.4, "dgz": -3.4, "dclip": "idle", "dUntil": 0.0, "dRun": false, "bark": -10.0,
+    "px": -7.2, "pz": -5.8, "ph": 200.0, "pgx": -7.2, "pgz": -5.8, "pclip": "idle", "pUntil": 0.0, "pa": 0.6, "flash": -10.0, "popColor": "#ffd24a", "popAt": [0, 0]]
+export let f3Farmer = ["model": "farmer.glb", "scale": 1.35, "clips": ["idle": "idle", "walk": "walk", "work": "hoe", "water": "water", "plant": "plant", "harvest": "harvest", "cheer": "cheer", "flex": "flex", "shrug": "shrug", "stretch": "idle_stretch", "wipe": "idle_wipe", "look": "idle_look", "scratch": "idle_scratch", "pet": "pet_dog", "sit": "sit_engawa", "sleep": "sleep", "wave": "wave", "rest": "tool_rest", "porch": "sit_porch", "curl": "curl"], "once": ["plant", "harvest", "shrug", "stretch", "wipe", "look", "scratch", "pet", "wave"], "durs": ["work": 2.8, "water": 2.4, "plant": 3.6, "harvest": 2.6, "cheer": 1.8, "flex": 2.0, "shrug": 1.5, "stretch": 3.6, "wipe": 2.6, "look": 3.4, "scratch": 2.6, "pet": 3.4, "wave": 2.2], "look": ["head", "neck", "spine_3"], "speeds": [0.99, 2.61], "walk": 1.3, "jog": 2.6, "go": 1.95, "run": 3.9, "act": 1.5, "events": ["hoe": [[0.56, "hoe_impact"]], "water": [[0.6, "water_pour"]], "plant": [[1.65, "plant_seed"], [1.9, "plant_pat"], [2.4, "plant_pat"]], "harvest": [[0.95, "harvest_pull"], [1.7, "harvest_toss"]], "cheer": [[0.78, "cheer_land"]], "pet_dog": [[0.4, "petwoof"], [0.95, "pet"], [1.75, "pet"], [2.55, "pet"], [3.0, "woof"]]]]
+export let f3DogRig = ["model": "dog.glb", "scale": 1.35, "clips": ["idle": "idle", "walk": "walk", "sniff": "sniff", "sit": "sit", "bark": "bark", "wag": "wag", "sleep": "sleep"], "once": ["sit"], "look": ["head"]]
+export let f3PepeRig = ["model": "pepe.glb", "scale": 1.35, "clips": ["idle": "idle", "walk": "walk", "hug": "hug"], "once": []]
+export func f3CropArt(p) = ["model": "crops.glb", "part": f3CropPart(p.crop ?? "", p.stage), "scale": 1.15]
+export func f3CropPart(c, st) = st == "seed" ? "crop.seed" : st == "sprout" ? (c == "corn" ? "crop.sprout.grass" : "crop.sprout") : st == "withered" ? (contains(["madpumpkin", "watermelon", "grapes", "stormmelon"], c) ? "crop.withered.vine" : (contains(["peach", "sakura", "goldenapple", "starfruit"], c) ? "crop.withered.woody" : "crop.withered")) : "crop." + c + "." + st
+export func f3SoilArt(p, owned) = ["model": "bed.glb", "clip": "pick", "time": f3SoilPick(p, owned) + 0.5, "key": "soil." + (owned ? p.soil : "locked")]
+let f3Expo = ["minka": 0.75, "kura": 0.75, "torii": 0.88]
+export func f3LookAt(g, dog) = g.walking && g.work >= 0 ? [f3BedX(g.work), 0.4, f3BedZ(g.work)] : (dog && !g.walking && f3Len([g.fx, g.fz], [g.dx, g.dz]) < 4.5 ? "dog" : [g.fx + sin(g.fh * 0.017453) * 4, 1.2, g.fz + cos(g.fh * 0.017453) * 4])
+export let f3Paths = [[-9.6, 6.6, 1.3], [-7.2, 4.6, 1.3], [-11.4, -9.0, 2.0], [3.5, -6.0, 3.6], [0, 17.5, 1.4]]
+export func f3Ground(x, z) = abs(z - 17.5) < 1.2 || any(f3Paths, p => f3Len([x, z], p) < p[2]) ? "path" : (abs(x - 0.4) < 8.2 && z > -1.9 && z < 4.7 ? "soil" : "grass")
+export func f3StepSound(g, joint) = f3StepFx(f3Ground(g.fx, g.fz), f3Hash(g.clock * 7.1 + (joint == "foot_L" ? 0.3 : 0.7)))
+func f3StepFx(kind, h) = ["name": kind == "path" ? "breach-key" : (kind == "soil" ? "breach-tick" : "radar-blip"), "volume": (kind == "path" ? 0.05 : 0.035) * (0.8 + h * 0.4), "pitch": (kind == "path" ? 0.55 : (kind == "soil" ? 0.42 : 0.3)) * (0.9 + h * 0.2), "puff": kind != "grass"]
+export func f3ClipFx(g, name) = name == "woof" || name == "petwoof" ? f3Woof(g) : name == "hoe_impact" ? ["name": "breach-tick", "volume": 0.12, "pitch": 0.45, "at": g.work >= 0 ? [f3BedX(g.work), f3BedZ(g.work) + 0.4] : [g.fx, g.fz - 0.9]] : name == "harvest_pull" ? ["name": "breach-pop", "volume": 0.07, "pitch": 0.9, "at": nil] : name == "plant_seed" || name == "plant_pat" ? ["name": "breach-key", "volume": 0.05, "pitch": name == "plant_seed" ? 1.5 : 0.8, "at": nil] : name == "water_pour" ? ["name": "radar-ping", "volume": 0.05, "pitch": 1.9, "at": nil] : name == "cheer_land" ? ["name": "breach-tick", "volume": 0.08, "pitch": 0.6, "at": [g.fx, g.fz]] : name == "pet" ? ["name": "radar-blip", "volume": 0.04, "pitch": 2.4, "at": nil] : nil
+export func f3PuffAt(g, at) = [...g, "puffs": map(range(4), k => k == g.puffK ? [at[0], at[1], g.puffSeq + 1, 0] : g.puffs[k]), "puffK": (g.puffK + 1) % 4, "puffSeq": g.puffSeq + 1]
+export func f3FxQueue(g) = ((g.mkSeq ?? 0) != (g.mkq ?? 0) ? [["m", g.mkSeq, 1, 0.03]] : []) + (g.hSeq != (g.hq ?? 0) ? [["h", g.hSeq, 1, max(0.02, (g.hAt ?? g.clock) - g.clock)]] : []) + (g.popSeq != (g.popq ?? 0) ? [["p", g.popSeq, 1, 0.03]] : []) + reduce(range(4), [], (acc, k) => g.puffs[k][3] == 0 && g.puffs[k][2] != ((g.puffq ?? [0, 0, 0, 0])[k]) ? acc + [["f" + str(k), g.puffs[k][2], 1, 0.03]] : acc)
+export func f3FxQueued(g) = [...g, "mkq": g.mkSeq ?? 0, "hq": g.hSeq, "popq": g.popSeq, "puffq": map(g.puffs, p => p[2])]
+export func f3FxPhase(g, kind, seq, ph) = kind == "m" ? (seq == g.mkSeq ? [...g, "mkPh": ph] : g) : kind == "h" ? (seq == g.hSeq ? [...g, "hPhase": ph] : g) : kind == "p" ? (seq == g.popSeq ? [...g, "popPhase": ph] : g) : f3PuffPhase(g, parseInt(substring(kind, 1, 2)) ?? 0, seq, ph)
+func f3PuffPhase(g, k, seq, ph) = g.puffs[k][2] == seq ? [...g, "puffs": map(range(4), i => i == k ? [g.puffs[k][0], g.puffs[k][1], seq, ph] : g.puffs[i])] : g
+export func f3FxDelay(kind, ph) = kind == "m" ? 0 : kind == "h" ? (ph == 1 ? 0.45 : (ph == 2 ? 0.55 : 0)) : kind == "p" ? (ph == 1 ? 0.8 : 0) : (ph == 1 ? 0.6 : 0)
+func f3ArcPos(g, k) = g.hPhase == 0 ? [g.hFrom[0] + (k - 2.5) * 0.25, 0.6, g.hFrom[2]] : (g.hPhase == 1 ? [f3Ease(g.hFrom[0] + (k - 2.5) * 0.25, g.hTo[0], 0.5), 2.2 + (k % 2) * 0.25, f3Ease(g.hFrom[2], g.hTo[1], 0.5)] : [g.hTo[0] + (k - 2.5) * 0.06, 0.45, g.hTo[1]])
+export func f3Clip(rig, c) = rig.clips[c] ?? rig.clips.idle
+export func f3Loops(rig, c) = !contains(rig.once, c)
+export func f3Mounted(g) = [...f3Start, "fx": g.fx, "fz": g.fz, "dx": g.dx, "dz": g.dz, "px": g.px, "pz": g.pz, "wseq": (g.wseq ?? 0) + 1, "dseq": (g.dseq ?? 0) + 1, "pseq": (g.pseq ?? 0) + 1]
+
+export let f3Spots = ["kennel": [-4.9, -3.4], "well": [-8.8, -1.2], "pond": [-6.6, -6.2], "scarecrow": [8.2, 5.8], "house": [3.5, -5.4], "kura": [10.6, -5.6], "torii": [-11.0, 7.4]]
+export func f3BedFront(i) = [f3BedX(i) + 0.4, f3BedZ(i) + 1.15]
+export func f3SpotAt(id) = startsWith(id, "plot") ? f3BedFront(parseInt(substring(id, 4, count(id))) ?? 0) : (f3Spots[id] ?? [1.4, -4.6])
+export func f3SpotOf(id) = id == "kakashi" ? "scarecrow" : (id == "pond" || id == "koi" ? "pond" : (id == "minka" ? "house" : id))
+
+let f3Blocks = [[0.6, -10.4, 3.0], [3.5, -10.4, 3.0], [6.4, -10.4, 3.0], [13.0, -8.0, 2.6], [-13.0, -9.0, 4.0], [-16.4, -9.0, 3.2], [-10.0, -9.4, 2.6], [-10.2, -2.6, 1.0], [-5.6, -5.2, 1.1], [-8.0, 0.2, 0.6], [9.8, -3.4, 0.6], [10.8, 8.6, 0.6], [9.4, 4.4, 0.5], [14.6, -1.0, 0.8], [15.5, 1.9, 0.8], [16.4, 4.7, 0.8], [17.0, 6.6, 0.8], [-4.0, -13.5, 1.2], [8.5, -16.0, 1.2]]
+let f3Ways = [[-2.6, -6.6], [9.4, -6.2], [-7.6, -3.8], [-2.8, -3.4], [-11.8, -0.4], [-6.4, 1.6], [11.4, -1.2], [7.6, 2.8], [12.0, 6.2], [-1.4, 6.6], [-9.2, 4.2], [13.6, -4.6], [-6.4, -8.4], [0.6, -6.8], [6.6, -6.6], [-12.0, -4.0], [-3.2, -10.6], [-1.2, -15.2], [3.5, -14.6], [9.4, -13.4], [10.6, -10.2], [16.8, -11.0], [-6.6, -13.4], [-17.6, -3.6], [-19.6, -11.6], [-12.6, -14.4]]
+let f3D = [[0, 12.01, 8.02, 3.21, 12.69, 9.04, 15.01, 13.87, 22.43, 13.25, 12.66, 16.32, 4.2, 3.21, 9.2, 11.33, 4.04, 9.06, 13.8, 19.6, 16.18, 27.38, 7.89, 16.94, 21.51, 13.97], [12.01, 0, 17.33, 12.52, 21.98, 17.62, 8.54, 9.18, 15.41, 16.75, 21.31, 4.49, 16, 8.82, 2.83, 21.74, 16.05, 18.35, 13.61, 7.59, 4.18, 15.37, 19.9, 27.35, 33.52, 25.98], [8.02, 17.33, 0, 4.82, 8.01, 5.53, 19.18, 16.57, 24.5, 12.11, 9.35, 21.26, 4.75, 9.62, 14.75, 4.4, 8.64, 13.65, 18.39, 24.4, 21.51, 32.18, 9.65, 10.02, 23.27, 15.73], [3.21, 12.52, 4.82, 0, 9.49, 6.16, 14.37, 12.11, 21.79, 10.1, 9.94, 16.44, 7.41, 4.81, 9.93, 9.22, 7.21, 12.23, 16.97, 20.11, 16.69, 27.89, 10.7, 14.84, 24.32, 16.78], [12.69, 21.98, 8.01, 9.49, 0, 9.1, 23.86, 21.59, 25.94, 12.54, 5.28, 25.93, 10.73, 14.3, 19.42, 3.61, 14.61, 19.62, 24.36, 29.57, 26.16, 37.35, 15.73, 6.62, 29.35, 21.81], [9.04, 17.62, 5.53, 6.16, 9.1, 0, 18.02, 14.05, 18.97, 7.07, 3.82, 22.07, 10.29, 10.93, 15.37, 9.94, 13.08, 18.1, 22.84, 25.21, 21.8, 32.99, 15.18, 15.28, 28.81, 21.27], [15.01, 8.54, 19.18, 14.37, 23.86, 18.02, 0, 5.52, 7.42, 14.99, 21.3, 4.05, 19.2, 12.17, 11.33, 23.58, 19.05, 24.07, 22.16, 16.14, 12.72, 23.92, 22.89, 29.2, 36.52, 28.98], [13.87, 9.18, 16.57, 12.11, 21.59, 14.05, 5.52, 0, 12.94, 9.77, 16.86, 9.53, 17.93, 11.88, 9.45, 20.98, 17.92, 22.93, 22.79, 16.77, 13.35, 24.55, 21.54, 26.59, 35.16, 27.63], [22.43, 15.41, 24.5, 21.79, 25.94, 18.97, 7.42, 12.94, 0, 13.41, 21.29, 10.92, 26.63, 19.59, 13.89, 28.9, 26.47, 31.49, 29.03, 23.01, 19.59, 30.79, 30.32, 32.55, 43.94, 36.4], [13.25, 16.75, 12.11, 10.1, 12.54, 7.07, 14.99, 9.77, 13.41, 0, 8.16, 18.72, 16.86, 13.55, 15.44, 16.14, 17.29, 22.31, 27.05, 24.06, 20.65, 31.84, 20.8, 19.14, 34.42, 26.88], [12.66, 21.31, 9.35, 9.94, 5.28, 3.82, 21.3, 16.86, 21.29, 8.16, 0, 25.35, 14.11, 14.73, 19.14, 8.89, 16.7, 21.72, 26.46, 28.9, 25.49, 36.68, 19, 11.46, 32.63, 25.09], [16.32, 4.49, 21.26, 16.44, 25.93, 22.07, 4.05, 9.53, 10.92, 18.72, 25.35, 0, 20.37, 13.18, 7.28, 25.67, 20.37, 22.84, 18.11, 12.09, 8.67, 19.87, 24.21, 31.28, 37.83, 30.29], [4.2, 16, 4.75, 7.41, 10.73, 10.29, 19.2, 17.93, 26.63, 16.86, 14.11, 20.37, 0, 7.18, 13.18, 7.12, 3.88, 8.9, 13.64, 19.65, 20.18, 27.43, 5, 12.74, 18.63, 11.09], [3.21, 8.82, 9.62, 4.81, 14.3, 10.93, 12.17, 11.88, 19.59, 13.55, 14.73, 13.18, 7.18, 0, 6, 14.03, 7.25, 12.27, 17.01, 16.41, 13, 24.19, 11.1, 19.64, 24.72, 17.18], [9.2, 2.83, 14.75, 9.93, 19.42, 15.37, 11.33, 9.45, 13.89, 15.44, 19.14, 7.28, 13.18, 6, 0, 19.15, 13.24, 18.26, 16.44, 10.42, 7, 18.2, 17.09, 24.77, 30.71, 23.17], [11.33, 21.74, 4.4, 9.22, 3.61, 9.94, 23.58, 20.98, 28.9, 16.14, 8.89, 25.67, 7.12, 14.03, 19.15, 0, 11, 16.02, 20.75, 26.77, 25.91, 34.55, 12.13, 5.61, 25.75, 18.21], [4.04, 16.05, 8.64, 7.21, 14.61, 13.08, 19.05, 17.92, 26.47, 17.29, 16.7, 20.37, 3.88, 7.25, 13.24, 11, 0, 5.02, 9.75, 15.77, 19.19, 23.55, 4.4, 16.61, 17.68, 10.14], [9.06, 18.35, 13.65, 12.23, 19.62, 18.1, 24.07, 22.93, 31.49, 22.31, 21.72, 22.84, 8.9, 12.27, 18.26, 16.02, 5.02, 0, 4.74, 10.75, 14.17, 18.53, 9.42, 21.63, 22.69, 15.16], [13.8, 13.61, 18.39, 16.97, 24.36, 22.84, 22.16, 22.79, 29.03, 27.05, 26.46, 18.11, 13.64, 17.01, 16.44, 20.75, 9.75, 4.74, 0, 6.02, 9.44, 13.8, 14.16, 26.37, 27.43, 19.89], [19.6, 7.59, 24.4, 20.11, 29.57, 25.21, 16.14, 16.77, 23.01, 24.06, 28.9, 12.09, 19.65, 16.41, 10.42, 26.77, 15.77, 10.75, 6.02, 0, 3.42, 7.78, 20.17, 32.38, 33.45, 25.91], [16.18, 4.18, 21.51, 16.69, 26.16, 21.8, 12.72, 13.35, 19.59, 20.65, 25.49, 8.67, 20.18, 13, 7, 25.91, 19.19, 14.17, 9.44, 3.42, 0, 11.2, 23.59, 31.53, 36.86, 29.32], [27.38, 15.37, 32.18, 27.89, 37.35, 32.99, 23.92, 24.55, 30.79, 31.84, 36.68, 19.87, 27.43, 24.19, 18.2, 34.55, 23.55, 18.53, 13.8, 7.78, 11.2, 0, 27.95, 40.16, 41.23, 33.69], [7.89, 19.9, 9.65, 10.7, 15.73, 15.18, 22.89, 21.54, 30.32, 20.8, 19, 24.21, 5, 11.1, 17.09, 12.13, 4.4, 9.42, 14.16, 20.17, 23.59, 27.95, 0, 17.74, 13.62, 6.08], [16.94, 27.35, 10.02, 14.84, 6.62, 15.28, 29.2, 26.59, 32.55, 19.14, 11.46, 31.28, 12.74, 19.64, 24.77, 5.61, 16.61, 21.63, 26.37, 32.38, 31.53, 40.16, 17.74, 0, 31.36, 23.82], [21.51, 33.52, 23.27, 24.32, 29.35, 28.81, 36.52, 35.16, 43.94, 34.42, 32.63, 37.83, 18.63, 24.72, 30.71, 25.75, 17.68, 22.69, 27.43, 33.45, 36.86, 41.23, 13.62, 31.36, 0, 7.54], [13.97, 25.98, 15.73, 16.78, 21.81, 21.27, 28.98, 27.63, 36.4, 26.88, 25.09, 30.29, 11.09, 17.18, 23.17, 18.21, 10.14, 15.16, 19.89, 25.91, 29.32, 33.69, 6.08, 23.82, 7.54, 0]]
+let f3Next = [[0, 1, 3, 3, 3, 5, 6, 7, 6, 9, 10, 11, 12, 13, 14, 12, 16, 16, 16, 1, 1, 1, 22, 12, 22, 22], [0, 1, 3, 3, 4, 5, 11, 7, 11, 9, 10, 11, 13, 13, 14, 3, 0, 20, 20, 20, 20, 20, 0, 3, 0, 0], [3, 3, 2, 3, 15, 5, 6, 7, 5, 9, 5, 3, 12, 3, 3, 15, 12, 12, 12, 12, 3, 12, 22, 15, 22, 22], [0, 1, 2, 3, 4, 5, 6, 7, 6, 9, 10, 11, 0, 13, 14, 2, 16, 16, 16, 1, 1, 1, 22, 2, 22, 22], [3, 1, 15, 3, 4, 10, 3, 3, 9, 9, 10, 3, 15, 3, 14, 15, 15, 15, 15, 1, 1, 1, 15, 23, 15, 15], [0, 1, 2, 3, 10, 5, 6, 7, 8, 9, 10, 6, 2, 13, 14, 2, 0, 0, 0, 1, 1, 1, 2, 10, 2, 2], [0, 11, 2, 3, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 11, 2, 0, 0, 11, 11, 11, 11, 0, 2, 0, 0], [0, 1, 2, 3, 3, 5, 6, 7, 6, 9, 10, 11, 12, 13, 14, 2, 0, 0, 1, 1, 1, 1, 22, 2, 22, 22], [6, 11, 5, 6, 9, 5, 6, 6, 8, 9, 10, 11, 6, 6, 14, 5, 6, 6, 11, 11, 11, 11, 6, 9, 6, 6], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 2, 13, 14, 4, 16, 16, 16, 20, 20, 20, 3, 23, 3, 3], [0, 1, 5, 3, 4, 5, 6, 7, 8, 9, 10, 6, 5, 13, 14, 4, 0, 0, 0, 1, 1, 1, 5, 23, 5, 5], [0, 1, 3, 3, 3, 6, 6, 7, 8, 9, 6, 11, 13, 13, 14, 3, 0, 1, 1, 1, 1, 1, 0, 3, 0, 0], [0, 13, 2, 0, 15, 2, 6, 7, 6, 2, 2, 13, 12, 13, 13, 15, 16, 16, 16, 16, 13, 16, 22, 15, 22, 22], [0, 1, 3, 3, 3, 5, 6, 7, 6, 9, 10, 11, 12, 13, 14, 3, 0, 0, 0, 1, 1, 1, 0, 3, 0, 0], [0, 1, 3, 3, 4, 5, 11, 7, 8, 9, 10, 11, 13, 13, 14, 3, 0, 0, 1, 1, 1, 1, 0, 3, 0, 0], [12, 2, 2, 2, 4, 2, 2, 2, 2, 4, 4, 2, 12, 2, 2, 15, 16, 16, 16, 16, 2, 16, 12, 23, 12, 12], [0, 0, 12, 3, 15, 0, 0, 0, 0, 9, 0, 0, 12, 0, 0, 15, 16, 17, 17, 17, 17, 17, 22, 15, 25, 25], [16, 19, 16, 16, 16, 16, 16, 16, 16, 16, 16, 19, 16, 16, 16, 16, 16, 17, 18, 19, 19, 19, 16, 16, 16, 16], [17, 19, 17, 17, 17, 17, 19, 19, 19, 17, 17, 19, 17, 17, 19, 17, 17, 17, 18, 19, 19, 19, 17, 17, 17, 17], [20, 20, 17, 20, 20, 20, 20, 20, 20, 20, 20, 20, 17, 20, 20, 17, 17, 17, 18, 19, 20, 21, 17, 17, 17, 17], [1, 1, 1, 1, 1, 1, 1, 1, 1, 9, 1, 1, 1, 1, 1, 1, 19, 19, 19, 19, 20, 19, 19, 1, 19, 19], [19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 21, 19, 19, 19, 19], [0, 0, 2, 3, 12, 2, 0, 7, 0, 3, 2, 0, 12, 0, 0, 12, 16, 16, 16, 16, 16, 16, 22, 12, 25, 25], [15, 15, 15, 15, 4, 10, 15, 15, 9, 9, 10, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 23, 15, 15], [25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 24, 25], [22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 16, 16, 16, 16, 16, 16, 22, 22, 24, 25]]
+func f3Len(a, b) = sqrt(pow(b[0] - a[0], 2) + pow(b[1] - a[1], 2))
+func f3SegD(a, b, o, dx, dz, l) = f3Len([a[0] + dx * clamp(l < 0.0001 ? 0 : ((o[0] - a[0]) * dx + (o[1] - a[1]) * dz) / l, 0, 1), a[1] + dz * clamp(l < 0.0001 ? 0 : ((o[0] - a[0]) * dx + (o[1] - a[1]) * dz) / l, 0, 1)], o)
+func f3Hit(a, b, o) = abs(o[0] - (a[0] + b[0]) / 2) > abs(b[0] - a[0]) / 2 + o[2] + 0.4 || abs(o[1] - (a[1] + b[1]) / 2) > abs(b[1] - a[1]) / 2 + o[2] + 0.4 ? false : f3SegD(a, b, o, b[0] - a[0], b[1] - a[1], pow(b[0] - a[0], 2) + pow(b[1] - a[1], 2)) < o[2] + 0.3
+func f3Clear(a, b) = !any(f3Blocks, o => f3Hit(a, b, o))
+export func f3Free(p) = (first(f3Blocks, o => f3Len(p, o) < o[2] + 0.3) == nil) ? p : f3Push(p, first(f3Blocks, o => f3Len(p, o) < o[2] + 0.3))
+func f3Push(p, o) = [o[0] + (p[0] - o[0]) / max(0.01, f3Len(p, o)) * (o[2] + 0.5), o[1] + (p[1] - o[1]) / max(0.01, f3Len(p, o)) * (o[2] + 0.5)]
+export func f3Route(a, b) = f3Clear(a, b) ? [b] : f3Via(a, b, f3Near(a), f3Near(b))
+func f3Near(p) = filter(slice(sortBy(range(count(f3Ways)), i => f3Len(p, f3Ways[i])), 0, 6), i => f3Clear(p, f3Ways[i]))
+func f3Via(a, b, na, nb) = count(na) == 0 || count(nb) == 0 ? [b] : f3Chain(b, minBy(reduce(na, [], (acc, i) => acc + map(nb, j => [i, j, f3Len(a, f3Ways[i]) + f3D[i][j] + f3Len(f3Ways[j], b)])), x => x[2]))
+func f3Chain(b, x) = x == nil ? [b] : map(f3Hops(x[0], x[1], 0), i => f3Ways[i]) + [b]
+func f3Hops(i, j, d) = i == j || d > 24 ? [i] : [i] + f3Hops(f3Next[i][j], j, d + 1)
+
+export func f3Hash(k) = abs(sin(k * 12.9898 + 4.1) * 43758.5453) - floor(abs(sin(k * 12.9898 + 4.1) * 43758.5453))
+export func f3Turn(h, goal, k) = h + (((goal - h) % 360 + 540) % 360 - 180) * k
+export let f3Gaps = [[-5.1, 1.4, 0.34, 5.8, 0], [-2.55, 1.4, 0.34, 5.8, 1], [0.0, 1.4, 0.34, 5.8, 2], [2.55, 1.4, 0.34, 5.8, 3], [5.1, 1.4, 0.34, 5.8, 4], [0, 0.375, 15.05, 0.42, 5], [0, 2.425, 15.05, 0.42, 6]]
+export let f3HovSpots = ["kennel", "well", "kakashi"]
+export func f3HovSpot(id) = id == "host" ? "host" : startsWith(id, "crow") ? "crows" : id == "kennel" || id == "dog" ? "kennel" : (id == "well" ? "well" : (id == "pond" || id == "koi" || id == "pepe" ? "pond" : (id == "kakashi" ? "scarecrow" : (id == "minka" ? "house" : (id == "kura" || id == "torii" ? id : (startsWith(id, "dec_") ? "dec:" + substring(id, 4, count(id)) : ""))))))
+export let f3HovRings = ["kennel": [-5.6, -5.2, 1.2], "well": [-10.2, -2.6, 1.1], "pond": [-11.0, -7.6, 3.4], "kakashi": [9.4, 4.4, 1.0], "minka": [3.5, -10.0, 5.2], "kura": [13.0, -8.0, 3.2], "torii": [-12.5, 9.0, 2.6], "koi": [-11.0, -7.6, 3.4]]
+export func f3TargetId(st) = contains(st.spot ?? "", "#") ? "it" + (split(st.spot, "#")[1] ?? "") : st.at3 != nil ? "" : (st.plot != nil && st.plot >= 0 ? "bed\(st.plot)" : (st.spot == "scarecrow" ? "kakashi" : (st.spot == "house" ? "minka" : (startsWith(st.spot ?? "", "plot") ? "bed" + substring(st.spot, 4, count(st.spot)) : st.spot ?? ""))))
+export func f3Sel(g, hov) = g.walking && (g.tgt ?? "") != "" ? g.tgt : hov
+export let f3MarkStyle = 0
+export func f3MarkArt(s) = s == 0 ? " \\  |  /\n -- + --\n /  |  \\" : (s == 1 ? " .-~*~-.\n(   x   )\n '-._.-' " : "+-     -+\n    x\n+-     -+")
+export func f3RingArt(s) = s == 0 ? " .-=~~~~=-.\n(          )\n '-=____=-' " : (s == 1 ? "+--      --+\n\n\n+--      --+" : " . ' . ' . ' .\n.           '\n ' . ' . ' . ")
+export func f3BedArt(s, k) = s == 0 ? (k % 2 == 0 ? "+--          --+\n|              |\n\n|              |\n+--          --+" : " +-          -+\n                \n\n                \n +-          -+") : (s == 1 ? "[==          ==]\n\n\n\n[==          ==]" : ".-~~--~~--~~--~.\n:              :\n:              :\n:              :\n'-~~--~~--~~--~'")
+export func f3Through(e, p) = abs(p[1] - e[1]) < 0.001 ? [p[0], p[2]] : [e[0] + (p[0] - e[0]) * (0.3 - e[1]) / (p[1] - e[1]), e[2] + (p[2] - e[2]) * (0.3 - e[1]) / (p[1] - e[1])]
+export func f3TapThrough(c, id, x, y, z) = id != "farmer" && id != "f3tool" && id != "" ? [id, x, z] : f3TapGround(f3Through(f3Eye(c), [x, y, z]))
+func f3TapGround(q) = [f3BedAt(q) != nil ? "bed\(f3BedAt(q))" : "", q[0], q[1]]
+export func f3TreeKind(o) = replace(o.model, ".glb", "")
+export func f3TreePart(o, p) = f3TreeKind(o) + "." + ["a", "b", "c"][floor(f3Hash(o.x * 3.1 + o.z * 1.7) * 3) % 3] + "." + p
+export func f3TreeWood(o) = f3TreeKind(o) == "bamboo" ? "|=|-" : "==#/|=#-=\\"
+export func f3TreeLeaf(o) = f3TreeKind(o) == "pine" ? "/\\|*" : "/\\|Yv*"
+export func f3SelShape(h) = f3SelShapes[h == "koi" ? "pond" : h] ?? [0, 0, 0, 0, 0, ""]
+export func f3SelArt(q) = q[5] == "rect" ? f3RectArt(max(3, round(q[3] / (36 * q[2] / 320)))) : f3RingArt(0)
+func f3RectArt(rows) = ".-=============-.\n" + join(map(range(rows - 2), i => "|               |"), "\n") + "\n'-=============-'"
+export func f3HovRing(h) = f3HovRings[h] ?? [0, 0, 0]
+export let f3HovEdges = [[0, 0.88, 2.36, 0], [0, -0.88, 2.36, 1], [1.13, 0, 0.1, 2], [-1.13, 0, 0.1, 3]]
+export func f3HovBed(h) = startsWith(h ?? "", "bed") ? (parseInt(substring(h, 3, count(h))) ?? -1) : -1
+export func f3CharExpo(n, night, day) = f3Ease(day, night, n)
+export func f3Ease(a, b, t) = a + (b - a) * t
+export func f3Rgb(r, g, b) = round(clamp(r, 0, 255)) * 65536 + round(clamp(g, 0, 255)) * 256 + round(clamp(b, 0, 255))
+export func f3Golden(n) = [250 + 5 * 4 * n * (1 - n), 242 - 52 * 4 * n * (1 - n), 228 - 118 * 4 * n * (1 - n)]
+export func f3Tint(a, b, t) = f3Rgb(f3Ease(a[0], b[0], t), f3Ease(a[1], b[1], t), f3Ease(a[2], b[2], t))
+export func f3WindOf(w) = clamp(sqrt(pow(w?.wind?.dx ?? 0, 2) + pow(w?.wind?.dy ?? 0, 2)) * 9, 0.25, 2.2) * (w?.kind == "storm" ? 2.0 : (w?.kind == "windy" ? 1.6 : 1.0))
+export func f3WindDeg(w) = atan2(w?.wind?.dy ?? 0.4, w?.wind?.dx ?? 1) * 57.29578
+
+export func f3Say(g, text, seconds) = [...g, "bubble": text, "bubbleUntil": g.clock + seconds]
+export func f3LerpAt(from, to, t0, dur, T) = dur <= 0 || T >= t0 + dur ? to : (T <= t0 ? from : [f3Ease(from[0], to[0], (T - t0) / dur), f3Ease(from[1], to[1], (T - t0) / dur)])
+export func f3FNow(g) = g.walking && (g.legDur ?? 0) > 0 ? f3LerpAt(g.legFrom, g.legTo, g.legT0, g.legDur, g.T ?? 0) : [g.fx, g.fz]
+func f3DNow(g) = (g.dDur ?? 0) > 0 ? f3LerpAt(g.dFrom, g.dTo, g.dT0, g.dDur, g.T ?? 0) : [g.dx, g.dz]
+func f3PNow(g) = (g.pDur ?? 0) > 0 ? f3LerpAt(g.pFrom, g.pTo, g.pT0, g.pDur, g.T ?? 0) : [g.px, g.pz]
+export func f3Steer(g, st, f) = st.id == "farmer" ? (st.speed <= 0 ? (g.walking ? f3FStop(g, f3FNow(g)) : g) : f3Go(g, f3TargetOf(st), st, f)) : st.plot == nil || st.plot < 0 ? g : st.id == "dog" ? f3DogFollow(g, [[f3BedFront(st.plot)[0] - 1.3, f3BedFront(st.plot)[1] + 0.2]]) : st.id == "pepe" ? f3PepeGo(g, [f3BedFront(st.plot)[0] + 1.2, f3BedFront(st.plot)[1] + 0.3]) : g
+func f3FStop(g, at) = [...g, "walking": false, "path": [], "legDur": 0, "fx": at[0], "fz": at[1], "clip": "idle", "clipUntil": 0, "restAt": g.clock, "wseq": g.wseq + 1]
+export func f3TargetOf(st) = st.to != nil ? st.to : st.at3 != nil ? f3Free(st.at3) : (st.plot != nil && st.plot >= 0 ? f3BedFront(st.plot) : (st.spot != nil ? f3SpotAt(st.spot) : nil))
+func f3Go(g, to, st, f) = to == nil ? g : f3GoPath(g, to, st, f, st.route != nil ? (count(st.route) > 1 ? slice(st.route, 1, count(st.route)) : [to]) : f3Route(f3FNow(g), to))
+func f3Walk(g, path, speed, work, fw) = [...g, "path": path, "walking": true, "wseq": g.wseq + 1, "legStart": f3FNow(g), "legDur": 0, "fw": fw, "seat": "", "speed": speed, "work": work, "goAt": g.clipUntil > g.clock && g.act != "" ? min(g.clipUntil, g.clock + 0.9 / f3Rate(g)) : 0, "clip": g.clipUntil > g.clock && g.act != "" ? g.clip : "walk"]
+func f3GoPath(g, to, st, f, path) = f3GoPace(g, to, st, f, path, (st.plot ?? -1) >= 0 ? ftPace(f, f.tool ?? "hand") : 1.0)
+func f3GoPace(g, to, st, f, path, pace) = f3DogFollow([...f3Walk(g, path, (f3PathLen(f3FNow(g), path) < 3 ? f3Farmer.go : f3Farmer.run) * pace, st.plot ?? -1, true), "pace": pace, "tool": f.tool ?? "hand", "held": f3Keep(f.tool, g), "mk": last(path) ?? to, "mkSeq": (g.mkSeq ?? 0) + 1, "mkPh": 0, "tgt": f3TargetId(st)], slice(path, 0, count(path) - 1) + [[to[0] - 1.4, to[1] + 1.0]])
+func f3PathLen(a, path) = reduce(range(count(path)), 0, (acc, i) => acc + f3Len(i == 0 ? a : path[i - 1], path[i]))
+export func f3DogGo(g, path, run) = [...g, "dpath": path, "dseq": (g.dseq ?? 0) + 1, "dStart": f3DNow(g), "dDur": 0, "dRun": run, "dSp": 4.0, "dclip": "walk", "dUntil": 0]
+func f3DogFollow(g, path) = [...f3DogGo(g, path, true), "dSp": f3DogSp(g, f3PathLen(f3DNow(g), path))]
+func f3DogSp(g, d) = g.walking && (g.speed ?? 0) > 0 ? clamp(d * 1.15 / max(0.4, max(0, (g.goAt ?? 0) - g.clock) + f3PathLen(g.legStart ?? [g.fx, g.fz], g.path ?? []) / g.speed), 4.0, 9.0) : 4.0
+export func f3PepeGo(g, to) = [...g, "pgoal": to, "pseq": (g.pseq ?? 0) + 1, "pStart": f3PNow(g), "pDur": 0, "pclip": "walk", "pUntil": 0]
+export func f3Burst(g, b) = b.plot == nil ? g : b.ev == "harvested" || b.ev == "stolen" ? [...g, "act": "harvest", "arate": f3Rate(g), "clip": "harvest", "clipUntil": g.clip == "harvest" ? max(g.clipUntil, g.clock + 0.4 / f3Rate(g)) : g.clock + 2.6 / f3Rate(g), "hAt": g.clip == "harvest" ? max(g.clock, g.actAt + 1.6 / f3Rate(g)) : g.clock + 1.6 / f3Rate(g), "hSeq": g.hSeq + 1, "hPhase": 0, "hFrom": [f3BedX(b.plot), 0.6, f3BedZ(b.plot)], "hTo": [g.fx + 0.6, g.fz + 0.2], "hColor": f3CropColor[b.crop ?? ""] ?? (b.colors[0] ?? "#e8742c"), "fh": f3Turn(g.fh, 180, 1)] : b.ev == "watered" ? [...g, "act": "water", "arate": f3Rate(g), "clip": "water", "clipUntil": max(g.clipUntil, g.clock + 1.2 / f3Rate(g))] : contains(["planted", "weeded", "sprayed", "cleared", "expanded", "upgraded", "fertilized"], b.ev) ? [...g, "popSeq": g.popSeq + 1, "popPhase": 0, "popColor": b.colors[0] ?? "#ffd24a", "popAt": [f3BedX(b.plot), f3BedZ(b.plot)]] : contains(["chased", "bitten", "caught", "blocked", "frozen"], b.ev) ? [...g, "bark": g.clock, "dclip": "bark", "dUntil": g.clock + 1.2] : g
+export func f3Shrug(g) = f3Say([...g, "clip": "shrug", "clipUntil": g.clock + 1.5, "act": ""], "¯\\_(ツ)_/¯", 2.2)
+
+export func f3LegEvent(g0, actor, seq, T) = f3LegEvent1(f3At(g0, T), actor, seq, T)
+func f3LegEvent1(g, actor, seq, T) = actor == "f" ? f3FLeg(g, seq, T) : actor == "d" ? f3DLeg(g, seq, T) : f3PLeg(g, seq, T)
+func f3FLeg(g, seq, T) = seq != g.wseq || !g.walking ? ["g": g, "delay": 0, "arrived": false] : count(g.path) == 0 ? ["g": f3Arrive(g), "arrived": g.fw != false, "delay": 0] : (g.legDur ?? 0) <= 0 ? f3FStart(g, g.legStart ?? [g.fx, g.fz], T, T) : (T < g.legT0 + g.legDur - 0.02 ? ["g": g, "delay": g.legT0 + g.legDur - T, "arrived": false] : f3FNext(g, T))
+func f3FStart(g, from, t0, T) = f3FLegOut([...g, "fx": from[0], "fz": from[1], "legFrom": from, "legTo": g.path[0], "legT0": t0, "legDur": max(0.05, f3Len(from, g.path[0]) / g.speed), "fh": f3Turn(g.fh, f3Heading(g.path[0][0] - from[0], g.path[0][1] - from[1]), 1), "clip": "walk", "act": "", "clipUntil": 0], T)
+func f3FLegOut(g, T) = ["g": g, "delay": max(0.01, g.legT0 + g.legDur - T), "arrived": false]
+func f3FNext(g, T) = count(g.path) > 1 ? f3FStart([...g, "path": slice(g.path, 1, count(g.path))], g.legTo, g.legT0 + g.legDur, T) : ["g": f3Arrive([...g, "fx": g.legTo[0], "fz": g.legTo[1], "path": [], "legDur": 0]), "arrived": g.fw != false, "delay": 0]
+func f3DLeg(g, seq, T) = seq != g.dseq ? ["g": g, "delay": 0, "arrived": false] : (g.dDur ?? 0) <= 0 ? (count(g.dpath ?? []) == 0 ? ["g": g, "delay": 0, "arrived": false] : f3DStart(g, g.dStart ?? [g.dx, g.dz], T, T)) : (T < g.dT0 + g.dDur - 0.02 ? ["g": g, "delay": g.dT0 + g.dDur - T, "arrived": false] : f3DNext(g, T))
+func f3DStart(g, from, t0, T) = f3DOut([...g, "dx": from[0], "dz": from[1], "dFrom": from, "dTo": g.dpath[0], "dT0": t0, "dDur": max(0.05, f3Len(from, g.dpath[0]) / (g.dRun ? (g.dSp ?? 4.0) : 1.5)), "dh": f3Turn(g.dh, f3Heading(g.dpath[0][0] - from[0], g.dpath[0][1] - from[1]), 1), "dclip": "walk"], T)
+func f3DOut(g, T) = ["g": g, "delay": max(0.01, g.dT0 + g.dDur - T), "arrived": false]
+func f3DNext(g, T) = count(g.dpath) > 1 ? f3DStart([...g, "dpath": slice(g.dpath, 1, count(g.dpath))], g.dTo, g.dT0 + g.dDur, T) : ["g": [...g, "dx": g.dTo[0], "dz": g.dTo[1], "dpath": [], "dDur": 0, "dclip": g.dclip == "walk" ? (f3Hash(g.clock * 0.53) < 0.5 ? "sniff" : "sit") : g.dclip, "dUntil": g.clock + 3.2, "dRun": false], "delay": 0, "arrived": false]
+func f3PLeg(g, seq, T) = seq != g.pseq || g.pgoal == nil ? ["g": g, "delay": 0, "arrived": false] : (g.pDur ?? 0) <= 0 ? ["g": [...g, "px": (g.pStart ?? [g.px, g.pz])[0], "pz": (g.pStart ?? [g.px, g.pz])[1], "pFrom": g.pStart ?? [g.px, g.pz], "pTo": g.pgoal, "pT0": T, "pDur": max(0.05, f3Len(g.pStart ?? [g.px, g.pz], g.pgoal) / 1.1), "ph": f3Turn(g.ph, f3Heading(g.pgoal[0] - (g.pStart ?? [g.px, g.pz])[0], g.pgoal[1] - (g.pStart ?? [g.px, g.pz])[1]), 1), "pclip": "walk"], "delay": max(0.05, f3Len(g.pStart ?? [g.px, g.pz], g.pgoal) / 1.1), "arrived": false] : (T < g.pT0 + g.pDur - 0.02 ? ["g": g, "delay": g.pT0 + g.pDur - T, "arrived": false] : ["g": [...g, "px": g.pTo[0], "pz": g.pTo[1], "pgoal": nil, "pDur": 0, "pclip": "hug", "pUntil": g.clock + 1.4], "delay": 0, "arrived": false])
+export func f3FarmerAt(g) = g.walking && (g.legDur ?? 0) > 0 ? [g.legTo[0], 0, g.legTo[1]] : [g.fx, 0, g.fz]
+export func f3FarmerDur(g) = g.walking && (g.legDur ?? 0) > 0 ? g.legDur : 0.15
+export func f3DogAt(g) = (g.dDur ?? 0) > 0 ? [g.dTo[0], 0, g.dTo[1]] : [g.dx, 0, g.dz]
+export func f3DogDur(g) = (g.dDur ?? 0) > 0 ? g.dDur : 0.15
+export func f3PepeAt(g) = (g.pDur ?? 0) > 0 ? [g.pTo[0], 0, g.pTo[1]] : [g.px, 0, g.pz]
+export func f3PepeDur(g) = (g.pDur ?? 0) > 0 ? g.pDur : 0.15
+
+export let f3Cam0 = ["live": true, "px": -1.5, "pz": -1.0, "vx": 0.0, "vz": 0.0, "p0x": -1.5, "p0z": -1.0, "yaw": 40.0, "pitch": 36.0, "dist": 40.0, "cy": 116.0, "cp": 72.0, "cd": 96.0, "vy": 0.0, "drag": false, "y0": 40.0, "p0": 36.0, "ldx": 0.0]
+export func f3At(g, T) = [...g, "clock": T ?? g.clock, "T": T ?? g.T]
+export func f3Frame(c, dt, T) = f3FrameLive(f3CamK(c, dt, min(1, dt * (T < 3.2 ? 1.4 : 6.0))))
+func f3Ease1(v, to, k) = abs(to - v) < 0.005 ? to : v + (to - v) * k
+func f3FrameLive(c) = [...c, "live": abs(c.yaw - c.cy) + abs(c.pitch - c.cp) + abs(c.dist - c.cd) > 0.04 || abs(c.vy) > 0.05 || abs(c.vx ?? 0) + abs(c.vz ?? 0) > 0.05 || c.drag]
+func f3Arrive(g) = g.work >= 0 ? [...g, "walking": false, "legDur": 0, "restAt": g.clock, "fh": f3Turn(g.fh, 180, 1), "act": "work", "actAt": g.clock, "arate": f3Farmer.act * (g.pace ?? 1), "clip": f3ToolClip(g.tool), "clipUntil": g.clock + (f3Farmer.durs[f3ToolClip(g.tool)] ?? 2.0) / (f3Farmer.act * (g.pace ?? 1))] : g.work == -2 ? [...g, "walking": false, "legDur": 0, "restAt": g.clock, "fh": f3Turn(g.fh, f3Heading(g.dx - g.fx, g.dz - g.fz), 1), "act": "pet", "clip": "pet", "clipUntil": g.clock + 3.4, "dclip": "wag", "dUntil": g.clock + 3.6] : g.work == -4 ? [...g, "walking": false, "legDur": 0, "fh": f3Turn(g.fh, 0, 1), "clip": "sit", "clipUntil": 0, "seat": "sit", "seatAt": g.clock] : g.work == -9 ? f3Say([...g, "walking": false, "legDur": 0, "restAt": g.clock, "fh": f3Turn(g.fh, f3Heading((g.shooAt ?? [g.fx, g.fz + 1])[0] - g.fx, (g.shooAt ?? [g.fx, g.fz + 1])[1] - g.fz), 1), "act": "shoo", "actAt": g.clock, "clip": "wave", "clipUntil": g.clock + 2.2], l10n("Farm.Crows.Shout"), 1.6) : g.work < -4 ? f3LifeAt(g) : [...g, "walking": false, "legDur": 0, "restAt": g.clock, "clip": "idle", "clipUntil": 0]
+func f3Rate(g) = contains(["work", "harvest", "water"], g.act) ? (g.arate ?? 1) : 1
+export func f3ClipRate(g) = contains(["work", "water", "plant", "harvest"], g.clip) ? f3Rate(g) : 1
+func f3ToolClip(tool) = tool == "water" || tool == "spray" ? "water" : (tool == "seed" || tool == "fert" ? "plant" : (tool == "hand" ? "harvest" : "work"))
+func f3Anim(g) = g.walking || g.clipUntil == 0 || g.clock < g.clipUntil ? g : (g.act == "harvest" ? [...g, "act": "", "clip": "cheer", "clipUntil": g.clock + 1.8] : [...g, "act": "", "clip": "idle", "clipUntil": 0])
+func f3Near2(a, b) = abs(a[0] - b[0]) + abs(a[1] - b[1]) < 0.02
+func f3CamK(g, dt, k) = [...g, "cy": f3Ease1(g.cy, g.yaw, k), "cp": f3Ease1(g.cp, g.pitch, k), "cd": f3Ease1(g.cd, g.dist, k), "yaw": !g.drag && abs(g.vy) > 0.05 ? g.yaw + g.vy * dt : g.yaw, "vy": g.drag ? g.vy : g.vy * max(0, 1 - dt * 2.6), "px": !g.drag && abs(g.vx ?? 0) + abs(g.vz ?? 0) > 0.05 ? clamp(f3Px(g) + (g.vx ?? 0) * dt, -16, 16) : f3Px(g), "pz": !g.drag && abs(g.vx ?? 0) + abs(g.vz ?? 0) > 0.05 ? clamp(f3Pz(g) + (g.vz ?? 0) * dt, -14, 14) : f3Pz(g), "vx": g.drag ? (g.vx ?? 0) : (g.vx ?? 0) * max(0, 1 - dt * 4), "vz": g.drag ? (g.vz ?? 0) : (g.vz ?? 0) * max(0, 1 - dt * 4)]
+
+export func f3Idle(g0, now, dog, pepe, night, T) = f3LifeGo(f3Life(f3Crow(f3Night(f3Idle1(f3Anim(f3Rest([...f3At(g0, T), "blink": floor(now) % 4 == 0, "dAwake": dog])), now, dog, pepe), night)), night))
+func f3LifeGo(g) = g.lifeTo == nil ? g : f3Walk([...g, "lifeTo": nil], f3Route([g.fx, g.fz], g.lifeTo), f3Farmer.walk, g.lifeW, false)
+func f3Crow(g) = !(g.crowAway ?? false) && f3Len(f3FNow(g), [9.4, 4.4]) < 3.4 ? [...g, "crowAway": true, "crowUntil": g.clock + 25] : (g.crowAway ?? false) && g.clock > (g.crowUntil ?? 0) && f3Len(f3FNow(g), [9.4, 4.4]) > 5 ? [...g, "crowAway": false] : g
+export let f3Seat = [1.2, -6.6]
+func f3Night(g, night) = g.walking ? g : !night && (g.seat ?? "") != "" ? [...g, "seat": "", "clip": "idle", "clipUntil": 0, "restAt": g.clock] : night && (g.seat ?? "") == "" && g.clipUntil == 0 && g.clock - (g.restAt ?? 0) > 25 ? f3Walk(g, f3Route([g.fx, g.fz], f3Seat), f3Farmer.walk, -4, false) : g.seat == "sit" && g.clock - g.seatAt > 30 ? [...g, "seat": "sleep", "clip": "sleep"] : g
+func f3Rest(g) = [...g, "dclip": g.dUntil > 0 && g.clock >= g.dUntil ? "idle" : g.dclip, "dUntil": g.dUntil > 0 && g.clock >= g.dUntil ? 0 : g.dUntil, "pclip": g.pUntil > 0 && g.clock >= g.pUntil ? "idle" : g.pclip, "pUntil": g.pUntil > 0 && g.clock >= g.pUntil ? 0 : g.pUntil]
+func f3Idle1(g, now, dog, pepe) = g.walking || g.clipUntil > 0 || (g.seat ?? "") != "" ? g : floor(now) % 9 == 3 && dog && (g.dDur ?? 0) <= 0 ? f3DogIdle(g, f3DogSpots[floor(now / 9) % count(f3DogSpots)]) : floor(now) % 11 == 6 && pepe && (g.pDur ?? 0) <= 0 ? f3PepeIdle(g, g.pa + 0.55 + f3Hash(now) * 0.5) : floor(now) % 13 == 8 && g.clip == "idle" ? f3Stretch(g, floor(f3Hash(now * 0.37) * 4)) : g
+func f3DogIdle(g, s) = f3DogGo(g, [s[0] == 99 ? [g.fx - 1.3, g.fz + 0.9] : s], false)
+func f3PepeIdle(g, a) = f3PepeGo([...g, "pa": a], f3Len([g.fx, g.fz], [-9, -6]) < 6 ? [g.fx - 0.9, g.fz + 1.2] : [-7.4 + cos(a) * 1.6, -5.4 + sin(a) * 1.2])
+func f3Stretch(g, k) = f3Say([...g, "clip": ["stretch", "wipe", "look", "scratch"][k], "clipUntil": g.clock + [3.6, 2.6, 3.4, 2.6][k]], ["~♪", "phew", "…", "hm"][k], 1.4)
+export func f3Poke(g, id) = id == "dog" && f3DogBusy(g) ? g : id == "dog" && !g.walking ? f3PetDog(g, f3DNow(g)) : id == "dog" ? [...g, "dclip": "bark", "dUntil": g.clock + 1.2, "bark": g.clock] : id == "pepe" ? [...g, "pclip": "hug", "pUntil": g.clock + 1.4] : g
+export func f3CrowHov(cw, id) = f3HovBed(id) < 0 ? id : f3CrowHov1(id, first(range(f3CrowN), k => f3CrowOnBed(cw, k, f3BedX(f3HovBed(id)), f3BedZ(f3HovBed(id)))))
+func f3CrowHov1(id, k) = k == nil ? id : "crow\(k)"
+export func f3ShooGo(g, cw, k) = f3ShooGo1(g, f3CrowSpot(cw, k, g.clock), f3FNow(g))
+func f3ShooGo1(g, at, from) = [...f3Walk(g, f3Route(from, f3Free(f3Len(at, from) < 1.9 ? from : [at[0] + (from[0] - at[0]) / f3Len(at, from) * 1.7, at[1] + (from[1] - at[1]) / f3Len(at, from) * 1.7])), f3Farmer.run, -9, false), "shooAt": at, "tgt": ""]
+func f3PetDog(g, d) = f3DogGo([...f3Walk(g, f3Route([g.fx, g.fz], f3Free(f3PetAt(g, d)[0])), f3Farmer.go, -2, false), "bark": g.clock], [f3Free(f3PetAt(g, d)[1])], g.dAwake ?? true)
+
+export func f3CamInput(g, kind, a, b) = kind == "drag" ? (b ? [...g, "drag": false, "live": true] : f3Pan(g, a, g.drag ? g.p0x : f3Px(g), g.drag ? g.p0z : f3Pz(g))) : kind == "rot" ? [...g, "yaw": g.yaw - a, "live": true] : kind == "scroll" && a[2] ? [...g, "yaw": g.yaw - a[0] * 0.4, "pitch": clamp(g.pitch + a[1] * 0.2, 16, 72), "live": true] : kind == "scroll" ? [...g, "dist": clamp(g.dist + a[1] * (b ? 0.25 : 1.5), 12, 70), "live": true] : kind == "zoom" ? [...g, "dist": clamp(g.dist * (1 - clamp(a, -0.5, 0.5)), 12, 70), "live": true] : kind == "scroll" ? [...g, "dist": clamp(g.dist + a * (b ? 0.25 : 1.5), 12, 70), "live": true] : kind == "recenter" ? [...g, "yaw": f3Cam0.yaw, "pitch": f3Cam0.pitch, "dist": f3Cam0.dist, "vy": 0, "px": f3Cam0.px, "pz": f3Cam0.pz, "vx": 0, "vz": 0, "live": true] : kind == "key" ? [...g, "yaw": g.yaw + (a == "left" || a == "q" ? -12 : (a == "right" || a == "e" ? 12 : 0)), "pitch": clamp(g.pitch + (a == "up" ? 6 : (a == "down" ? -6 : 0)), 16, 72), "dist": clamp(g.dist * (a == "-" ? 1.12 : (a == "=" || a == "+" ? 0.89 : 1)), 12, 70), "live": true] : g
+func f3Drag(g, a, y0, p0) = [...g, "drag": true, "y0": y0, "p0": p0, "vy": g.drag ? (g.ldx - a[0]) * 0.35 * 30 : 0, "ldx": a[0], "yaw": y0 - a[0] * 0.35, "pitch": clamp(p0 + a[1] * 0.22, 16, 72), "live": true]
+export func f3TagK(g) = clamp((4 + (g.cd ?? 40) * 0.9) / 40, 0.3, 1.75)
+export func f3Pivot(g) = [f3Px(g), 0.4, f3Pz(g)]
+func f3Px(g) = g.px ?? -1.5
+func f3Pz(g) = g.pz ?? -1.0
+func f3Pan(g, a, x0, z0) = f3Pan1(g, a, x0, z0, 2 * g.cd * 0.2679 / max(200, a[2] ?? 700), max(0.4, sin(g.cp * 0.017453)), g.cy * 0.017453)
+func f3Pan1(g, a, x0, z0, s, sp, th) = f3Pan2(g, x0, z0, clamp(x0 - (cos(th) * a[0] + sin(th) * a[1] / sp) * s, -16, 16), clamp(z0 + (sin(th) * a[0] - cos(th) * a[1] / sp) * s, -14, 14))
+func f3Pan2(g, x0, z0, nx, nz) = [...g, "drag": true, "p0x": x0, "p0z": z0, "px": nx, "pz": nz, "vx": g.drag ? (nx - f3Px(g)) * 30 : 0, "vz": g.drag ? (nz - f3Pz(g)) * 30 : 0, "live": true]
+export func f3Eye(g) = [f3Pivot(g)[0] + f3Orbit(g.cy, g.cp, g.cd)[0], f3Pivot(g)[1] + f3Orbit(g.cy, g.cp, g.cd)[1], f3Pivot(g)[2] + f3Orbit(g.cy, g.cp, g.cd)[2]]
+export func f3Basis(e, t) = ["e": e, "f": f3Norm(f3Sub(t, e)), "r": f3Norm(f3Cross(f3Norm(f3Sub(t, e)), [0, 1, 0])), "u": f3Cross(f3Norm(f3Cross(f3Norm(f3Sub(t, e)), [0, 1, 0])), f3Norm(f3Sub(t, e))), "th": tan(30 * 0.5 * 0.017453)]
+export func f3P(p, c, w, h) = f3ProjectWith(f3Sub(p, c.e), c.f, c.r, c.u, c.th, w, h)
+export func f3Proj(c, w, h) = ["plots": map(range(18), i => f3P([f3BedX(i), 0.9, f3BedZ(i)], c, w, h)), "spots": ["kennel": f3P([-5.6, 1.4, -5.2], c, w, h), "well": f3P([-10.2, 1.6, -2.6], c, w, h), "pond": f3P([-11.0, 0.4, -7.6], c, w, h), "scarecrow": f3P([9.4, 2.2, 4.4], c, w, h), "house": f3P([3.5, 3.2, -7.0], c, w, h), "kura": f3P([13.0, 3.0, -6.0], c, w, h), "torii": f3P([-12.5, 3.0, 9.0], c, w, h)]]
+export func f3PopText(f, e) = e.kind == "pepeWatered" ? "~ ~ ~" : e.kind == "pepeWeeded" ? "\\|/ gone" : e.kind == "harvested" || e.kind == "stolen" || e.kind == "pepeHarvested" ? "+" + str(e.qty ?? 0) + " " + farmCropName(f, e.crop ?? "") : e.kind == "golden" ? "GOLDEN +2" : e.kind == "frozen" ? "❄ frozen" : e.kind == "dug" ? "¥ +" + str(e.coins ?? 0) : e.kind == "eaten" ? "gulp!" : e.kind == "chased" ? "GRRR!" : e.kind == "blocked" ? "BLOCKED" : e.kind == "bitten" ? "WOOF! WOOF!" : e.kind == "watered" ? "~ ~ ~" : e.kind == "planted" ? "• • •" : e.kind == "weeded" ? "\\|/ gone" : e.kind == "sprayed" ? "* * *" : e.kind == "cleared" ? "# cleared" : e.kind == "levelUp" ? "LEVEL UP" : e.kind == "firstHarvest" ? "+" + str(e.exp ?? 0) + " exp" : e.kind == "expanded" ? "+ new bed" : (e.exp ?? 0) > 0 ? "+" + str(e.exp) + " exp" : ""
+export func f3PopColor(e) = e.kind == "pepeWatered" ? "#9cd4f4" : e.kind == "pepeWeeded" ? "#9cd88a" : e.kind == "harvested" || e.kind == "stolen" || e.kind == "pepeHarvested" || e.kind == "golden" || e.kind == "dug" || e.kind == "levelUp" || e.kind == "firstHarvest" ? "#ffd24a" : e.kind == "watered" || e.kind == "frozen" || e.kind == "blocked" ? "#9cd4f4" : e.kind == "chased" || e.kind == "bitten" ? "#f08c80" : e.kind == "eaten" || e.kind == "weeded" || e.kind == "planted" || e.kind == "expanded" ? "#9cd88a" : "#f4eee0"
+export let f3NoBed = ["soil": 4.5, "part": "", "petals": false, "sale": false, "fog": false, "marks": "", "hp": 1, "over": false, "rot": 0, "dry": false, "mc": ""]
+export func f3Beds(f, t) = f3Beds1(farmShown(f), farmMine(f), t)
+func f3Beds1(farm, mine, t) = map(range(18), i => f3Bed(farmPlot(farm, i), mine && i == count(farm?.plots ?? []), t))
+func f3Bed(pl, sale, t) = [...f3Bed2(pl, farmStageOf(pl, t), sale), ...f3Health(pl, farmStageOf(pl, t), t)]
+func f3Bed2(pl, st, sale) = ["soil": f3SoilPick(["stage": st, "crop": pl?.crop, "soil": pl?.soil ?? "plain", "dry": pl?.dry == true], pl != nil) + 0.5, "part": pl != nil && st != "empty" && pl.crop != nil ? f3CropPart(pl.crop, st) : "", "petals": pl?.crop == "sakura" && (st == "flower" || st == "ripe"), "sale": sale, "fog": pl?.fogged == true, "marks": f3Marks(pl, st)]
+export func f3Marks(pl, st) = pl == nil || pl.crop == nil ? "" : st == "withered" ? "✗" : st == "ripe" ? "★" : join(filter([pl.dry ? "~" : "", (pl.weeds ?? 0) > 0 ? "\\|/" : "", (pl.bugs ?? 0) > 0 ? "ж" : ""], s => s != ""), " ")
+func f3RayAt(c, px, py) = [c.f[0] + c.r[0] * px + c.u[0] * py, c.f[1] + c.r[1] * px + c.u[1] * py, c.f[2] + c.r[2] * px + c.u[2] * py]
+func f3RayHit(e, d, y) = d[1] > -0.001 ? [999, 999] : [e[0] + d[0] * (y - e[1]) / d[1], e[2] + d[2] * (y - e[1]) / d[1]]
+func f3Hits(c, s, p, r, w, h) = f3Hits1(s, f3P(p, c, w, h), f3P([p[0], p[1] + r, p[2]], c, w, h))
+func f3Hits1(s, m, top) = m[0] > -900 && (s[0] - m[0]) * (s[0] - m[0]) + (s[1] - m[1]) * (s[1] - m[1]) < max(196, (top[0] - m[0]) * (top[0] - m[0]) + (top[1] - m[1]) * (top[1] - m[1]))
+func f3BedAt(q) = first(filter(range(18), i => abs(q[0] - f3BedX(i)) < 1.2 && abs(q[1] - f3BedZ(i)) < 0.95))
+export func f3PickAt(c, g, x, y, w, h, dog, pepe) = f3Pick1(c, g, [x, y], f3RayHit(c.e, f3RayAt(c, (x - w / 2) / (w / 2) * c.th * w / max(1, h), (h / 2 - y) / (h / 2) * c.th), 0.3), w, h, dog, pepe)
+func f3Pick1(c, g, s, q, w, h, dog, pepe) = pepe && f3Hits(c, s, [f3PNow(g)[0], 0.5, f3PNow(g)[1]], 0.7, w, h) ? ["pepe", q[0], q[1]] : dog && f3Hits(c, s, [f3DNow(g)[0], 0.5, f3DNow(g)[1]], 0.8, w, h) ? ["dog", q[0], q[1]] : f3BedAt(q) != nil ? ["bed\(f3BedAt(q))", q[0], q[1]] : f3Hits(c, s, [-5.6, 0.7, -5.2], 1.1, w, h) ? ["kennel", q[0], q[1]] : f3Hits(c, s, [-10.2, 0.9, -2.6], 1.2, w, h) ? ["well", q[0], q[1]] : f3Hits(c, s, [9.4, 1.4, 4.4], 1.2, w, h) ? ["kakashi", q[0], q[1]] : q[0] > -18.5 && q[0] < -7.5 && q[1] > -13 && q[1] < -5 ? ["pond", q[0], q[1]] : ["", q[0], q[1]]
+export func f3Tap(f, id, x, z, t) = startsWith(id, "bed") ? (farmPlot(farmShown(f), parseInt(substring(id, 3, count(id))) ?? 0) != nil ? ["tap", parseInt(substring(id, 3, count(id))) ?? 0] : ["spot", "plot" + substring(id, 3, count(id))]) : contains(["kennel", "well", "kakashi", "pond", "koi", "minka", "kura", "torii"], id) ? ["spot", f3SpotOf(id)] : id == "dog" ? (farmMine(f) && f.me?.dog != nil && ((f.me.dog.fedUntil ?? 0) < t || f.me.dog.hungry == true) ? ["feedDog", nil] : ["dog", nil]) : id == "pepe" ? ["pepe", nil] : abs(x) < 26 && abs(z) < 20 ? ["walk3", [x, z]] : ["noop", nil]
+
+
+
+export component Farm3D(g, c, ft, beds, f, t, width, height, reduce = false, ascii = true, hov = "", march = 0, decOk = false, ga = [0, 0], gh = "", lay = [], nav = [[], [], []], cw = nil, away = [], liv = nil, outfit = [], ghosts = [], amb = true) {
+    let farm = farmShown(f)
+    let mine = farmMine(f)
+    let owned = count(farm?.plots ?? [])
+    let dog = mine ? f.me?.dog : f.visit?.dog
+    let pepe = contains(mine ? (f.me?.pets ?? []) : (f.visit?.pets ?? []), "pepe")
+    let ptier = fpTierOf(mine ? f.me?.pets : f.visit?.pets)
+    let plk = f3PepeLook(ptier)
+    let bld = mine ? f.build : nil
+    let crow = f3CrowAt(lay)
+    let wc = farmWearChains(outfit, 6)
+    let fx = farmEventFx(f, t)
+    let w = fx.w
+    let n = round(farmNightAmount(f, w, t) * 24) / 24
+    let cgN = f3CropGlyphsN(n)
+    let rainy = w?.kind == "rain" || w?.kind == "storm"
+    let wet = f3EvWet(fx, rainy ? 1.0 : 0.0)
+    let wind = f3WindOf(w)
+    let wdeg = f3WindDeg(w)
+    let wx = cos(wdeg * 0.017453)
+    let wz = sin(wdeg * 0.017453)
+    let clock = g.clock
+    let gr = farmEventGrade(f3Grade(w, n, t, wet), fx)
+    let fogNear = w?.kind == "fog" ? 12 : gr.near
+    let lampK = n * 0.92
+    let ringOn = g.act != "" && clock - g.actAt < 2.4 / f3Rate(g)
+    let piv = f3Pivot(c)
+    let eye = f3Eye(c)
+    let cam = f3Basis(eye, piv)
+    let sel = f3Sel(g, hov)
+    let ss = startsWith(sel ?? "", "it") ? (f3SelL(f, lay, sel) ?? [0, 0, 0, 0, 0, ""]) : f3SelShape(sel)
+    let hungry = dog != nil && ((dog.fedUntil ?? 0) < t || dog.hungry == true)
+    let dlk = f3DogLook(dog)
+    ZStack(alignment: .topLeading) {
+        Scene3D(camera: .perspective(fov: 30, position: eye, target: piv),
+                background: gr.haze, fog: [fogNear, w?.kind == "fog" ? 60 : gr.far], fogColor: gr.haze, vignette: gr.vig, tiltShift: [0.55, 0.14, 4], shadows: true, shadowStrength: gr.shadow * (1 - wet * 0.3), shadowAmbient: 0.5, wetness: farmEventWet(fx, wet * f3Wet(w?.intensity ?? 0.6)), mist: farmEventMist(fx, wet * f3Mist(w?.intensity ?? 0.6) + (w?.kind == "fog" ? 0.5 : 0)), frost: fx.frost, gust: f3Gust(w) * fx.gust, cloudShadows: ["coverage": farmEventCover(fx, f3Cover(w)), "scale": 14, "softness": 0.55, "darkness": 0.55 - n * 0.25 - wet * 0.3]) {
+            Light(.ambient, color: gr.amb, intensity: gr.ai + (ft - g.flash < 0.3 ? 0.6 : 0))
+            Light(.directional, color: gr.key, intensity: gr.ki, direction: gr.dir)
+            Light(.point, color: "#ffbf73", intensity: 1.8 * n, range: 8).position([3.5, 1.6, -6.4])
+            F3Porch(g: g, f: f, n: n)
+            for c in [-2.56, -1.28, 1.28, 2.56] key c {
+                Mesh(.box).size([1.04, 1.56, 0.05]).position([3.5 + c, 1.53, -7.68]).material(.glyphs(f3Tint([150, 136, 112], [255, 204, 128], n), alphabet: "=|=|#", scale: 0.8, ink: 3, fill: 0.15)).castShadow(false).visible(n > 0.05).ascii(.standard)
+            }
+            Terrain(size: [f3Cells, f3Cells], cell: f3Cell, height: .grid(f3Rows), style: .smooth,
+                    colors: [[-1.2, "#1a3038"], [-0.3, "#22403f"], [0.05, "#4c5634"], [0.25, "#58603a"], [0.6, "#626640"], [2.5, "#566042"], [5, "#4a5a4c"], [9, "#44525c"], [13, "#3c4a5e"]],
+                    steep: "#131a2a").material(.glyphs(gr.tint, alphabet: ":;=+:.", scale: 1.1, ink: 3, fill: gr.fill, live: ["light": 0.5, "rate": 0.15, "motion": 0, "wind": 1])).ascii(.grass).id("ground").hoverable(false)
+            for m in [[-9.0, 11.0, 7.0, 4.0], [12.0, 10.0, 7.0, 4.0], [-20.0, 1.0, 5.0, 7.0]] key "gp\(m[0])" {
+                GlyphGrass(area: [m[2] + 2, m[3] + 2], density: 10, colors: ["#9cb45e", "#b6c474", "#7e9a4c"], height: 0.42, patches: 0.15, seed: m[0], push: ["farmer", "dog", "pepe"], pushRadius: 1, live: ["rate": 0, "wind": 0.5, "motion": 0.5]).position([m[0], 0.02, m[1]]).hoverable(false)
+            }
+            GlyphGrass(area: [56, 40], density: 5, colors: ["#8eaa58", "#a8bc6c", "#74924a"], height: 0.38, patches: 0.5, seed: 7, push: ["farmer", "dog", "pepe"], pushRadius: 1, live: ["rate": 0, "wind": 0.5, "motion": 0.5],
+                       holes: [[0, 2.4, 9.5], [3.5, -9.5, 6], [-13, -9, 6.5]] + nav[2],
+                       paths: [[0, 17.5, 0, -6, 2.4], [-30, 17.5, 30, 17.5, 2.6], [-12, 9, -2, 4, 1.6]]).position([0, 0.02, 0]).hoverable(false)
+            Mesh(.box).size([92, 0.05, 2.2]).position([0, 0.03, 17.5]).material(.glyphs("#8a7050", alphabet: ":;=+", scale: 0.9, ink: 2.4, fill: 0.3)).receiveShadow(true).castShadow(false).hoverable(false)
+            Mesh(.plane).size([11, 1, 8]).position([-13, f3WaterY, -9]).material(.water(gr.water, ripples: ["farmer", "dog"], live: ["rate": 0.15])).receiveShadow(true).castShadow(false).ascii(.water).id("pond")
+            for r in f3Ridges key "\(r[0]):\(r[1])" {
+                Mesh(.box).size([r[2], r[2], r[2] * 0.6]).position([r[0], -r[2] * 0.15, r[1]]).rotation([0, 0, 45]).scale([1, r[3] / r[2], 1]).material(.glyphs(gr.hill, alphabet: "stone", scale: 6)).castShadow(false).hoverable(false)
+            }
+            for o in filter(f3Statics, o => o.id == "minka") key o.id {
+                Model(o.model).position([o.x, 0, o.z]).rotation([0, o.ry, 0]).scale(o.s).material(.glyphs("#ffffff", alphabet: o.model == "toro.glb" ? "#o%+#o" : "==#/|=#-=\\", weight: "bold", scale: n > 0.5 ? 0.7 : 0.42, ink: hov == o.id ? 3.4 : 2.4, fill: hov == o.id ? 0.45 + 0.45 * (1 - n) : 0.32 + 0.47 * (1 - n), live: ["light": 0.5, "rate": 0, "motion": 0, "wind": 0])).ascii(startsWith(o.id, "toro") ? .hero : .standard, exposure: f3Ease(f3Expo[o.id] ?? 1, 1, n)).id(o.id).hoverable(contains(["minka", "kura", "torii"], o.id))
+            }
+            NavGrid("farm", origin: [-25.5, -18], size: [51, 34], cell: 0.5, blocked: nav[0], open: nav[1])
+            F3Village(lay: lay, hov: bld != nil ? (bld.menu != "" ? "it" + bld.menu : gh) : hov, n: n, wind: wind, wx: wx, wz: wz, moving: bld?.uid ?? "", clk: n > 0.05 ? clock : 0)
+            F3Build(f: f, b: bld, at: ga, lay: lay, ok: f3OkAt(f, ga, lay), wind: wind, tile: gr.tile, fill: gr.fill)
+            for m in filter(f3Meadow, (m, i) => i % 2 == 0) key "\(m[0]):\(m[1])" {
+                Model("susuki.glb").material(.glyphs("#a8b4c4", alphabet: "/\\|Yv", scale: 0.6, fill: 0.2)).position([m[0], 0, m[1]]).rotation([0, 0 - wdeg, 0]).scale(m[2] * 1.9).play("sway", loop: true, time: 40 - (m[0] * wx + m[1] * wz) * 0.22).speed(0.55 + wind * 0.5).ascii(.grass).hoverable(false)
+            }
+            for s in f3Gaps key s[4] {
+                Mesh(.box).size([s[2], 0.02, s[3]]).position([s[0], 0.03, s[1]]).material(.unlit("#06070b")).castShadow(false).receiveShadow(false).ascii(.standard).hoverable(false)
+            }
+            for i in range(18) key i {
+                let b = beds[i] ?? f3NoBed
+                Model("bed.glb").material(.glyphs("#ffffff", alphabet: b.dry ? "/\\_ :" : ":;=+", scale: 0.75, ink: sel == "bed\(i)" ? 3.6 : 2.6, fill: 0.3)).position([f3BedX(i), 0, f3BedZ(i)]).play("pick", loop: false, time: b.soil).speed(0).ascii(.standard, exposure: hov == "bed\(i)" ? 1.2 : 0.8).id("bed\(i)")
+                if b.part != "" {
+                    Model("crops.glb").position([f3BedX(i), 0.24, f3BedZ(i)]).scale(1.15).part(b.part).rotation([(1 - b.hp) * 16 + (b.dry ? 9 : 0), 0, 0]).sway(push: ["farmer", "dog"], amount: b.dry ? 1.2 : 0.7).material(.glyphs(b.over ? "#e2bc8c" : "#ffffff", alphabets: cgN, alphabet: b.rot > 0 ? "%,.%" : "o@0Q#", scale: n > 0.5 ? 0.42 : 0.252, ink: (3 - 1.7 * n) * (0.55 + 0.45 * b.hp), fill: f3DayFill(0.5 * (0.6 + 0.4 * b.hp), n), live: ["rate": 0, "motion": 0.6, "wind": 0.3, "light": 0.4])).ascii(.hero, detail: 2).id("bed\(i)")
+                }
+                if b.over {
+                    Particles3D(count: 10, at: [f3BedX(i), 0.95, f3BedZ(i)], area: [1.5, 0.5, 1.1], wander: 0.9, life: 2.5, glyphs: "~", color: ["#2c2418", "#5a4a30"], size: [0.09, 0.07], seed: 90 + i)
+                }
+                if b.petals {
+                    Model("crops.glb").position([f3BedX(i), 0.24, f3BedZ(i)]).scale(1.15).part("crop.sakura.petals").material(.glyphs("#ffffff", alphabets: cgN, alphabet: "o*.", scale: n > 0.5 ? 0.42 : 0.252, ink: 2.8 - 1.5 * n, fill: 0.45 + 0.45 * (1 - n), live: ["rate": 0, "motion": 0.6, "wind": 0.3, "light": 0.4])).spin([0, 20, 0]).castShadow(false).ascii(.hero, detail: 2).id("bed\(i)")
+                }
+                Mesh(.box).size([2.3, 0.04, 1.7]).position([f3BedX(i), 0.02, f3BedZ(i)]).material(.glyphs(b.sale ? "#8ad070" : "#ffd27a", alphabet: "+-", scale: 0.8, ink: 3)).castShadow(false).visible(b.sale || g.work == i && (g.walking || g.clipUntil > clock)).ascii(.standard).id("bed\(i)")
+                Mesh(.sphere).size([2.6, 1.0, 2.0]).position([f3BedX(i), 0.6, f3BedZ(i)]).material(.glyphs(f3Tint([200, 196, 210], [90, 96, 130], n), alphabet: "~ . ", scale: 1.2, ink: 2)).castShadow(false).receiveShadow(false).visible(b.fog).id("bed\(i)")
+            }
+            Group {
+                Panel3D(.texture, width: 2.8) {
+                    Text(f3BedArt(f3MarkStyle, sel == (g.tgt ?? "") && g.walking ? march : 0)).font(size: 32, weight: .heavy).monospaced().color("#ffe0a0").lineLimit(8).frame(width: 320, alignment: .center)
+                }.rotation([90, 180, 0]).material(.unlit).castShadow(false).receiveShadow(false).position([f3BedX(max(0, f3HovBed(sel))), 0.42, f3BedZ(max(0, f3HovBed(sel)))]).scale(f3HovBed(sel) < 0 ? 0.01 : (sel == (g.tgt ?? "") && g.walking && (g.mkPh ?? 1) == 0 ? 1.3 : 1)).animation(duration: 0.3, curve: "easeOut").visible(decOk && f3HovBed(sel) >= 0)
+            }.hoverable(false)
+            Group {
+                Model("koi.glb").material(.glyphs("#ff8a50", alphabet: "skin", scale: n > 0.5 ? 0.5 : 0.3, ink: 2.4, fill: 0.3 + 0.15 * (1 - n))).position([2.3, f3WaterY - 0.12, 0]).rotation([0, 180, 0]).play("swim", loop: true).ascii(.standard)
+                Model("koi.glb").material(.glyphs("#ffc860", alphabet: "skin", scale: n > 0.5 ? 0.5 : 0.3, ink: 2.4, fill: 0.3 + 0.15 * (1 - n))).position([-1.2, f3WaterY - 0.16, 0.8]).rotation([0, 180, 0]).scale(0.85).play("swim", loop: true, time: 0.4).ascii(.standard)
+            }.position([-13, 0, -9]).spin([0, 22, 0]).id("koi")
+            if !reduce && !rainy && wind > 0.6 {
+                F3Leaves(i: clamp(wind * 0.35, 0.2, 0.7))
+            }
+            if n > 0.5 && !rainy && !reduce {
+                F3Fireflies(at: [-8, 0.9, -5], area: [12, 1.4, 9])
+            }
+            FarmEvents(fx: fx, n: n, c: c, mode: bld != nil ? "build" : "", reduce: reduce, lay: lay, cat: f.catalog)
+            F3Ambient(w: w, fx: fx, n: n, wind: wind, wx: wx, wz: wz, cam: cam, c: c, on: amb)
+            if rainy && !reduce {
+                F3Rain(i: w?.intensity ?? 0.6, wind: 1 + wind * 0.4, storm: w?.kind == "storm", top: f3RainTop(c))
+            }
+            Model("props.glb").part("crow").play(g.crowAway ?? false ? "crow.fly" : "crow.idle", loop: true, blend: 0.3).material(.glyphs("#ffffff", alphabets: f3CrowGlyphsN(n), alphabet: "/\\=", scale: n > 0.5 ? 0.28 : 0.168, ink: 1.8 * (1 - 0.15 * n), fill: 0.4 + 0.5 * (1 - n), weight: "bold", inkFloor: 0.4)).scale(1.6).position(g.crowAway ?? false ? [22.0, 10.0, -6.0] : [crow?.x ?? 9.4, 2.12, crow?.z ?? 4.4]).rotation([0, g.crowAway ?? false ? 70 : 30, 0]).animation(duration: g.crowAway ?? false ? 2.8 : 3.6, curve: "easeInOut").visible(crow != nil && !f3Hat(lay)).hoverable(false)
+            if cw != nil {
+                F3Crows(cw: cw, n: n, hov: hov)
+            }
+            if liv != nil {
+                F3Living(lv: liv, n: n)
+            }
+            Group {
+                Panel3D(.texture, width: ss[2]) {
+                    Text(f3SelArt(ss)).font(size: 30, weight: .heavy).monospaced().color("#ffd98a").lineLimit(12).lineHeight(points: 36).frame(width: 320, alignment: .center)
+                }.rotation([90, 180 + ss[4], 0]).material(.unlit).castShadow(false).receiveShadow(false).position([ss[0], 0.12, ss[1]]).scale(sel == (g.tgt ?? "") && g.walking && (g.mkPh ?? 1) == 0 ? 1.25 : 1).visible(decOk && ss[2] > 0)
+            }.hoverable(false)
+            Group {
+                Panel3D(.texture, width: 3.1) {
+                        Text(f3MarkArt(f3MarkStyle)).font(size: 60, weight: .heavy).monospaced().color("#fff0c8").lineLimit(8).frame(width: 320, alignment: .center)
+                }.rotation([90, 220, 0]).material(.unlit).castShadow(false).receiveShadow(false).spin([0, 50, 0]).scale(g.walking && (g.mkSeq ?? 0) > 0 ? ((g.mkPh ?? 0) == 0 ? 1.4 : 1) : 0.01).animation(duration: 0.28, curve: "easeOut")
+            }.position([(g.mk ?? [0, 0])[0], 0.35, (g.mk ?? [0, 0])[1]]).visible(decOk && (g.mkSeq ?? 0) > 0 && (g.tgt ?? "") == "" && g.walking).hoverable(false)
+            Mesh(.cylinder).size([2.2, 0.012, 1.6]).position([g.fx, 0.06, g.fz - 1.0]).material(.glyphs("#ffe28c", alphabet: "-=", scale: 0.7, ink: 3, fill: 0.3)).castShadow(false).visible(ringOn).ascii(.standard).hoverable(false)
+            Group {
+                Mesh(.cylinder).size([0.7, 0.4, 0.7]).position([g.hTo[0], 0.2, g.hTo[1]]).material(.glyphs("#c08a48", alphabet: "wood", scale: 0.5, ink: 2.4)).ascii(.standard)
+                for k in range(6) key "hv\(g.hSeq)_\(k)" {
+                    Mesh(.sphere).size(0.3).position(f3ArcPos(g, k)).animation(duration: 0.45, curve: g.hPhase == 1 ? "easeOut" : "easeIn").material(.glyphs(g.hColor, alphabet: "o@", scale: 0.5, ink: 3, fill: 0.5)).castShadow(false).visible(g.hPhase == 1 || g.hPhase == 2).ascii(.hero)
+                }
+                for k in range(5) key "cn\(g.hSeq)_\(k)" {
+                    Mesh(.box).size(0.12).position([g.hTo[0] + (f3Hash(k + 900) - 0.5) * 0.8, g.hPhase == 0 ? 0.5 : 1.7 + f3Hash(k + 950), g.hTo[1]]).animation(duration: 0.9, curve: "easeOut").spin([0, 360, 0]).material(.glyphs("#ffd24a", alphabet: "$", scale: 0.5, ink: 3, fill: 0.4)).castShadow(false).visible(g.hPhase == 1 || g.hPhase == 2).ascii(.hero)
+                }
+            }.visible(g.hPhase < 3).hoverable(false)
+            Group {
+                for k in range(6) key "pp\(g.popSeq)_\(k)" {
+                    Mesh(.box).size(0.16).position(g.popPhase == 0 ? [g.popAt[0], 0.45, g.popAt[1]] : [g.popAt[0] + cos(k * 1.047) * 1.4, 0.9, g.popAt[1] + sin(k * 1.047) * 1.1]).rotation([g.popPhase == 0 ? 0 : 300, k * 60, 0]).scale(g.popPhase == 0 ? 1 : 0.3).animation(duration: 0.8, curve: "easeOut").material(.glyphs(g.popColor, alphabet: "*", scale: 0.5, ink: 3, fill: 0.4)).castShadow(false).ascii(.hero)
+                }
+            }.visible(g.popPhase < 2).hoverable(false)
+            F3Ghosts(list: f3WithHost(ghosts, f, g, n, t, hov), clock: t, cy: c.cy, cp: c.cp, k: f3TagK(c))
+            Group {
+                F3Tag(top: g.bubble, on: clock < g.bubbleUntil, name: mine ? (f.me?.name ?? "") : (f.me?.name ?? "") + " (>_<)", y: 3.15, cy: c.cy, cp: c.cp, bright: true, k: f3TagK(c))
+                Model(f3Farmer.model) {
+                    Model(f3Farmer.model).part("farmer_hat").meshes(hide: ["wear.*"]).play("hat_on", loop: false).attach("head").material(.glyphs("#ffffff", alphabets: f3FarmerGlyphs, alphabet: "==#/", scale: n > 0.5 ? 0.4 : 0.24, ink: 2.2, fill: 0.45 + 0.45 * (1 - n))).ascii(.standard, exposure: 0.7).visible(n < 0.5 && g.clip != "sleep" && !contains(outfit, "wear.head.kasa") && !contains(outfit, "wear.head.hood"))
+                    Model(f3Farmer.model).part("farmer_basket").meshes(hide: ["wear.*"]).play("basket_on", loop: false).attach("hips").material(.glyphs("#ffffff", alphabets: f3FarmerGlyphs, alphabet: "|=", scale: n > 0.5 ? 0.4 : 0.24, ink: 2.2, fill: 0.4 + 0.5 * (1 - n))).ascii(.standard).visible(g.clip == "harvest" || g.clip == "plant")
+                    F3Held(g: g, f: f, n: n)
+                }.rotation([0, g.fh, 0]).meshes(hide: f3WearHide(outfit) + ["tools"], show: outfit).material(.glyphs("#ffffff", alphabets: f3FarmerGlyphs, alphabet: "=+:", scale: 0.33, ink: 3.0, fill: 0.4, weight: "bold", inkFloor: 0.3, live: ["rate": 0, "motion": 1])).animation(0.2).scale(f3Farmer.scale).play(f3Clip(f3Farmer, g.clip), loop: f3Loops(f3Farmer, g.clip), blend: 0.25).speed(f3ClipRate(g)).locomotion(walk: "walk", run: "jog", idle: "idle", speeds: f3Farmer.speeds).footIK(["foot_L", "foot_R"], events: true, dust: "#c9b48a").lookAt(target: f3LookAt(g, dog != nil), joints: f3Farmer.look, limits: [70, 35]).springBones(contains(outfit, "wear.neck.longscarf") ? (wc[4] ?? []) : ["scarf_1", "scarf_2", "scarf_3", "scarf_4", "scarf_5"], stiffness: 0.5, damping: 0.25, gravity: 0.7, wind: [wx * wind, 0, wz * wind]).springBones(["hair_1", "hair_2"], stiffness: 0.9, damping: 0.3, gravity: 0.1).springBones((wc[0] ?? []), stiffness: 0.45, damping: 0.22, gravity: 0.8, wind: [wx * wind, 0, wz * wind]).springBones((wc[1] ?? []), stiffness: 0.45, damping: 0.22, gravity: 0.8, wind: [wx * wind, 0, wz * wind]).springBones((wc[2] ?? []), stiffness: 0.5, damping: 0.25, gravity: 0.7, wind: [wx * wind, 0, wz * wind]).springBones((wc[3] ?? []), stiffness: 0.5, damping: 0.25, gravity: 0.7, wind: [wx * wind, 0, wz * wind]).mix(g.blink ? "blink" : "", additive: true, loop: false).events(f3Farmer.events).ascii(.hero, detail: 2, exposure: f3CharExpo(n, 1.9, 1.3)).id("farmer").hoverable(false)
+            }.position(f3FarmerAt(g)).animation(duration: f3FarmerDur(g), curve: "linear").hoverable(false)
+            Group {
+                F3Tag(top: f3DogTop(g, hov, clock, hungry, hungry && mine), on: f3DogTop(g, hov, clock, hungry, hungry && mine) != "", name: (dog?.name ?? "REDO") + (hungry ? " zZ" : ""), y: 2.05, cy: c.cy, cp: c.cp, bright: false, k: f3TagK(c))
+                F3DogHov(on: hov == "dog")
+                Model(f3DogRig.model) {
+                    F3DogBand(lk: dlk)
+                }.rotation([0, g.dh, 0]).meshes(hide: dlk.hide).material(f3DogMat(dlk, n, hov == "dog")).animation(0.2).scale(f3DogRig.scale).play(f3Clip(f3DogRig, f3DogClip(g, hungry)), loop: f3Loops(f3DogRig, f3DogClip(g, hungry)), blend: 0.25).lookAt(target: "farmer", joints: f3DogRig.look, weight: g.dclip == "walk" || hungry ? 0 : 1, limits: [60, 30]).speed(g.dRun && g.dclip == "walk" ? 1.7 * (g.dSp ?? 4.0) / 4.0 : 1).ascii(.hero, detail: 2, exposure: f3CharExpo(n, 1.5, 1.15) * (hov == "dog" ? 1.3 : 1)).id("dog")
+                F3DogGlow(lk: dlk, skin: dog?.skin ?? "guard", n: n)
+            }.position(f3DogAt(g)).animation(duration: f3DogDur(g), curve: "linear").visible(dog != nil)
+            Group {
+                F3Tag(top: "", on: false, name: f3PepeName(f, ptier), y: plk.tier == 2 ? 2.05 : 1.85, cy: c.cy, cp: c.cp, bright: false, k: f3TagK(c))
+                Model(f3PepeRig.model) {
+                    F3PepeKit(lk: plk)
+                }.rotation([0, g.ph, 0]).material(f3PepeMat(plk, n, hov == "pepe")).animation(0.2).scale(f3PepeRig.scale).play(f3Clip(f3PepeRig, g.pclip), loop: f3Loops(f3PepeRig, g.pclip), blend: 0.2).ascii(.hero, detail: 2, exposure: f3CharExpo(n, 1.5, 1.15) * (hov == "pepe" ? 1.3 : 1)).id("pepe")
+                F3PepeGlow(lk: plk)
+            }.position(f3PepeAt(g)).animation(duration: f3PepeDur(g), curve: "linear").visible(pepe)
+        }
+        .ascii(false)
+        .hoverPaused(c.live || c.drag)
+        .onDrag { emit("cam3", "drag", [dx, dy, height], ended) }
+        .onScroll { emit("cam3", "scroll", [dx, dy, contains(modifiers, "option") || contains(modifiers, "shift")], precise) }
+        .onRotate { emit("cam3", "rot", degrees, ended) }
+        .onMagnify { emit("cam3", "zoom", magnification, nil) }
+        .fillWidth().fillHeight().id("farm-3d")
+        for i in range(18) key "mk\(i)" {
+            let mk = contains(away, i) ? "(!)" : (beds[i] ?? f3NoBed).marks
+            HStack(spacing: 0, alignment: .center) {
+                Text(mk).font(size: 11, weight: .heavy).monospaced().color(mk == "(!)" ? "#ffc24a" : ((beds[i] ?? f3NoBed).mc != "" ? (beds[i] ?? f3NoBed).mc : (mk == "★" ? "#ffd24a" : (mk == "✗" ? "#c8b08a" : "#e8f0ff")))).lineLimit(1).padding(h: 3, v: 0).background(mk == "" ? "#00000000" : "#140e1ccc")
+            }.frame(width: 44, alignment: .center).offset(x: f3P([f3BedX(i), 1.25, f3BedZ(i)], cam, width, height)[0] - 22, y: f3P([f3BedX(i), 1.25, f3BedZ(i)], cam, width, height)[1] - 8).opacity(mk == "" ? 0 : 1)
+        }
+        for e in filter(f.fx, x => x.owner == farm?.owner && f3PopText(f, x) != "" && t - (x.shown ?? 0) < 2400) key "fx3" + str(e.id) {
+            let at = e.plot != nil ? f3P([f3BedX(e.plot), 0.9, f3BedZ(e.plot)], cam, width, height) : f3P(e.kind == "eaten" || e.kind == "golden" ? [g.px, 1.0, g.pz] : (e.kind == "levelUp" || e.kind == "firstHarvest" ? [g.fx, 1.9, g.fz] : [g.dx, 1.0, g.dz]), cam, width, height)
+            HStack(spacing: 0, alignment: .center) {
+                Text(f3PopText(f, e)).font(size: e.kind == "harvested" || e.kind == "stolen" || e.kind == "golden" ? 15 : 13, weight: .heavy).monospaced().color(f3PopColor(e)).lineLimit(1).padding(h: 6, v: 2).background("#140e1cd9")
+            }.frame(width: 160, alignment: .center).offset(x: at[0] - 80, y: at[1] - 40).opacity(0)
+                .keyframes(y: [at[1] - 30 - (e.id % 3) * 24, at[1] - 70 - (e.id % 3) * 24, at[1] - 86 - (e.id % 3) * 24], opacity: [0, 1, 1, 0], scale: [0.5, 1.15, 1, 1], times: [0, 0.15, 0.75, 1], duration: reduce ? 1.2 : 1.8, curve: "easeOut")
+        }
+    }.frame(width: max(1, width), height: max(1, height), alignment: .topLeading).clip()
+}
+
+export func f3HovSpotL(id, lay) = startsWith(id, "it") ? f3SpotName(f3ItemOf(lay, f3UidOf(id))) : f3HovSpot(id)
+export func f3MenuAt(b, lay, c, w, h) = b == nil || b.menu == "" || f3ItemOf(lay, b.menu) == nil ? nil : f3P([f3ItemOf(lay, b.menu).x, 1.6, f3ItemOf(lay, b.menu).z], f3Basis(f3Eye(c), f3Pivot(c)), w, h)

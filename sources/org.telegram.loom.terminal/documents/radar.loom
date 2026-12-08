@@ -1,0 +1,65 @@
+import telegram
+import plugin
+import time
+import motion
+import audio
+import "./radar.module.loom"
+
+state context = [:]
+state chats = "__loading__" from telegram.chats.list(folder: "root", count: 60)
+state insets = ["top": 0, "leading": 0, "trailing": 0, "bottom": 0, "collapsed": false] from plugin.chromeInsets()
+state reduce = false from motion.reduced()
+state box = ["width": 0, "height": 0]
+state radar = radarStart
+state radarPings = [:]
+state radarSince = 0
+state radarLast = 0
+state radarNow = 0 from time.now(100)
+
+let p = ["bg": color(.background), "fg": color(.text), "bright": color(.accent), "dim": color(.secondary), "err": color(.red)]
+
+func radarApply(out) {
+    radar = out.state
+    for s in out.sounds { audio.play(s.name, s.volume, s.pan, s.pitch) }
+    if out.open != "" { emit("reveal", out.open, "") }
+}
+
+func radarStepNow() {
+    if radarSince == 0 {
+        radarSince = radarNow
+        radarLast = radarNow
+        radarApply(radarSync(radar, chats, radarNow, reduce))
+        return
+    }
+    let hits = reduce ? [] : radarHits(radar, radarSince, radarLast, radarNow)
+    for b in hits { radarPings[b.id] = (radarPings[b.id] ?? 0) + 1 }
+    for s in radarPingSounds(radar, hits) { audio.play(s.name, s.volume, s.pan, s.pitch) }
+    radarLast = radarNow
+    if radarBusy(radar, radarNow) { radarApply(radarStep(radar, chats, radarNow, reduce)) }
+}
+
+on radar(kind, a, b, c) {
+    radarApply(radarAct(radar, kind, a, b, c, reduce))
+}
+
+on change(name) {
+    if name == "chats" && radarSince > 0 { radarApply(radarSync(radar, chats, radarNow, reduce)) }
+    if name == "radarNow" { radarStepNow() }
+}
+
+on key(name, extra) {
+    if extra != false { radarApply(radarAct(radar, "key", name, nil, nil, reduce)) }
+}
+
+exclusive on reveal(peerId, messageId) {
+    try {
+        let opened = await plugin.openChat(peerId)
+        if !opened { radarApply(radarAct(radar, "release", nil, nil, nil, reduce)) }
+    } catch err {
+        radarApply(radarAct(radar, "release", nil, nil, nil, reduce))
+    }
+}
+
+ZStack(alignment: .topLeading) {
+    RadarScreen(p: p, r: radar, pings: radarPings, since: radarSince, now: radarNow, width: box.width ?? 0, height: box.height ?? 0, reduce: reduce, loading: chats == "__loading__", top: insets.top, leading: insets.leading, trailing: insets.trailing)
+}.background(.background).fillWidth().fillHeight().geometry($box)

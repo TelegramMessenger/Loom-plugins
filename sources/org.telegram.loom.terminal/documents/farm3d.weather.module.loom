@@ -1,0 +1,22 @@
+export func f3Wet(i) = min(1, i * 1.2)
+export func f3Mist(i) = max(0, i - 0.4) / 0.6 * 0.8
+export func f3Gust(w) = w?.kind == "storm" ? 2.0 : (w?.kind == "windy" ? 1.5 : (w?.kind == "breeze" ? 1.15 : 1.0))
+
+export component F3Rain(i = 0.6, wind = 1, storm = false, top = 8) {
+    Particles3D(count: round(2600 * clamp(i, 0.05, 1)), follow: "camera", at: [0, top, 0], area: [34, 2, 34],
+                velocity: [[0, -12, 0], [0, -9, 0]], wind: wind, life: (top + 1) / 9.5, glyphs: "||!:'", color: storm ? "#c4d0e0" : "#dce6f0",
+                size: [0.07, 0.07], stretch: 0.05, farFade: 0.65, collide: true,
+                splash: ["glyphs": ".,'", "count": 1, "size": 0.12, "life": 0.16], rings: i, lit: false, seed: 11)
+}
+
+export component F3Fireflies(at = [-8, 0.9, -6], area = [10, 1.4, 8]) {
+    Particles3D(count: 40, at: at, area: area, wander: 0.6, life: 8, glyphs: "*.", color: ["#e8ff9a", "#7fd040"], size: [0.12, 0.08], lit: false, seed: 61)
+}
+
+export component F3Leaves(i = 0.4) {
+    Particles3D(count: round(260 * i), follow: "camera", at: [0, 3, 0], area: [30, 4, 30],
+                velocity: [[-0.3, -0.9, -0.3], [0.3, -0.5, 0.3]], wind: 0.8, wander: 0.4, spin: [-3, 3], life: 12,
+                glyphs: "*,'~", color: ["#d8682a", "#e9b53a"], size: [0.16, 0.14], collide: true, farFade: 0.4, seed: 71)
+}
+
+export func f3Cover(w) = w?.kind == "storm" ? 0.72 : (w?.kind == "rain" ? 0.7 : (w?.kind == "fog" ? 0.5 : (w?.kind == "windy" ? 0.42 : (w?.kind == "breeze" ? 0.35 : 0.2))))

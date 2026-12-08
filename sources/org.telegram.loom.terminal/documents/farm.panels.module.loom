@@ -1,0 +1,108 @@
+import "./farm.core.module.loom"
+import "./farm.tui.module.loom"
+
+export let farmWearSlots = ["head", "face", "neck", "shoulders", "back", "body", "waist", "hands", "legs", "feet"]
+export let farmRaidArt = [" ___    _    ___  ___  ", "| _ \\  /_\\  |_ _||   \\ ", "|   / / _ \\  | | | |) |", "|_|_\\/_/ \\_\\|___||___/ "]
+export let farmLootArt = ["      ($)      ", "    ($)($)     ", "  .:.($)($).:. ", " [###########] "]
+export let farmDazedArt = ["    .---.    ", "   ( @_@ )  *", "  * '---'    ", "    /| |\\  * "]
+export let farmShareArt = ["  /\\    \\|/ \\|/ ", " /__\\   _|_ _|_ "]
+export let farmAwayInk = ["crows": "#C8A8F0", "rot": "#FF8A70", "care": "#F3A65A", "soon": "#FFC24A"]
+export let farmAwayMark = ["crows": "v^v", "rot": "x_x", "care": "/!\\", "soon": "(!)"]
+
+func farmVisitLabel(a) = a.label ?? (farmTr("Farm.Panel.Chip." + a.id, a.id) + (a.id == "raid" ? " >:)" : a.id == "home" ? " <--" : ""))
+func farmVisitChipsW(actions) = sum(actions, a => count(farmVisitLabel(a)) + 5)
+func farmWearShort(x) = x == nil || str(x) == "" ? "" : (last(split(str(x), ".")) ?? str(x))
+func farmWearOn(o, s) = farmWearShort(o[s]) != ""
+func farmDoll(o) = [
+    farmWearShort(o.head) == "kasa" ? "_/^^^\\_" : farmWearShort(o.head) == "hood" ? " /'''\\ " : "  .-.  ",
+    farmWearOn(o, "face") ? " (=_=) " : " (o.o) ",
+    (farmWearOn(o, "shoulders") ? "[" : " ") + (farmWearOn(o, "neck") ? "~~~~~" : "--|--") + (farmWearOn(o, "shoulders") ? "]" : " "),
+    (farmWearOn(o, "hands") ? "@" : "o") + (farmWearOn(o, "back") ? "{" : "/") + (farmWearOn(o, "body") ? "[#]" : "| |") + (farmWearOn(o, "back") ? "}" : "\\") + (farmWearOn(o, "hands") ? "@" : "o"),
+    farmWearOn(o, "waist") ? "  =#=  " : "  -+-  ",
+    farmWearOn(o, "legs") ? " /###\\ " : "  / \\  ",
+    farmWearOn(o, "feet") ? " _] [_ " : " _/ \\_ "
+]
+func farmFlowAdd(a, e, cols) = count(a) == 0 ? [e] : tuiLen(last(a)) + tuiLen(e) + 2 <= cols ? slice(a, 0, count(a) - 1) + [last(a) + [tuiS("  ", farmTui.clear)] + e] : a + [e]
+export func farmPresenceLines(people, cols) = reduce(map(people, p => [tuiSB(p.on == false ? "o " : "• ", p.on == false ? farmTui.faint : farmTui.seed), tuiS(farmFitT(p.name ?? "?", 16), p.on == false ? farmTui.dim : farmTui.ink)] + ((p.doing ?? "") != "" ? [tuiS(" (" + p.doing + ")", farmTui.amber)] : [])), [], (a, e) => farmFlowAdd(a, e, cols))
+
+export component VisitBanner(owner, level, mode = "", actions = [], ev = "visitAct") {
+    let title = [tuiSB(">> ", farmTui.amber), tuiS(l10n("Farm.Panel.Visiting") + " ", farmTui.dim), tuiSB("[ " + farmFitT(owner ?? "?", 18) + " ]", farmTui.mate), tuiS(" · " + l10n("Farm.Panel.Lvl", str(level ?? 1)), farmTui.dim), tuiSB(" <<", farmTui.amber)]
+    let cols = max(tuiLen(title), farmVisitChipsW(actions))
+    TuiCard(win: false) {
+        Text(spans: tuiJoin([tuiTop(cols, "", farmTui.edge, false, "", ""), tuiMid(tuiPad([tuiS(padEnd("", floor((cols - tuiLen(title)) / 2)), farmTui.clear)] + title, cols), cols, farmTui.edge, false)])).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh)
+        TuiRow(cols: cols, win: false) {
+            Text(padEnd("", max(0, floor((cols - farmVisitChipsW(actions)) / 2)), "·")).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.clear)
+            for a in actions key a.id {
+                Text("[ " + farmVisitLabel(a) + " ]").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(a.ok == false ? farmTui.faint : (mode == a.id ? farmTui.inv : (a.id == "raid" ? farmTui.warn : farmTui.amber))).background(mode == a.id && a.ok != false ? farmTui.amber : farmTui.clear).hoverColor(a.ok == false ? farmTui.clear : farmTui.hover).pressColor(a.ok == false ? farmTui.clear : farmTui.press).pressOpacity(1).margin(trailing: farmTui.cw)
+                    .cursor(a.ok == false ? "operationNotAllowed" : "pointingHand").tooltip(a.ok == false ? (a.why ?? "") : (a.tip ?? "")).onTap { if a.ok != false { emit("farm", ev, a.id, nil) } }.id("farm-visit-" + a.id)
+            }
+        }
+        TuiEnd(cols: cols, win: false)
+    }
+}
+
+func farmRaidLines(target, stake, odds, win, lose, cooldown, result, loot, cols) = result == "win" ? map(farmLootArt, l => [tuiSB(tuiCenter(l, cols), farmTui.coin)]) + (win != "" ? reduce(range(count(split(win, "|"))), [], (acc, i) => acc + map(tuiWrap(trim(split(win, "|")[i]), cols - 2, 2), l => [i == 0 ? tuiSB(tuiCenter(l, cols), farmTui.seed) : tuiS(tuiCenter(l, cols), farmTui.coin)])) : [[tuiSB(tuiCenter(l10n("Farm.Panel.WorkedCoins", farmGrouped(loot)), cols), farmTui.seed)]]) : result == "lose" ? map(farmDazedArt, l => [tuiSB(tuiCenter(l, cols), farmTui.bad)]) + [[tuiSB(tuiCenter(l10n("Farm.Panel.CaughtCoins", farmGrouped(stake)), cols), farmTui.bad)]] + map(lose != "" ? tuiWrap(lose, cols - 2, 2) : [], l => [tuiS(tuiCenter(l, cols), farmTui.dim)]) : map(farmRaidArt, l => [tuiSB(tuiCenter(l, cols), farmTui.warn)]) + [[tuiS("", farmTui.clear)], [tuiS(padEnd(" " + l10n("Farm.Panel.Target"), 9), farmTui.faint), tuiSB("[ " + farmFitT(target ?? "?", cols - 13) + " ]", farmTui.mate)], [tuiS(padEnd(" " + l10n("Farm.Panel.Stake"), 9), farmTui.faint), tuiSB("($) " + farmGrouped(stake), farmTui.coin)], [tuiS(padEnd(" " + l10n("Farm.Panel.Odds"), 9), farmTui.faint)] + tuiBarS(clamp(odds, 0, 1), 1, 10, odds >= 0.5 ? farmTui.seed : farmTui.warn) + [tuiSB(" " + str(round(clamp(odds, 0, 1) * 100)) + "%", farmTui.ink)], [tuiS(padEnd(" " + l10n("Farm.Panel.IfWorks"), 15), farmTui.faint), tuiSB(parseInt(str(win)) != nil ? l10n("Farm.Panel.PlusCoins", farmGrouped(win)) : farmFitT(str(win), cols - 15), farmTui.seed)], [tuiS(padEnd(" " + l10n("Farm.Panel.IfFails"), 15), farmTui.faint), tuiSB("−" + farmGrouped(stake), farmTui.bad)]] + map(lose != "" ? tuiWrap(l10n("Farm.Panel.AndLose", lose), cols - 4, 2) : [], l => [tuiS("   " + l, farmTui.dim)]) + (cooldown != "" ? [[tuiS(" " + l10n("Farm.Panel.NextRaid", cooldown), farmTui.faint)]] : [])
+
+export component RaidCard(target, stake, odds, win, lose = "", cooldown = "", result = "", loot = 0, ev = "raid") {
+    let cols = 32
+    TuiCard {
+        Text(spans: tuiJoin([tuiTop(cols, result == "win" ? l10n("Farm.Panel.RaidLoot") : result == "lose" ? l10n("Farm.Panel.RaidFailed") : l10n("Farm.Panel.RaidTitle"), farmTui.edge, true, "", "")] + map(farmRaidLines(target, stake, odds, win, lose, cooldown, result, loot, cols), l => tuiMid(l, cols, farmTui.edge, true)))).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh)
+        TuiRow(cols: cols) {
+            if result == "" {
+                TuiButton(label: l10n("Farm.Panel.RaidGo"), primary: true).margin(trailing: farmTui.cw).onTap { emit("farm", ev, "go", nil) }.id("farm-raid-go")
+                TuiButton(label: l10n("Farm.Panel.Cancel"), primary: false).onTap { emit("farm", ev, "cancel", nil) }.id("farm-raid-cancel")
+            }
+            if result != "" {
+                TuiButton(label: l10n("Farm.Panel.OK"), primary: true).onTap { emit("farm", ev, "ok", nil) }.id("farm-raid-ok")
+            }
+        }
+        TuiEnd(cols: cols)
+    }
+}
+
+export component PresenceToast(name, action, ago = "now") {
+    Text(spans: tuiBox(min(56, count(farmFitT(name ?? "?", 16)) + count(farmFitT(action ?? "", 30)) + count(ago ?? "") + 8), "", [[tuiSB("[ " + farmFitT(name ?? "?", 16) + " ]", farmTui.mate), tuiS(" " + farmFitT(action ?? "", 30), farmTui.ink), tuiS(" · " + (ago ?? ""), farmTui.faint)]], farmTui.edge, false, "", "")).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+}
+
+export component PresenceList(people, cols = 56, win = true) {
+    TuiLines(cols: cols, lines: count(people) == 0 ? [[tuiS(l10n("Farm.Panel.Nobody"), farmTui.faint)]] : farmPresenceLines(people, cols), win: win)
+}
+
+export component ShareCard(name, level, decorCount, crops, ev = "share") {
+    let cols = 36
+    TuiCard(win: false) {
+        Text(spans: tuiJoin([tuiTop(cols, l10n("Farm.Panel.Share"), farmTui.edge, false, "", "")] + map(farmShareArt, l => tuiMid([tuiSB(tuiCenter(l, cols), farmTui.seed)], cols, farmTui.edge, false)) + [tuiMid([tuiSB(l10n("Farm.Panel.FarmOf", farmFitT(name ?? "?", cols - 14)), farmTui.ink), tuiS(" · " + l10n("Farm.Panel.Lvl", str(level ?? 1)), farmTui.dim)], cols, farmTui.edge, false), tuiMid([tuiS(farmFitT(l10n("Farm.Panel.ShareStats", str(decorCount ?? 0), str(crops ?? 0)), cols), farmTui.dim)], cols, farmTui.edge, false)])).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh)
+        TuiRow(cols: cols, win: false) {
+            TuiButton(label: l10n("Farm.Panel.ShareGo"), primary: true).margin(trailing: farmTui.cw).onTap { emit("farm", ev, "go", nil) }.id("farm-share-go")
+            TuiButton(label: l10n("Farm.Panel.Later"), primary: false).onTap { emit("farm", ev, "later", nil) }.id("farm-share-later")
+        }
+        TuiEnd(cols: cols, win: false)
+    }
+}
+
+export component SnapshotWatermark(name, level) {
+    Text(spans: [tuiS(farmTk.wv + " ", farmTui.edge), tuiSB("[ TERMINAL FARM · " + farmFitT(name ?? "?", 18) + " · " + l10n("Farm.Panel.Lvl", str(level ?? 1)) + " ]", farmTui.amber), tuiS(" " + farmTk.wv, farmTui.edge)]).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).padding(v: 2).background(farmTui.bg)
+}
+
+export component AwaySummary(text, lines) {
+    Text(spans: tuiBox(max(26, min(50, reduce(slice(lines, 0, 4), count(text ?? ""), (a, l) => max(a, count(l.text ?? "") + 4)))), text ?? l10n("Farm.Panel.Away"), map(slice(lines, 0, 4), l => [tuiSB(padEnd(farmAwayMark[l.kind] ?? "•", 4), farmAwayInk[l.kind] ?? farmTui.amber), tuiS(farmFitT(l.text ?? "", 46), farmTui.ink)]), farmTui.edge, false, "", "")).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+}
+
+export component WardrobePreview(slots = [], outfit = [:], cols = 40, win = true) {
+    let ss = count(slots) == 0 ? farmWearSlots : slots
+    TuiLines(cols: cols, lines: map(range(max(7, count(ss))), i => [tuiSB(padEnd(i < 7 ? farmDoll(outfit)[i] : "", 10), farmTui.amber)] + (i < count(ss) ? [tuiS(padEnd(farmFitT(farmTr("Farm.Panel.Slot." + ss[i], ss[i]), 10), 10) + ": ", farmTui.faint), tuiSB(farmWearOn(outfit, ss[i]) ? farmFitT(farmWearShort(outfit[ss[i]]), cols - 22) : "—", farmWearOn(outfit, ss[i]) ? farmTui.ink : farmTui.faint)] : [])), win: win)
+}
+
+export let farmLogoBig = [" _____  ___  ___  __  __  ___  _  _    _    _    ", "|_   _|| __|| _ \\|  \\/  ||_ _|| \\| |  /_\\  | |   ", "  | |  | _| |   /| |\\/| | | | | .` | / _ \\ | |__ ", "  |_|  |___||_|_\\|_|  |_||___||_|\\_|/_/ \\_\\|____|", " ___    _    ___  __  __ ", "| __|  /_\\  | _ \\|  \\/  |", "| _|  / _ \\ |   /| |\\/| |", "|_|  /_/ \\_\\|_|_\\|_|  |_|"]
+func farmDither(l) = join(map(range(count(l)), i => substring(l, i, i + 1) == " " ? " " : (i % 3 == 0 ? "▒" : "░")), "")
+func farmIntroLines(name, level, note, cols, dither) = [[tuiS("", farmTui.clear)]] + map(slice(farmLogoBig, 0, 4), l => [tuiSB(tuiCenter(dither ? farmDither(l) : l, cols), farmTui.amber)]) + [[tuiS("", farmTui.clear)]] + map(slice(farmLogoBig, 4, 8), l => [tuiSB(tuiCenter(dither ? farmDither(l) : l, cols), farmTui.amber)]) + [[tuiS("", farmTui.clear)], [tuiSB(tuiCenter(dither ? "" : "[ " + farmFitT(name ?? "?", 24) + " ] · " + l10n("Farm.Panel.Lvl", str(level ?? 1)), cols), farmTui.ink)], [tuiS(tuiCenter(dither ? "" : farmFitT(note ?? "", cols - 2), cols), farmTui.dim)], [tuiS(tuiCenter(dither ? "" : l10n("Farm.Panel.Skip"), cols), farmTui.faint)]]
+
+export component IntroSplash(name, level, note = "", seq = 0, ev = "intro", duration = 1.5) {
+    ZStack(alignment: .center) {
+        Rectangle().fill("#00000001").fillWidth().fillHeight()
+        Text(spans: tuiBox(53, "", farmIntroLines(name, level, note, 53, false), farmTui.edgeOn, true, "", "")).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55).opacity(0)
+            .keyframes(opacity: [0, 1, 1, 0], times: [0, 0.12, 0.62, 0.8], duration: duration, curve: "easeOut", restart: seq)
+        Text(spans: tuiBox(53, "", farmIntroLines(name, level, note, 53, true), farmTui.edge, true, "", "")).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).opacity(0)
+            .keyframes(opacity: [0, 0, 0.9, 0], times: [0, 0.6, 0.72, 1], duration: duration, curve: "easeOut", restart: seq)
+    }.fillWidth().fillHeight().pressOpacity(1).onTap { emit("farm", ev, "skip", nil) }.id("farm-intro")
+}

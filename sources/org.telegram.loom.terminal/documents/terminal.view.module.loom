@@ -1,0 +1,60 @@
+import "./terminal.data.module.loom"
+import "./terminal.text.module.loom"
+
+export component TermCrt(h) {
+    ZStack(alignment: .topLeading) {
+        Rectangle().gradient(colors: scanColors(scanCount(h)), stops: scanStops(scanCount(h), max(1, h)), angle: 90).fillWidth().fillHeight().id("scanlines")
+        Rectangle().gradient(colors: ["#00000000", "#00000000", "#00000038"], stops: [0, 0.75, 1], type: "radial").fillWidth().fillHeight().id("vignette")
+
+    }.fillWidth().fillHeight()
+}
+
+export component TermStatus(p, label, unread, warn, theme, time) {
+    HStack(spacing: 0, alignment: .center) {
+        Text("tgsh").font(size: 11, weight: .bold).monospaced().color(p.bg).padding(h: 6).background(p.bright)
+        Text(label).font(size: 11).monospaced().color(p.fg).lineLimit(1).padding(h: 8)
+        Spacer()
+        Text(unread).font(size: 11).monospaced().color(warn ? p.warn : p.dim).lineLimit(1).id("status-unread")
+        Text(theme).font(size: 11).monospaced().color(p.dim).padding(h: 12)
+        Text(time).font(size: 11, weight: .bold).monospaced().color(p.bg).padding(h: 6).background(p.dim).id("status-clock")
+    }.padding(leading: 14, trailing: 14, v: 5).fillWidth().background(p.panel)
+
+}
+
+export component TermMatrix(p, matrix, screen) {
+    ZStack(alignment: .topLeading) {
+        Rectangle().fill(p.bg).opacity(0.94).frame(width: max(1, screen.width), height: max(1, screen.height))
+        for col in matrix key col.id {
+            Text(spans: paint(columnText(col), p)).font(size: 13).monospaced().lineHeight(points: 15)
+                .padding(leading: col.x, top: col.start)
+                .keyframes(y: [0 - col.start - col.length * 15, screen.height - col.start], duration: col.duration, repeat: true)
+                .timeOffset(col.phase * col.duration)
+        }
+        Text(l10n("Matrix.Hint")).font(size: 11).monospaced().color(p.dim).padding(12).background(p.bg).cornerRadius(6).padding(16)
+    }.frame(width: max(1, screen.width), height: max(1, screen.height), alignment: .topLeading).clip().offset(x: screen.rootX ?? 0, y: screen.rootY ?? 0)
+}
+
+export component TermFall(p, fall, crumbs, fallKind, fallBox, chompPass, chompStep, crt, screen) {
+    Physics(gravity: [0, fallKind == "blast" ? 700 : fallGravity(fallBox.h)], bounds: fallKind != "blast", hz: 60, substeps: 2) {
+        for b in fall key b.id {
+            Text(b.t).font(size: b.size).monospaced().color(p[b.c] ?? p.fg).lineLimit(1)
+                .offset(x: b.x, y: b.y)
+                .body(.dynamic, restitution: 0.3, friction: 0.45, linearDamping: fallKind == "blast" ? 0 : 0.3, velocity: [b.vx, b.vy], spin: b.spin, collide: fallKind != "blast")
+                .id("g" + str(b.id))
+        }
+        for k in crumbs key k.id {
+            Text(k.t).font(size: 12, weight: .bold).monospaced().color(p.dim).lineLimit(1)
+                .offset(x: k.x, y: k.y)
+                .body(.dynamic, collide: false, velocity: [k.vx, k.vy], spin: k.spin)
+                .id("k" + str(k.id))
+        }
+        if fallKind != "blast" {
+        Text(pacFrame(chompPass, chompStep)).font(size: 12, weight: .bold).monospaced().lineHeight(points: 11).lineLimit(5).color(p.fg)
+            .shadow(color: p.glow, radius: 6, x: 0, y: 0, opacity: crt ? 0.7 : 0)
+            .frame(width: pacSize, height: pacTall, alignment: .topLeading)
+            .offset(x: pacStart(fallBox.w), y: fallBox.h - pacTall - 1)
+            .body(.kinematic, velocity: [pacSpeed(fallBox.w), 0], collide: false)
+            .id("chomper")
+        }
+    }.frame(width: max(1, fallBox.w), height: max(1, fallBox.h), alignment: .topLeading).clip().offset(x: screen.rootX ?? 0, y: screen.rootY ?? 0)
+}

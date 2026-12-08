@@ -1,0 +1,139 @@
+import "./farm.core.module.loom"
+import "./farm.tui.module.loom"
+import "./farm.wardrobe.module.loom"
+import "./farm.panels.module.loom"
+
+export let farmVisitWindows = ["raid", "gift", "wardrobe"]
+export let farmVisitKinds = ["wear", "giftGo", "shareGo", "share", "raid", "visitHelp"]
+export let farmLiveStart = ["owner": nil, "visitors": [], "acts": [], "since": 0, "seen": 0, "home": false, "poll": 4000, "toasts": [], "busy": false, "fails": 0]
+
+func fvOut(f, fx) = ["farm": f, "fx": fx]
+func fvCall(name, input) = ["kind": "call", "name": name, "input": input]
+func fvSound(n, v, p) = ["kind": "sound", "name": n, "volume": v, "pan": 0, "pitch": p]
+func fvRow(key, text, c, act, a, perk) = ["key": key, "text": text, "c": c, "act": act, "a": a, "perk": perk, "locked": false]
+func fvVisiting(f) = f.visit != nil && f.owner != f.me?.id
+func fvOwner(f) = f.visit?.owner?.id
+
+export func farmRaidQuote(f) = f.visit?.rules?.raid
+export func farmRaidPlot(f) = first(farmRaidQuote(f)?.plots ?? []) ?? -1
+export func farmRaidInput(f) = ["action": "raid", "owner": fvOwner(f), "stake": farmRaidQuote(f)?.stake ?? 0, "odds": farmRaidQuote(f)?.odds ?? 0]
+export func farmRaidReady(f) = fvVisiting(f) && farmRaidQuote(f) != nil && farmRaidQuote(f).blocked == nil
+
+func fvDecorText(items) = join(map(keys(items ?? [:]), k => str(items[k]) + " " + l10n("Farm.Decor." + k)), ", ")
+func fvPct(v) = (v > 0 ? "+" : "") + str(v) + "%"
+func fvGuard(f, g) = g.kind == "dog" ? l10n("Farm.Raid.Dog", f.visit?.dog?.name ?? "REDO") : g.kind == "decor" ? l10n("Farm.Raid.Decor", farmFit(fvDecorText(g.items), 22)) : g.kind == "home" ? l10n("Farm.Raid.Home", farmFitT(farmHandle(f.visit?.owner), 14)) : g.kind == "alert" ? l10n("Farm.Raid.Alert", str(g.qty ?? 1)) : g.kind == "fog" ? l10n("Farm.Raid.Fog") : g.kind
+func fvLine(label, value, w) = farmFit(label, w - 8) + padStart(value, w - count(farmFit(label, w - 8)))
+
+export func farmRaidRows(f) {
+    let q = farmRaidQuote(f)
+    let w = 44
+    let guards = map(q?.guards ?? [], g => fvRow("g" + g.kind, fvLine("  " + fvGuard(f, g), fvPct(g.value), w), g.value < 0 ? farmTui.bad : farmTui.seed, "", nil, ""))
+    let go = [...fvRow("go", l10n("Farm.Raid.GoLine", str(q?.odds ?? 0) + "%", farmGrouped(q?.stake ?? 0)), farmTui.amber, "raidGo", nil, l10n("Farm.Raid.GoPerk")), "btns": [["Farm.Raid.Go", "raidGo", ""], ["Farm.Raid.Cancel", "close", ""]]]
+    let blocked = fvRow("blocked", l10n("Farm.Raid.Blocked." + (q?.blocked ?? "nothing")), farmTui.warn, "", nil, "")
+    return q == nil ? [fvRow("loading", l10n("Farm.Loading"), farmTui.dim, "", nil, "")] : [q.blocked == nil ? go : blocked, fvRow("odds", fvLine(l10n("Farm.Raid.Odds"), str(q.odds) + "% " + tuiBar(q.odds, 100, 10), w), farmTui.amber, "", nil, ""), fvRow("base", fvLine("  " + l10n("Farm.Raid.Base"), str(q.base ?? 80) + "%", w), farmTui.dim, "", nil, "")] + guards + [fvRow("stake", fvLine(l10n("Farm.Raid.Stake"), "¥" + farmGrouped(q.stake), w), farmTui.coin, "", nil, l10n("Farm.Raid.StakePerk"))] + ((q.fine ?? 0) > 0 ? [fvRow("fine", fvLine(l10n("Farm.Raid.Fine", f.visit?.dog?.name ?? "REDO"), "-¥" + farmGrouped(q.fine), w), farmTui.bad, "", nil, "")] : []) + [fvRow("loot", fvLine(l10n("Farm.Raid.Loot", str(count(q.plots ?? []))), "~" + str(q.loot?.units ?? 0) + " = ¥" + farmGrouped(q.loot?.value ?? 0), w), farmTui.seed, "", nil, "")]
+}
+export func farmRaidHead(f) = l10n("Farm.Raid.Head", farmFitT(farmHandle(f.visit?.owner), 16))
+export func farmRaidFoot(f) = l10n("Farm.Raid.Foot", str(farmRaidQuote(f)?.left ?? 0))
+
+func fvGiftable(f) = filter(keys(f.me?.inventory?.barn ?? [:]), id => (f.me.inventory.barn[id] ?? 0) > 0)
+func fvGiftLine(name, have) = farmFit(name, 20) + padStart("x" + str(have), 6)
+export func farmGiftRows(f) {
+    let g = f.visit?.rules?.gift
+    let crops = map(fvGiftable(f), id => [...fvRow("c" + id, fvGiftLine(farmCrop(f, id)?.name ?? id, f.me.inventory.barn[id]), farmTui.ink, "giftGo", "crop:" + id + ":1", ""), "btns": [["Farm.Gift.One", "giftGo", "crop:" + id + ":1"]] + (f.me.inventory.barn[id] >= 5 ? [["Farm.Gift.Five", "giftGo", "crop:" + id + ":5"]] : [])])
+    let items = map(filter(["fertilizer", "dogFood"], id => ((f.me?.inventory?.items ?? [:])[id] ?? 0) > 0), id => [...fvRow("i" + id, fvGiftLine(l10n("Farm.Gift.Item." + id), f.me.inventory.items[id]), farmTui.ink, "giftGo", "item:" + id + ":1", ""), "btns": [["Farm.Gift.One", "giftGo", "item:" + id + ":1"]]])
+    return g == nil ? [fvRow("loading", l10n("Farm.Loading"), farmTui.dim, "", nil, "")] : g.blocked != nil ? [fvRow("blocked", l10n("Farm.Gift.Blocked." + g.blocked, farmFitT(farmHandle(f.visit?.owner), 16)), farmTui.warn, "", nil, "")] + (g.blocked == "friends" ? [[...fvRow("add", l10n("Farm.Gift.AddFriend"), farmTui.amber, "social", "add:" + str(fvOwner(f)), ""), "btns": [["Farm.Friends.Add", "social", "add:" + str(fvOwner(f))]]]] : []) : count(crops) + count(items) == 0 ? [fvRow("empty", l10n("Farm.Gift.Empty"), farmTui.dim, "", nil, "")] : crops + items
+}
+export func farmGiftHead(f) = l10n("Farm.Gift.Head", farmFitT(farmHandle(f.visit?.owner), 16), str(f.visit?.rules?.gift?.left ?? 0))
+
+export func farmVisitRows(f, t) = f.view == "raid" ? farmRaidRows(f) : f.view == "gift" ? farmGiftRows(f) : farmWearRows(f)
+export func farmVisitHead(f) = f.view == "raid" ? farmRaidHead(f) : f.view == "gift" ? farmGiftHead(f) : farmWearHead(f)
+export func farmVisitFoot(f) = f.view == "raid" ? farmRaidFoot(f) : f.view == "gift" ? l10n("Farm.Gift.Foot") : farmWearFoot(f)
+export func farmVisitTabs(f) = f.view == "wardrobe" ? farmWearTabs : []
+export func farmVisitOpen(f, w) = w == "wardrobe" && f.wearCat == nil ? [fvCall("wardrobe", [:])] : (w == "raid" || w == "gift") && fvVisiting(f) ? [fvCall("farm", ["owner": fvOwner(f)])] : []
+
+func fvGiftInput(f, a) = split(a, ":")[0] == "crop" ? ["action": "gift", "owner": fvOwner(f), "crop": split(a, ":")[1], "qty": parseInt(split(a, ":")[2] ?? "1") ?? 1] : ["action": "gift", "owner": fvOwner(f), "item": split(a, ":")[1], "qty": parseInt(split(a, ":")[2] ?? "1") ?? 1]
+export func farmVisitEvent(f, kind, a, b, now) = kind == "share" && a == "go" ? farmVisitEvent([...f, "shareCard": false], "shareGo", nil, nil, now) : kind == "share" && a == "later" ? fvOut([...f, "shareCard": false], []) : kind == "share" ? fvOut([...f, "shareCard": f.shareCard != true, "raidResult": nil], f.shareCard == true ? [] : [fvCall("share", [:]), fvSound("breach-key", 0.2, 1.2)]) : kind == "raid" ? fvOut([...f, "raidResult": nil], []) : kind == "visitHelp" ? fvOut([...f, "tool": "water", "status": l10n("Farm.Visit.HelpHint"), "tone": "fg"], [fvSound("breach-key", 0.3, 1.2)]) : kind == "wear" ? farmWearAct(f, a) : kind == "giftGo" ? fvOut([...f, "status": l10n("Farm.Gift.Giving"), "tone": "dim"], [fvCall("act", fvGiftInput(f, a)), fvSound("radar-blip", 0.25, 1.6)]) : kind == "shareGo" ? ((f.share?.link ?? f.referral?.link) != nil ? fvOut([...f, "view": farmMine(f) ? "home" : "visit", "status": l10n("Farm.Share.Making"), "tone": "dim"], [["kind": "share", "text": f.share?.caption ?? l10n("Farm.Share.Text", str(f.me?.level ?? 1), str(count(keys(f.me?.collection ?? [:])))), "link": f.share?.link ?? f.referral.link], fvSound("breach-key", 0.25, 1.1)]) : fvOut([...f, "status": l10n("Farm.Share.NoLink"), "tone": "warn"], [fvCall("share", [:])])) : fvOut(f, [])
+
+export func farmVisitReply(f, name, r) = name == "wardrobe" ? fvOut([...f, "wearDown": false, "wearCat": r.catalog, "me": f.me == nil ? nil : [...f.me, "wardrobe": ["owned": r.owned ?? [], "outfit": r.outfit ?? [:], "earned": r.earned ?? []]]], []) : name == "share" ? fvOut([...f, "share": r], []) : fvOut(f, [])
+func fvKeepQuote(out, r) = r.raid == nil || out.farm.visit == nil ? out : [...out, "farm": [...out.farm, "view": r.errorCode == "QUOTE" ? "raid" : out.farm.view, "sel": r.errorCode == "QUOTE" ? 0 : out.farm.sel, "visit": [...out.farm.visit, "rules": [...(out.farm.visit.rules ?? [:]), "raid": r.raid]]]]
+func fvLootCoins(f, events) = sum(filter(events, e => e.kind == "stolen"), e => (e.qty ?? 0) * (farmCrop(f, e.crop ?? "")?.sellPrice ?? 0))
+func fvRaidEvent(r) = first(r.events ?? [], e => e.kind == "raid")
+export func farmVisitKeep(out, r) = fvRaidEvent(r) == nil ? fvKeepQuote(out, r) : [...fvKeepQuote(out, r), "farm": [...fvKeepQuote(out, r).farm, "raidResult": ["target": farmFitT(farmHandle(out.farm.visit?.owner), 18), "stake": fvRaidEvent(r).stake ?? 0, "odds": fvRaidEvent(r).odds ?? 0, "result": fvRaidEvent(r).result == "ok" ? "win" : "lose", "loot": fvLootCoins(out.farm, r.events ?? []), "units": fvRaidEvent(r).qty ?? 0, "win": l10n("Farm.Raid.WinLine", str(fvRaidEvent(r).qty ?? 0), farmGrouped(fvLootCoins(out.farm, r.events ?? [])), farmGrouped(fvRaidEvent(r).stake ?? 0), (fvLootCoins(out.farm, r.events ?? []) >= (fvRaidEvent(r).stake ?? 0) ? "+¥" : "-¥") + farmGrouped(abs(fvLootCoins(out.farm, r.events ?? []) - (fvRaidEvent(r).stake ?? 0)))), "why": fvRaidEvent(r).result ?? "", "at": r.now ?? 0]]]
+
+export func farmLiveOwner(f) = f.owner != nil && f.owner != "" ? f.owner : f.me?.id
+export func farmLiveInput(f, live, pos, tgt, action) = ["owner": farmLiveOwner(f), "x": pos == nil ? nil : round(pos[0] * 10) / 10, "z": pos == nil ? nil : round(pos[1] * 10) / 10, "target": tgt ?? "", "action": action ?? "", "since": live.owner == farmLiveOwner(f) ? live.since : 0, "session": f.session ?? ""]
+func fvActText(a) = l10n("Farm.Live." + (a.kind == "raid" ? "raid." + (a.text ?? "ok") : a.kind), farmFitT(a.name ?? "?", 14), count(a.plots ?? []) > 0 ? str(a.plots[0] + 1) : "", a.crop ?? "", str(a.qty ?? 0))
+func fvToast(text, c, t, key) = ["text": text, "c": c, "at": t, "key": key]
+func fvArrive(live, r, me) = filter(r.visitors ?? [], v => !any(live.visitors ?? [], o => o.id == v.id))
+func fvLeft(live, r) = filter(live.visitors ?? [], v => !any(r.visitors ?? [], o => o.id == v.id))
+export func farmLiveMerge(live, r, f, t) = r.owner != farmLiveOwner(f) ? [...live, "busy": false] : farmLiveMerge2(live, r, f, t)
+func farmLiveMerge2(live, r, f, t) {
+    let fresh = live.owner == r.owner
+    let acts = filter(r.acts ?? [], a => a.id > (fresh ? live.seen : 0) && a.mine != true)
+    let mine = farmMine(f)
+    let came = fresh ? map(fvArrive(live, r, f.me?.id), v => fvToast(l10n(v.host == true ? "Farm.Live.HostHome" : (mine ? "Farm.Live.Came" : "Farm.Live.Here"), farmFitT(v.name ?? "?", 14)), v.host == true ? farmTui.warn : farmTui.mate, t, "in" + str(v.id))) : []
+    let went = fresh ? map(fvLeft(live, r), v => fvToast(l10n("Farm.Live.Left", farmFitT(v.name ?? "?", 14)), farmTui.dim, t, "out" + str(v.id))) : []
+    let said = map(acts, a => fvToast(fvActText([...a, "crop": farmCropName(f, a.crop ?? "")]), a.kind == "raid" || a.kind == "prank" || a.kind == "steal" ? farmTui.bad : a.kind == "gift" ? farmTui.coin : farmTui.ink, t, "a" + str(a.id)))
+    let toasts = slice(filter(fresh ? live.toasts ?? [] : [], x => t - x.at < 7000) + came + went + said, max(0, count(filter(fresh ? live.toasts ?? [] : [], x => t - x.at < 7000)) + count(came) + count(went) + count(said) - 4), 99)
+    let all = (fresh ? live.acts ?? [] : []) + filter(r.acts ?? [], a => a.id > (fresh ? live.seen : 0))
+    return [...live, "owner": r.owner, "vprev": fresh ? live.visitors ?? [] : [], "visitors": r.visitors ?? [], "acts": slice(all, max(0, count(all) - 20), count(all)), "seen": max(fresh ? live.seen : 0, reduce(r.acts ?? [], 0, (m, a) => max(m, a.id ?? 0))), "since": max(fresh ? live.since : 0, reduce(r.acts ?? [], 0, (m, a) => max(m, a.at ?? 0))), "home": r.home == true, "poll": !mine || count(r.visitors ?? []) > 0 ? clamp(r.poll ?? 4000, 3000, 5000) : 16000, "toasts": toasts, "busy": false, "fails": 0, "news": count(said) > 0 ? (live.news ?? 0) + count(said) : (live.news ?? 0)]
+}
+export func farmLiveFail(live, err) = [...live, "busy": false, "fails": (live.fails ?? 0) + 1, "poll": contains(["DISABLED", "MAINTENANCE", "BANNED", "OLD_PLUGIN"], err?.parameters?.code ?? "") ? 60000 : clamp((live.poll ?? 4000) * 2, 8000, 30000)]
+export func farmLiveDue(live, f, nowMs) = (!live.busy || nowMs - (live.at ?? 0) > 20000) && f.me != nil && !f.demo && (f.session ?? "") != "" && (live.owner != farmLiveOwner(f) || nowMs - (live.at ?? 0) >= (live.poll ?? 4000))
+export func farmLiveFresh(live, t) = filter(live.toasts ?? [], x => t - x.at < 6500)
+
+export func farmLiveLines(live, f, t) = farmPresenceLines(farmLivePeople(live), 36) + map(farmLiveFresh(live, t), x => [tuiS(farmFitT(x.text, 36), x.c)])
+
+
+export let farmLiveDoing = ["idle", "walk", "work", "water", "plant", "harvest", "cheer", "flex", "shrug", "stretch", "wipe", "look", "scratch", "pet", "sit", "sleep", "wave", "raid", "steal", "caught", "prank", "gift", "weed", "spray", "clear", "fertilize", "build", "feed", "wear", "upgrade", "expand"]
+export func farmLiveDoingOf(c) = contains(farmLiveDoing, c ?? "") ? c : "look"
+
+func fvDecorCount(f) = count(f.home?.layout ?? [])
+export func farmShareCrops(f) = count(filter(f.home?.plots ?? [], p => p.crop != nil))
+export func farmShareDecor(f) = fvDecorCount(f)
+
+
+export func farmVisitActions(f) = [["id": "help", "label": l10n("Farm.Visit.Help"), "ok": (f.visit?.rules?.help?.expLeft ?? 1) > 0, "why": l10n("Farm.Visit.HelpCap"), "tip": l10n("Farm.Visit.HelpTip")], ["id": "gift", "label": l10n("Farm.Visit.Gift"), "ok": f.visit?.rules?.gift?.blocked == nil, "why": l10n("Farm.Gift.Blocked." + (f.visit?.rules?.gift?.blocked ?? "limit"), farmFitT(farmHandle(f.visit?.owner), 16)), "tip": l10n("Farm.Tip.gift")], ["id": "raid", "label": l10n("Farm.Visit.Raid", str(farmRaidQuote(f)?.odds ?? 0) + "%"), "ok": farmRaidQuote(f) != nil && farmRaidQuote(f).blocked == nil, "why": l10n("Farm.Raid.Blocked." + (farmRaidQuote(f)?.blocked ?? "nothing")), "tip": l10n("Farm.Tip.raid")], ["id": "home", "label": l10n("Farm.Button.home")]]
+export func farmLivePeople(live) = map(slice(live.visitors ?? [], 0, 4), v => ["name": (v.host == true ? "* " : "") + (v.name ?? "?") + " " + l10n("Farm.Lv", str(v.level ?? 1)), "doing": l10n("Farm.Live.Doing." + farmLiveDoingOf(v.action ?? "look")), "on": true])
+
+export func farmLiveBusy(live, nowMs) = [...live, "busy": true, "at": nowMs]
+export func farmLiveBeat(f, live, g) = farmLiveInput(f, live, f.g3 == true ? [g.fx, g.fz] : nil, g.tgt ?? "", farmLiveDoingOf(g.clip ?? "idle"))
+export func farmLiveBye(owner, f) = ["owner": owner, "leave": true, "session": f.session ?? ""]
+export func farmLiveCanLeave(owner, f) = owner != nil && f.me != nil && !f.demo && (f.session ?? "") != ""
+export func farmShareFallback(f) = [...f, "view": "players", "tab": "find", "sel": 0, "status": l10n("Farm.Share.Fallback"), "tone": "fg"]
+export func farmShareArgs(s, pic) = ["image": pic ?? "", "text": s.text ?? "", "url": s.link ?? ""]
+export func farmShareSent(f) = [...f, "status": l10n("Farm.Share.Sent"), "tone": "fg"]
+func fvDockLines(live, f, t, h) = h < 600 ? slice(farmLiveLines(live, f, t), 0, 2) : farmLiveLines(live, f, t)
+func fvDockTop(f, hud) = hud + (f.view == "visit" && f.visit != nil ? 66 : 4)
+
+export component FarmSocialLayer(f, live, shot, t, w, h, top, hud, windows) {
+    if shot {
+        VStack(spacing: 0) {
+            Spacer()
+            HStack(spacing: 0) { Spacer(); SnapshotWatermark(name: f.me?.name ?? "", level: f.me?.level ?? 1) }
+        }.padding(trailing: 18, bottom: 18).frame(width: max(1, w), height: max(1, h)).id("farm-shot-mark")
+    }
+    if !shot && f.me != nil && f.build == nil && !windows && f.menu != true && count(farmLiveLines(live, f, t)) > 0 {
+        HStack(spacing: 0) {
+            if w < 900 { Spacer() }
+            Text(spans: tuiBox(tuiCols(fvDockLines(live, f, t, h), 36), "", fvDockLines(live, f, t, h), farmTui.edge, false, farmMine(f) ? l10n("Farm.Live.TitleHome", str(count(live.visitors ?? []))) : l10n("Farm.Live.TitleVisit", str(count(live.visitors ?? []))), farmTui.mate)).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+            if w >= 900 { Spacer() }
+        }.margin(leading: 10, trailing: 12, top: top + fvDockTop(f, hud)).frame(width: max(1, w - 22)).id("farm-live-dock")
+    }
+    if !shot && f.me != nil && f.visit != nil && f.view == "visit" && f.build == nil && f.raidResult == nil && f.shareCard != true && f.menu != true {
+        HStack(spacing: 0) { Spacer(); VisitBanner(owner: farmHandle(f.visit?.owner), level: f.visit?.owner?.level ?? 1, actions: farmVisitActions(f)); Spacer() }.margin(top: top + hud + 2).frame(width: max(1, w)).id("farm-visit-banner")
+    }
+    if !shot && f.raidResult != nil {
+        VStack(spacing: 0) { Spacer(); HStack(spacing: 0) { Spacer(); RaidCard(target: f.raidResult.target, stake: f.raidResult.stake, odds: f.raidResult.odds / 100, win: f.raidResult.win ?? l10n("Farm.Raid.Win", str(f.raidResult.units)), lose: l10n("Farm.Raid.Lose." + f.raidResult.why), result: f.raidResult.result, loot: f.raidResult.loot); Spacer() }; Spacer() }.frame(width: max(1, w), height: max(1, h)).id("farm-raid-card")
+    }
+    if !shot && f.shareCard == true {
+        VStack(spacing: 0) { Spacer(); HStack(spacing: 0) { Spacer(); ShareCard(name: f.me?.name ?? "", level: f.me?.level ?? 1, decorCount: farmShareDecor(f), crops: farmShareCrops(f)); Spacer() }; Spacer() }.frame(width: max(1, w), height: max(1, h)).id("farm-share-card")
+    }
+}
+
+func fvVisitingPrefix() = split(l10n("Farm.Visiting", "@@@"), "@@@")[0] ?? "@@@"
+export func farmVisitArrived(f, r) = f.status == l10n("Farm.Visiting", farmHandle(r.owner)) || (count(fvVisitingPrefix()) > 3 && startsWith(f.status ?? "", fvVisitingPrefix())) ? [...f, "status": l10n("Farm.Visit.Arrived", farmFitT(farmHandle(r.owner), 18)), "tone": "fg"] : f
+export func farmVisitSettle(f) = fvVisiting(f) && count(f.visit?.farm?.plots ?? []) > 0 && count(fvVisitingPrefix()) > 3 && startsWith(f.status ?? "", fvVisitingPrefix()) ? [...f, "status": l10n("Farm.Visit.Arrived", farmFitT(farmHandle(f.visit?.owner), 18)), "tone": "fg"] : f
+
+export func farmHostCard(f, t) = l10n("Farm.Lv", str(f.visit?.owner?.level ?? 1)) + (f.visit?.owner?.lastSeen != nil && t - f.visit.owner.lastSeen >= 60000 ? " · " + l10n("Farm.Host.Seen", farmAgo(max(0, t - f.visit.owner.lastSeen))) : "")
+export func farmHostInfo(f, t) = ["title": farmFitT(farmHandle(f.visit?.owner), 18) + " " + l10n("Farm.Host.Offline"), "text": farmHostCard(f, t) + " · " + l10n("Farm.Host.Click"), "need": "", "button": "", "act": ""]

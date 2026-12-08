@@ -1,0 +1,1313 @@
+import telegram
+import plugin
+import time
+import motion
+import p2d
+import audio
+import bot
+import haptic
+import g3d
+import "./radar.module.loom"
+import "./breach.module.loom"
+import "./farm.module.loom"
+import "./farm.logic.module.loom"
+import "./farm.forge.module.loom"
+import "./farm.demo.module.loom"
+import "./farm.boot.module.loom"
+import "./farm3d.game.module.loom"
+import "./farm3d.layout.module.loom"
+import "./farm3d.build.module.loom"
+import "./farm3d.crows.module.loom"
+import "./farm3d.living.module.loom"
+import "./farm3d.events.module.loom"
+import "./farm3d.world.module.loom"
+import "./farm.tui.module.loom"
+import "./farm.panels.module.loom"
+import "./farm.core.module.loom"
+import "./farm.visit.module.loom"
+import "./farm.social.module.loom"
+import "./farm3d.social3d.module.loom"
+import "./terminal.data.module.loom"
+import "./terminal.text.module.loom"
+import "./terminal.view.module.loom"
+
+voxels crow(palette: ["k": "#1c1a22", "y": "#e0b040"], size: [3, 3, 4], data: """
+... .k. .k. ...
+.k. kkk kkk .k.
+... ... .k. .y.
+""", scale: 0.1)
+
+state context = [:]
+state grants = [] from plugin.grants()
+state chats = "__loading__" from telegram.chats.list(folder: "root", count: 100)
+state autoFr = 0
+state autoPeers = nil from telegram.chats.filtered(filter: "users", count: autoFr == 1 ? 200 : 0)
+state me = nil from telegram.profile.self()
+state active = nil
+state activeTitle = ""
+state previous = nil
+state history = "__idle__" from telegram.messages.history(peerId: active, count: 60)
+state busy = false
+state typing = nil from telegram.events.onTyping(peerId: active != nil && !busy ? active : "")
+state typist = ""
+state peekPeer = nil
+state peekCount = 20
+state peekTitle = ""
+state peek = "__idle__" from telegram.messages.history(peerId: peekPeer, count: peekCount)
+state searchQuery = ""
+state searchPeer = nil
+state found = "__idle__" from telegram.search.messages(query: searchQuery == "" ? nil : searchQuery, filter: "all", peerId: searchPeer, count: 20, cursor: nil, fromPeerId: nil, minDate: nil, maxDate: nil, scope: "everywhere", folderId: nil)
+state line = ""
+state console = []
+state commands = []
+state back = 0
+state seq = 0
+state lastTs = 0
+state pendingPeer = nil
+state pendingWhoami = false
+state insets = ["top": 0, "leading": 0, "trailing": 0, "bottom": 0, "collapsed": false] from plugin.chromeInsets()
+state composerStyle = "plain"
+state theme = "telegram" from plugin.recall("theme", "telegram")
+state crt = false from plugin.recall("crt", false)
+state farmAudio = ["sfx": true, "music": true] from plugin.recall("farm.audio", ["sfx": true, "music": true])
+state reduce = false from motion.reduced()
+state now = 0 from time.now(60000)
+state openedAt = 0
+state booting = false
+state bootRun = 0
+state bootShown = 0
+state bootStep = 0 from time.tick(60, 12, bootRun, booting)
+state screen = ["width": 0, "height": 0]
+state matrix = []
+state matrixRun = 0
+state matrixJob = nil
+state statsJob = nil
+state fall = []
+state fallRun = 0
+state fallJob = nil
+state chomping = false
+state chompStep = 0 from time.tick(50, 40, fallRun, chomping)
+state chompPass = 1
+state chompLast = 0
+state crumbs = []
+state pieces = []
+state fallKind = "clear"
+state screenMode = "terminal"
+state gameNext = ""
+state radar = radarStart
+state radarPings = [:]
+state radarSince = 0
+state radarLast = 0
+state radarOn = false
+state radarNow = 0 from time.now(100, radarOn)
+state breachGame = breachNew([], 0, false)
+state breachSpin = breachSpinStart
+state breachShade = breachShadeStart
+state breachClock = breachClockStart
+state breachOn = false
+state breachMs = 0 from time.frame(60, 0, breachOn && !breachClock.frozen)
+state breachBest = [] from plugin.recall("breach.best", [])
+state fallBox = ["w": 0, "h": 0]
+state clearedAt = 0
+state farm = farmStart
+state farm3 = farmStart
+state winAcc = 0
+state farmOn = false
+state farmBoot = nil
+state farmBooting = false
+state farmBootRun = 0
+state farmBootK = 0 from time.tick(80, 90, farmBootRun, farmBooting)
+state farmPlayed = false from plugin.recall("farm.played", false)
+state farmPoll = 0 from time.now(300000, screenMode == "terminal" && farmPlayed && granted("bot.call"))
+state farmNow = 0 from time.now(1000, farmOn)
+state live = farmLiveStart
+state shot = false
+state shotUntil = 0
+state liveVis = -1 from time.frame(0.25, 0, farmOn && screenMode == "farm" && farm.me != nil && !farm.demo && granted("bot.call"))
+state liveSeen = -99
+state farmPos = nil from p2d.position("farmer", 250)
+state g3 = f3Start
+state g3Ascii = true
+state g3f = f3Cam0
+state g3t = 0.0
+state g3beds = []
+state g3bq = false
+state farmLate = 0
+state g3pm = -1
+state g3Ms = 0 from time.frame(0, 0, screenMode == "farm" && g3f.live)
+state askedAudio = false from plugin.recall("askedAudio", false)
+state resume = [] from plugin.recall("resume", [])
+state resumed = false
+state g3hov = ""
+state g3march = 0
+state g3decOk = false
+state g3marchOn = false
+state g3ga = [0.0, 0.0]
+state g3gh = ""
+state g3lay = []
+state g3own = nil
+state g3laySrc = nil
+state g3nav = [[], [], []]
+state g3cw = f3CrowsStart
+state g3liv = f3LivingStart
+state crowRate = 0.012
+state g3cwAt = 0
+state g3away = nil
+state g3harv = -1
+state g3chip = ""
+state g3phase = ""
+state g3evKey = ""
+state introOn = false
+state introSeen = false
+state introSeq = 0
+state g3awayId = 0
+
+func pal() = palettes[theme] ?? palettes["telegram"]
+
+func mac() = theme == "mac" || theme == "telegram"
+
+func home() = context.point == "emptyChat"
+
+func clock(ts) = stamp(time.dateParts(ts ?? 0))
+
+func sender(peer) = peer == nil ? activeTitle : (peer.username ?? peer.title)
+
+func author(msg) = msg.isIncoming ? sender(msg.author) : "you"
+
+func recent() = items(chats)
+func farmFindContacts() = map(filter(recent(), c => c.peer?.kind == "user"), c => ["peerId": c.peerId, "title": chatName(c)])
+func farmDropContacts(o) = o?.farm != nil && o.farm.contacts != nil ? [...o, "farm": [...o.farm, "contacts": nil]] : o
+func f3Calm(f) = [...f, "view": farmMine(f) ? "home" : "visit", "sel": nil, "qty": nil, "qtyKey": nil, "pop": nil, "shake": nil, "seedSel": nil, "seedPick": nil, "hover": nil, "peek": nil, "bubble": nil, "menu": nil, "tab": nil, "status": nil, "tone": nil, "statusAt": nil, "petSay": nil, "contacts": nil, "who": nil, "pos": nil, "n": nil, "gain": nil, "levelUpShown": nil, "guideStep": nil, "guideOff": nil, "zoom": nil, "zoomRaw": nil, "pan": nil, "panBase": nil, "topBy": nil, "mkt": nil, "inv": nil, "forge": nil, "walk": nil, "walking": nil, "walkSeq": nil, "route": nil, "mark": nil, "wp": nil, "queue": nil, "polling": nil, "syncedAt": nil]
+
+func self() = me != nil && me.id != nil ? me : nil
+
+func user() = self() != nil ? (self().username ?? lower(replace(self().title ?? "you", " ", "_"))) : "you"
+
+func path() = active != nil ? "~/" + slug(activeTitle) : "~"
+
+func fuzzyPattern(q) {
+    let found = letters(q)
+    return count(found) < 2 || count(found) > 20 ? "" : join(found, ".*")
+}
+
+func ranked(q) {
+    let bare = needleOf(q)
+    let pattern = fuzzyPattern(bare)
+    return filter(map(recent(), c => ["chat": c, "score": score(c, bare, pattern)]), r => r.score < 99)
+}
+
+func matches(q) = lower(trim(q)) == "" ? [] : map(sortBy(ranked(lower(trim(q))), r => r.score), r => r.chat)
+
+func promptSpans(text) = mac() ? [seg("bright", "@" + user() + (path() == "~" ? "" : " " + path()) + "%"), seg("fg", " " + text)] : [seg("bright", user() + "@telegram"), seg("fg", ":"), seg("alt", path()), seg("fg", "$ "), seg("fg", text)]
+
+func feed() = sortBy(items(history), m => m.timestamp)
+
+func newest() = reduce(items(history), 0, (a, m) => max(a, m.timestamp))
+
+func feedEntries() = map(filter(feed(), m => m.timestamp > clearedAt), m => ["key": "m" + m.id, "order": m.timestamp * 1000000, "msg": m, "row": nil])
+
+func consoleEntries() = map(console, r => ["key": "c" + str(r.id), "order": rowOrder(r), "msg": nil, "row": r])
+
+func merged() = sortBy(feedEntries() + consoleEntries(), e => e.order)
+
+func messageSpans(msg) = [seg("dim", clock(msg.timestamp) + " "), seg(msg.isIncoming ? "alt" : "bright", author(msg) + "> "), seg("fg", msg.text), seg("warn", (msg.text != "" && count(msg.media ?? []) > 0 ? " " : "") + chips(msg))]
+
+func granted(g) = contains(grants, g)
+
+func unreadTotal() = reduce(recent(), 0, (a, c) => a + c.unreadCount)
+
+func unreadChats() = count(filter(recent(), c => c.unreadCount > 0))
+
+func unreadText() = chats == "__loading__" ? "" : (unreadTotal() > 0 ? l10n("Status.Unread", str(unreadTotal())) : l10n("Status.AllRead"))
+
+func kindCount(kind) = count(filter(recent(), c => c.peer.kind == kind))
+
+func uptime() = openedAt <= 0 || now <= 0 ? 0 : max(0, floor((now - openedAt) / 60))
+
+func promptRow(text) = spanRow("cmd", promptSpans(text))
+
+func chatsLine() = chats == "__loading__" ? okRow(false, l10n("Boot.ChatsLoading")) : okRow(true, l10n("Boot.Chats", str(count(recent())), str(unreadTotal())))
+
+func grantRow(step, yes, no) = okRow(granted(step), l10n(granted(step) ? yes : no))
+
+func hintRow() = spanRow("out", [seg("fg", l10n("Boot.HintStart")), seg("bright", "/help"), seg("fg", l10n("Boot.HintMiddle")), seg("bright", "/ls"), seg("fg", ", "), seg("bright", "/cd <chat>"), seg("fg", l10n(granted("messages.compose") ? "Boot.HintEnd" : "Boot.HintEndReadOnly"))])
+
+func bootRows(step) =
+    step == "banner" ? (mac() ? [row("out", l10n("Boot.LastLogin", formatDate(now, "dateTime")))] : map(banner, b => row("art", b))) :
+    step == "version" ? [spanRow("sys", [seg("dim", l10n("Boot.Version", version) + "  ·  "), seg("alt", l10n("Boot.Tty", user()))])] :
+    step == "chats.read" ? [grantRow(step, "Boot.ChatsRead", "Boot.ChatsRead")] :
+    step == "messages.read" ? [grantRow(step, "Boot.MessagesRead", "Boot.MessagesRead")] :
+    step == "messages.compose" ? [grantRow(step, "Boot.Compose", "Boot.NoCompose")] :
+    step == "ui.page" ? [okRow(true, l10n(home() ? "Boot.Home" : "Boot.Page"))] :
+    step == "profile.read" ? [grantRow(step, "Boot.Profile", "Boot.NoProfile")] :
+    step == "chats" ? [chatsLine()] :
+    step == "privacy" ? [row("sys", l10n("Boot.Privacy"))] :
+    [hintRow(), row("farm", "")]
+
+func bootSlice(from, to) = reduce(slice(bootSteps, from, to), [], (a, s) => a + bootRows(s))
+
+func lsLine(all, chat, peak, width) = linkRow("chat", [
+    seg("dim", padStart(str(indexOf(all, chat) + 1), 3) + "  " + kindTag(chat) + " " + flags(chat) + "  " + clock(chat.lastMessageTimestamp) + " "),
+    seg(chat.unreadCount > 0 ? "bright" : "dim", unreadCell(chat) + "  " + (chat.unreadCount > 0 ? bar(chat.unreadCount, peak, 10) : padEnd("", 10, "·"))),
+    seg("fg", "  " + fit(chatName(chat), width)),
+    seg("dim", "  " + handle(chat))
+], chat.peerId, nil)
+
+func lsLines(all, rows, peak, width) = map(rows, c => lsLine(all, c, peak, width))
+
+func lsTable(all, rows, onlyUnread) = count(rows) == 0 ? [row("err", l10n(onlyUnread ? "Ls.NoUnread" : "NoChats"))] : [spanRow("head", [seg("dim", l10n("Ls.Total", str(count(all)), unreadText()))])] + lsLines(all, rows, reduce(rows, 0, (a, c) => max(a, c.unreadCount)), min(26, reduce(rows, 8, (a, c) => max(a, count(chatName(c))))))
+
+func lsRows(onlyUnread) = lsTable(recent(), slice(onlyUnread ? filter(recent(), c => c.unreadCount > 0) : recent(), 0, 30), onlyUnread)
+
+func topTable(all, rows, total) = [spanRow("head", [seg("alt", l10n("Top.Header", clock(now), str(uptime()), str(count(all)), str(total)))])] + (count(rows) == 0 ? [row("sys", l10n("Ls.NoUnread"))] : [spanRow("head", [inverse("  PID  UNREAD    %  LOAD                  CHAT                      ")])] + map(rows, c => topLine(all, c, total)))
+
+func topRows() = topTable(recent(), slice(sortBy(filter(recent(), c => c.unreadCount > 0), c => 0 - c.unreadCount), 0, 15), reduce(filter(recent(), c => c.unreadCount > 0), 0, (a, c) => a + c.unreadCount))
+
+func messageRow(msg) = linkRow("msg", messageSpans(msg), msg.peerId, msg.id)
+
+func messagesRows(list, title) = [spanRow("head", [seg("dim", "==> " + title + " <==")])] + (count(list) == 0 ? [row("sys", l10n("Cat.Empty"))] : map(list, m => messageRow(m)))
+
+func titleOf(peerId) = chatName(first(filter(recent(), c => c.peerId == peerId)) ?? ["title": peerId, "peer": [:], "peerId": peerId])
+
+func hitRow(msg, query, everywhere) = linkRow("hit", [seg("dim", clock(msg.timestamp) + " ")] + (everywhere ? [seg("dim", titleOf(msg.peerId) + ": ")] : []) + [seg(msg.isIncoming ? "alt" : "bright", author(msg) + "> ")] + (msg.text != "" ? highlight(msg.text, query) : [seg("warn", chips(msg))]), msg.peerId, msg.id)
+
+func hitRows(hits, query, everywhere) = count(hits) == 0 ? [row("err", l10n("NothingFound", query))] : map(slice(hits, 0, 20), m => hitRow(m, query, everywhere)) + [row("sys", l10n("Grep.Count", str(min(20, count(hits)))))]
+
+func neofetchFacts() = [
+    [seg("bright", user()), seg("fg", "@"), seg("bright", "telegram")],
+    [seg("dim", padEnd("", count(user()) + 9, "-"))],
+    [seg("alt", "OS: "), seg("fg", "Telegram for macOS")],
+    [seg("alt", "Shell: "), seg("fg", "tgsh " + version + " (Loom plugin)")],
+    [seg("alt", "Account: "), seg("fg", account(self()))],
+    [seg("alt", "Chats: "), seg("fg", str(count(recent())) + (chats != "__loading__" && chats.nextCursor != nil ? "+" : "") + " " + l10n("Neofetch.Recent"))],
+    [seg("alt", "Kinds: "), seg("fg", l10n("Neofetch.Kinds", str(kindCount("user")), str(kindCount("group") + kindCount("community")), str(kindCount("channel")), str(kindCount("bot"))))],
+    [seg("alt", "Unread: "), seg("fg", l10n("Neofetch.Unread", str(unreadTotal()), str(unreadChats())))],
+    [seg("alt", "Terminal: "), seg("fg", str(floor(screen.width / 7.2)) + "x" + str(floor(screen.height / 16)) + ", " + theme + (crt ? ", crt" : ""))],
+    [seg("alt", "Uptime: "), seg("fg", l10n("Neofetch.Uptime", str(uptime())))],
+    [seg("alt", "Grants: "), seg("fg", join(grants, " "))],
+    [],
+    [seg("bright", "███"), seg("fg", "███"), seg("alt", "███"), seg("dim", "███"), seg("warn", "███"), seg("err", "███")]
+]
+
+func neofetchRows() = neofetchTable(neofetchFacts())
+
+func hoursOf(r) = map(range(24), h => ["hour": h, "count": hourCount(r, h, round(time.tzOffset() / 3600))])
+
+func statsRows(r) = [spanRow("head", [seg("alt", l10n("Stats.Header", activeTitle, str(r.scannedCount ?? 0)))]), spanRow("head", [seg("dim", l10n("Stats.ByAuthor"))])] + map(slice(r.countsBySender ?? [], 0, 6), s => senderRow(s, peakOf(slice(r.countsBySender ?? [], 0, 6)))) + sparkRows(hoursOf(r)) + wordRows(slice(r.topWords ?? [], 0, 8)) + mediaRows(r.mediaBreakdown ?? [:])
+
+func themeRows() = map(themeNames, n => spanRow("out", [seg(n == theme ? "bright" : "dim", (n == theme ? "* " : "  ") + n)])) + [row("sys", l10n("Theme.Usage"))]
+
+func historyRows() = count(commands) == 0 ? [row("sys", l10n("History.Empty"))] : map(range(count(commands)), i => spanRow("out", [seg("dim", padStart(str(i + 1), 5) + "  "), seg("fg", commands[i])]))
+
+func whoamiRow(p) = spanRow("out", [seg("bright", user()), seg("dim", "  " + (p.title ?? "") + "  ·  " + p.id)])
+
+func crumb(k, x, y, dir) = ["id": fallRun * 1000 + 600 + k % 300, "x": x, "y": y, "t": crumbGlyphs[k % count(crumbGlyphs)], "vx": 0 - dir * (60 + random(k * 17 + fallRun) * 220), "vy": 0 - 380 - random(k * 29 + fallRun) * 420, "spin": (random(k * 11) - 0.5) * 900]
+
+func entrySpans(e) = e.msg != nil ? messageSpans(e.msg) : (e.row.spans ?? [seg(kindColors[e.row.kind] ?? "fg", e.row.text)])
+
+func stackPart(rows, from, cols, bottom) = reduce(slice(rows, from, from + 12), ["bottom": bottom, "words": []], (a, e) => stackEntry(a, e, cols))
+
+func stackEntry(acc, e, cols) = acc.bottom <= 0 ? acc : stackLaid(acc, layRow(entrySpans(e), entryArt(e) ? 100000 : cols), entryArt(e))
+
+func launch(b, i, w, h) {
+    let s = fallRun * 7919 + i * 131
+    let small = b.w < 12
+    return [...b, "id": fallRun * 1000 + i, "vx": (random(s) - 0.5) * 260 + (b.x + b.w / 2 - w / 2) * 0.25, "vy": 0 - 60 - random(s + 1) * 260 + (1 - clamp(b.x / max(1, w), 0, 1)) * 0.02 * fallGravity(h), "spin": (random(s + 2) - 0.5) * (small ? 900 : 420)]
+}
+
+func chomp() {
+    let c = p2d.body("chomper")
+    if c == nil { return }
+    let dir = chompPass % 2 == 1 ? 1 : -1
+    let w = fallBox.w
+    let h = fallBox.h
+    if (dir > 0 && c.x > w + pacSize) || (dir < 0 && c.x < 0 - pacSize) {
+        if chompPass >= pacPasses || count(fall) == 0 { emit("stopFall"); return }
+        chompPass += 1
+        p2d.place("chomper", dir > 0 ? w + pacSize * 0.6 : 0 - pacSize * 0.6, c.y, 0)
+        p2d.velocity("chomper", dir > 0 ? 0 - pacSpeed(w) : pacSpeed(w), 0)
+        chompLast = dir > 0 ? w + pacSize : 0 - pacSize
+        return
+    }
+    let from = min(chompLast, c.x) - pacSize * 0.5
+    let to = max(chompLast, c.x) + pacSize * 0.5
+    chompLast = c.x
+    if count(fall) == 0 || to < 0 || from > w { return }
+    let top = chompPass >= pacPasses ? 0 : h - pacTall * 2.2
+    let mouth = filter(p2d.regionQuery(from, top, to, h), id => pieceId(id))
+    let eaten = filter(mouth, id => !spared(parseInt(substring(id, 1, count(id))) ?? 0, chompPass))
+    let knocked = filter(mouth, id => !contains(eaten, id))
+    for id in knocked {
+        p2d.velocity(id, 0 - dir * (40 + random(chompStep * 13 + count(id)) * 80), 0 - 180 - random(chompStep * 7 + count(id)) * 140)
+        p2d.spin(id, (random(chompStep + count(id)) - 0.5) * 900)
+    }
+    if count(eaten) > 0 {
+        fall = filter(fall, b => !contains(eaten, "g" + str(b.id)))
+        let n = min(4, 1 + count(eaten))
+        let base = chompStep * 5 + chompPass * 97
+        crumbs = tail(crumbs + map(range(n), k => crumb(base + k, c.x + dir * pacSize * 0.2, h - pacTall * 0.6, dir)), 36)
+    }
+}
+
+func inGame() = contains(games, screenMode)
+
+func blastLaunch(b, i, w, h) {
+    let s = fallRun * 7919 + i * 131
+    let dx = b.x + b.w / 2 - w / 2
+    let dy = b.y + b.h / 2 - h * 0.55
+    let d = max(1, sqrt(dx * dx + dy * dy) ?? 1)
+    let v = 650 + random(s) * 650 + d * 1.8
+    return [...b, "id": fallRun * 1000 + i, "vx": dx / d * v + (random(s + 1) - 0.5) * 240, "vy": dy / d * v - 260 + (random(s + 2) - 0.5) * 240, "spin": (random(s + 3) - 0.5) * 1400]
+}
+
+func blastCrumb(k, w, h) = ["id": fallRun * 1000 + 600 + k, "x": w / 2, "y": h * 0.55, "t": crumbGlyphs[k % count(crumbGlyphs)], "vx": cos(k * 0.3307) * (420 + random(k * 7 + fallRun) * 760), "vy": sin(k * 0.3307) * (420 + random(k * 13 + fallRun) * 760) - 200, "spin": (random(k * 11 + fallRun) - 0.5) * 900]
+
+func out(rows) {
+    lastTs = max(lastTs, newest())
+    console = tail(console + map(range(count(rows)), i => [...rows[i], "id": seq + i + 1, "ts": active != nil && newest() == 0 ? nil : lastTs]), 200)
+    seq += count(rows)
+}
+
+func boot() {
+    bootShown = 0
+    booting = true
+    bootRun += 1
+}
+
+func advanceBoot(upTo) {
+    let limit = min(upTo, count(bootSteps))
+    if limit > bootShown { out(bootSlice(bootShown, limit)) }
+    bootShown = max(bootShown, limit)
+    if bootShown >= count(bootSteps) { booting = false }
+}
+
+func show(chat) {
+    if active != nil && active != chat.peerId { previous = active }
+    clearedAt = 0
+    console = map(console, r => [...r, "ts": -1])
+    active = chat.peerId
+    activeTitle = chatName(chat)
+    searchQuery = ""
+    lastTs = 0
+    typist = ""
+    out([spanRow("sys", [seg("dim", "── "), seg("bright", l10n("Attached", activeTitle)), seg("dim", " · tail -f ──")])] + (granted("messages.compose") ? [] : [row("sys", l10n("NoComposer"))]))
+}
+
+func openChat(chat) {
+    show(chat)
+    if granted("messages.compose") { plugin.composeTo(chat.peerId) }
+}
+
+func byIndex(i) = i != nil && i >= 1 && i <= count(recent()) ? recent()[i - 1] : nil
+
+func findChat(q) = byIndex(parseInt(trim(q))) ?? first(matches(q))
+
+func detach() {
+    if active == nil { out([row("sys", l10n("NotAttached"))]); return }
+    previous = active
+    active = nil
+    activeTitle = ""
+    typist = ""
+    plugin.composeTo("")
+    out([row("sys", l10n("Closed"))])
+}
+
+func cd(q) {
+    let target = trim(q)
+    let chat = target == "-" ? first(filter(recent(), c => c.peerId == previous)) : findChat(target)
+    if target == "" || target == ".." || target == "~" || target == "/" { detach() }
+    else if chat != nil { openChat(chat) }
+    else { out([row("err", l10n(target == "-" ? "NoPrevious" : "NoMatch", target))]) }
+}
+
+func readChat(q, n) {
+    let target = trim(q)
+    let chat = target == "" ? nil : findChat(target)
+    if target == "" && active == nil { out([row("err", l10n("OpenFirst"))]) }
+    else if target == "" || (chat != nil && chat.peerId == active && count(feed()) > 0) { out(messagesRows(tail(feed(), n), activeTitle)) }
+    else if chat == nil { out([row("err", l10n("NoMatch", target))]) }
+    else { busy = true; peekTitle = chatName(chat); peekCount = clamp(n, 1, 60); peekPeer = chat.peerId }
+}
+
+func runTail(args) {
+    if contains(args, "-f") && tailWords(args) == "" && active != nil { out([row("sys", l10n("Following", activeTitle))]) }
+    else if contains(args, "-f") { cd(tailWords(args)) }
+    else { readChat(tailWords(args), tailCount(args)) }
+}
+
+func grep(q) {
+    let query = trim(q)
+    if query == "" { out([row("err", l10n("Grep.Usage"))]); return }
+    busy = true
+    searchPeer = active
+    searchQuery = query
+    out([row("sys", l10n(active != nil ? "Searching" : "SearchingAll", query))])
+}
+
+func whoami() {
+    if self() != nil { out([whoamiRow(self())]); return }
+    pendingWhoami = true
+    out([row("sys", l10n(granted("profile.read") ? "Whoami.Loading" : "Whoami.Asking"))])
+    if !granted("profile.read") { emit("askProfile") }
+}
+
+func setTheme(name) {
+    if !contains(themeNames, name) { out([row("err", l10n("Theme.Unknown", name))] + themeRows()); return }
+    theme = name
+    plugin.remember("theme", name)
+    out([row("sys", l10n("Theme.Set", name))])
+}
+
+func setCrt(value) {
+    if value != "on" && value != "off" { out([row("err", l10n("Crt.Usage"))]); return }
+    crt = value == "on"
+    plugin.remember("crt", value == "on")
+    out([row("sys", l10n(value == "on" ? "Crt.On" : "Crt.Off"))])
+}
+
+func startMatrix() {
+    if reduce { out([row("sys", l10n("Matrix.Reduced"))]); return }
+    matrixRun += 1
+    matrix = matrixColumns(matrixRun, screen.width, screen.height)
+    matrixJob.cancel()
+    matrixJob = after(15) { matrix = [] }
+}
+
+on stopMatrix() {
+    matrixJob.cancel()
+    matrixJob = nil
+    matrix = []
+}
+
+on stopFall() {
+    fallJob.cancel()
+    fallJob = nil
+    chomping = false
+    crumbs = []
+    fall = []
+    if screenMode == "blast" { emit("mountGame", gameNext) }
+}
+
+on mountGame(game) {
+    if game == "farm" && !introSeen { introSeen = true; introOn = true; introSeq = introSeq + 1; let k = introSeq; after(1.5) { if introSeq == k { introOn = false }; if (farm.me?.exp ?? 1) == 0 { let w = l10n("Farm.WelcomeNew", farm.me?.name ?? ""); farm = farmSay(farm, "", "dim"); after(0.05) { farm = [...farmSay(farm, w, "fg"), "statusAt": farmClock(farm, farmNow)] } } } }
+    fallKind = "clear"
+    screenMode = game
+    radarOn = game == "radar"
+    radarSince = 0
+    farmOn = game == "farm"
+    if farmOn { farmBoot = nil; farm = [...farmMounted(farm), "g3": true]; farm3 = f3Calm(farm); g3 = f3Mounted(g3); g3f = f3Cam0; g3t = 0; g3pm = -1; g3decOk = false; after(1.0) { g3decOk = true }; emit("g3beds") }
+    if farmOn && !farmPlayed { plugin.remember("farm.played", true) }
+    resumed = true
+    plugin.remember("resume", [game, now])
+    if game == "breach" { startBreach() }
+}
+
+func startBreach() {
+    breachGame = breachNew(breachBest, now, reduce)
+    breachSpin = breachSpinStart
+    breachShade = breachShadeStart
+    breachClock = breachClockStart
+    breachOn = true
+}
+
+on exitGame() {
+    radarOn = false
+    if farmOn { emit("liveLeave") }
+    farmOn = false
+    breachOn = false
+    screenMode = "terminal"
+    plugin.remember("resume", ["terminal", now])
+    if granted("messages.compose") { plugin.setComposerText("") }
+    if active != nil && granted("messages.compose") { plugin.composeTo(active) }
+}
+
+func breachEffect(f) {
+    if f.kind == "sound" { audio.play(f.name, f.volume, f.pan, f.pitch) }
+    else if f.kind == "remember" { plugin.remember(f.key, f.value) }
+    else if f.kind == "exit" { emit("exitGame") }
+    else if f.kind == "clear" { plugin.setComposerText("") }
+}
+
+on breachFx(r) {
+    if r.game != nil { breachGame = r.game }
+    if r.spin != nil { breachSpin = r.spin }
+    if r.shade != nil { breachShade = r.shade }
+    if r.clock != nil { breachClock = r.clock }
+    for f in r.fx ?? [] { breachEffect(f) }
+}
+
+func breachKeyed(name) {
+    if name == "escape" || name == "q" { emit("exitGame") }
+    else if count(name) == 1 || name == "delete" || name == "return" || name == "space" { emit("breachFx", breachKey(breachGame, breachSpin, breachClock, name == "space" ? " " : name)) }
+    else { plugin.passKey() }
+}
+
+func askSound() {
+    if !granted("audio") && !askedAudio { emit("askAudio", false) }
+}
+
+on launchGame(game) {
+    askSound()
+    if granted("messages.compose") { plugin.composeTo("") }
+    if game == "farm" && farmBoot == nil {
+        if !farm.started { emit("farmFx", farmTick([...farm, "tz": time.tzOffset()], now)) }
+        farmBootRun += 1
+        farmBoot = farmBootStart(farmBootRun, farm, now)
+        farmBooting = true
+        return
+    }
+    if count(matrix) > 0 { emit("stopMatrix") }
+    emit("stopFall")
+    gameNext = game
+    if game == "farm" && !farm.started { emit("farmFx", farmTick(farm, now)) }
+    collectPieces(screen.width, screen.height)
+    let w = screen.width
+    let h = screen.height
+    let bodies = pieces
+    pieces = []
+    if count(bodies) == 0 { emit("mountGame", game); return }
+    fallRun += 1
+    fallKind = "blast"
+    fallBox = ["w": w, "h": h]
+    fall = map(range(count(bodies)), i => blastLaunch(bodies[i], i, w, h))
+    crumbs = map(range(19), k => blastCrumb(k, w, h))
+    screenMode = "blast"
+    fallJob = after(game == "farm" ? 0.32 : blastSeconds) { fall = []; crumbs = []; emit("mount", gameNext) }
+}
+
+on radarFx(out) {
+    radar = out.state
+    for s in out.sounds { audio.play(s.name, s.volume, s.pan, s.pitch) }
+    if out.open != "" { emit("reveal", out.open, "") }
+    if out.exit { emit("exitGame") }
+}
+
+func radarStepNow() {
+    if radarSince == 0 {
+        radarSince = radarNow
+        radarLast = radarNow
+        emit("radarFx", radarSync(radar, chats, radarNow, reduce))
+        return
+    }
+    let hits = reduce ? [] : radarHits(radar, radarSince, radarLast, radarNow)
+    for b in hits { radarPings[b.id] = (radarPings[b.id] ?? 0) + 1 }
+    for s in radarPingSounds(radar, hits) { audio.play(s.name, s.volume, s.pan, s.pitch) }
+    radarLast = radarNow
+    if radarBusy(radar, radarNow) { emit("radarFx", radarStep(radar, chats, radarNow, reduce)) }
+}
+
+func radarKey(name) {
+    if name == "q" { emit("exitGame") }
+    else if contains(radarKeys, name) { emit("radarFx", radarAct(radar, "key", name, nil, nil, reduce)) }
+    else { plugin.passKey() }
+}
+
+func collectPieces(w, h) {
+    pieces = []
+    if reduce || h <= 0 || w <= 0 { return }
+    let cols = max(8, floor((w - 28) / 7.4))
+    let rows = reverse(tail(merged(), min(84, ceil(h / 14) + 1)))
+    if count(rows) == 0 { return }
+    let p1 = stackPart(rows, 0, cols, h - 14)
+    let p2 = stackPart(rows, 12, cols, p1.bottom)
+    let p3 = stackPart(rows, 24, cols, p2.bottom)
+    let p4 = stackPart(rows, 36, cols, p3.bottom)
+    let p5 = stackPart(rows, 48, cols, p4.bottom)
+    let p6 = stackPart(rows, 60, cols, p5.bottom)
+    let p7 = stackPart(rows, 72, cols, p6.bottom)
+    let runs = filter(p1.words + p2.words + p3.words + p4.words + p5.words + p6.words + p7.words, x => x.y > -15)
+    pieces = slice(fallSplit(runs, pieceSize(runs)), 0, fallMost)
+}
+
+on clearScreen() {
+    askSound()
+    let w = screen.width
+    let h = screen.height
+    emit("stopFall")
+    collectPieces(w, h)
+    console = []
+    clearedAt = newest()
+    let bodies = pieces
+    pieces = []
+    if count(bodies) == 0 { return }
+    fallKind = "clear"
+    fallRun += 1
+    fallBox = ["w": w, "h": h]
+    fall = map(range(count(bodies)), i => launch(bodies[i], i, w, h))
+    chompPass = 1
+    chompLast = 0 - pacSize
+    chomping = true
+    crumbs = []
+    fallJob = after(fallLimit) { chomping = false; crumbs = []; fall = [] }
+}
+
+func recallNumber(text) {
+    let n = parseInt(text)
+    if n == nil || n < 1 || n >= count(commands) { out([row("err", l10n("History.None", text))]); return }
+    line = commands[n - 1]
+    if granted("messages.compose") { plugin.setComposerText(line) }
+}
+
+func stats() {
+    if active == nil { out([row("err", l10n("OpenFirst"))]); return }
+    out([row("sys", l10n("Stats.Scanning", activeTitle))])
+    busy = true
+    statsJob.cancel()
+    statsJob = after(0.1) { emit("stats") }
+}
+
+func setStyle(value) {
+    if value != "glass" && value != "plain" { out([row("err", l10n("Style.Usage"))]); return }
+    composerStyle = value
+    out([row("sys", l10n("Style", value))])
+}
+
+func simpleRows(cmd, word, rest, args) =
+    cmd == "help" || (cmd == "man" && rest == "") ? helpRows() :
+    cmd == "man" ? manRows(rest) :
+    cmd == "ls" ? lsRows(contains(args, "-u")) :
+    cmd == "pwd" ? [row("out", "/home/" + user() + substring(path(), 1))] :
+    cmd == "top" ? topRows() :
+    cmd == "neofetch" ? neofetchRows() :
+    cmd == "history" ? historyRows() :
+    cmd == "theme" ? themeRows() :
+    cmd == "date" ? [row("out", formatDate(now, "dateTime"))] :
+    cmd == "echo" ? [row("out", rest)] :
+    cmd == "sudo" ? [row("err", l10n("Sudo")), row("sys", l10n("Sudo.Grants", join(grants, ", ")))] :
+    cmd == "rm" || cmd == "mv" || cmd == "chmod" || cmd == "kill" ? [row("err", l10n("ReadOnly", cmd))] :
+    contains(commandWords, cmd) ? [] : [row("err", l10n("Unknown", word))]
+
+func dispatch(input) {
+    let body = startsWith(input, "/") ? substring(input, 1) : input
+    let words = filter(split(body, " "), w => w != "")
+    let word = lower(first(words) ?? "")
+    let cmd = aliases[word] ?? word
+    let rest = trim(substring(trim(body), count(first(words) ?? "")))
+    let args = slice(words, 1, count(words))
+    if inGame() && (cmd == "exit" || cmd == "q" || cmd == "quit") { emit("exitGame"); return }
+    if inGame() { emit("exitGame") }
+    if cmd == "breach" { emit("launchGame", "breach"); return }
+    if cmd == "radar" { emit("launchGame", "radar"); return }
+    if cmd == "farm" || cmd == "farm3d" { if granted("bot.call") || farm.started { emit("launchGame", "farm") } else { emit("askFarm") }; return }
+    if cmd == "sound" { if granted("audio") { out([row("sys", l10n("Sound.On"))]) } else { emit("askAudio", true) }; return }
+    if cmd == "play" { out(playRows()); return }
+    if startsWith(body, "!") { recallNumber(substring(body, 1)) }
+    else if cmd == "cd" { cd(rest) }
+    else if cmd == "cat" { readChat(rest, word == "head" ? 10 : 20) }
+    else if cmd == "tail" { runTail(args) }
+    else if cmd == "grep" { grep(rest) }
+    else if cmd == "stats" { stats() }
+    else if cmd == "whoami" { whoami() }
+    else if cmd == "clear" { emit("clearScreen") }
+    else if cmd == "theme" && rest != "" { setTheme(lower(rest)) }
+    else if cmd == "crt" { setCrt(lower(rest)) }
+    else if cmd == "matrix" { startMatrix() }
+    else if cmd == "exit" { detach() }
+    else if cmd == "reboot" { emit("stopFall"); console = []; boot() }
+    else if cmd == "page" { plugin.openPage("page") }
+    else if cmd == "style" { setStyle(rest) }
+    else { out(simpleRows(cmd, word, rest, args)) }
+}
+
+func run(text) {
+    let input = trim(text)
+    line = ""
+    back = 0
+    if input == "" { return }
+    if booting { advanceBoot(count(bootSteps)) }
+    if count(matrix) > 0 { emit("stopMatrix") }
+    if count(fall) > 0 { emit("stopFall") }
+    commands = tail(commands + [input], 50)
+    out([promptRow(input)])
+    if !startsWith(input, "/") && granted("messages.compose") { out([row("err", l10n("NoComposer"))]); return }
+    dispatch(input)
+}
+
+func follow(row) {
+    if row.game != nil { emit("launchGame", row.game) }
+    else if row.kind == "chat" {
+        let picked = first(filter(recent(), c => c.peerId == row.peerId))
+        if picked != nil { openChat(picked) }
+    } else {
+        emit("reveal", row.peerId, row.messageId)
+    }
+}
+
+func recall(step) {
+    let total = count(commands)
+    back = clamp(back + step, 0, total)
+    line = back == 0 ? "" : commands[total - back]
+    if granted("messages.compose") { plugin.setComposerText(line) }
+}
+
+func completion(text) =
+    chatArgument(text) != "" ? (completeChat(chatArgument(text), matches(substring(text, count(chatArgument(text))))) == "" ? text : completeChat(chatArgument(text), matches(substring(text, count(chatArgument(text)))))) :
+    startsWith(text, "/theme ") ? uniqueOr(filter(themeNames, n => startsWith(n, lower(substring(text, 7)))), "/theme ", text) :
+    startsWith(text, "/man ") ? uniqueOr(filter(map(manual, m => m.cmd), n => startsWith(n, lower(substring(text, 5)))), "/man ", text) :
+    startsWith(text, "/") && !contains(text, " ") ? commandCompletion(text, filter(commandNames(), n => startsWith(n, text))) :
+    text
+
+func complete() {
+    let next = completion(line)
+    if next == line && count(candidates(line)) > 1 { out([spanRow("sys", [seg("dim", join(map(candidates(line), n => trim(n)), "  "))])]) }
+    line = next
+    if granted("messages.compose") { plugin.setComposerText(line) }
+}
+
+func showPending() {
+    let picked = first(filter(recent(), c => c.peerId == pendingPeer))
+    if picked != nil { pendingPeer = nil; show(picked) }
+}
+
+on invoke(input) {
+    if count(console) == 0 && !booting { boot() }
+    if input.peerId != nil { pendingPeer = input.peerId; advanceBoot(count(bootSteps)); showPending() }
+}
+
+on breachDrag(dx, dy, ended) {
+    breachSpin = breachDragged(breachSpin, breachClock, dx, dy, ended)
+}
+
+on change(name) {
+    if name == "breachMs" && breachOn { emit("breachFx", breachStep(breachGame, breachSpin, breachClock, breachMs)) }
+    if name == "radarNow" && radarOn { radarStepNow() }
+    if name == "farmNow" && farmOn && farmDayDue(farm, farmNow) { emit("farmFx", farmDayTick(farm, farmNow)) }
+    if name == "farmNow" && farmOn { emit("farmFx", [...farmSecond(farm.walking == true ? [...farm, "pos": farmPos] : farm, farmNow), "tick": true]) }
+    if name == "g3Ms" && screenMode == "farm" { let dt = g3pm < 0 || g3Ms < g3pm ? 0.033 : clamp((g3Ms - g3pm) / 1000, 0, 0.1); g3pm = g3Ms; g3t = g3d.time() ?? (g3t + dt); let nc = f3Frame(g3f, dt, g3t); if nc != g3f { g3f = nc } }
+    if name == "farmBootK" && farmBooting { farmBootTick() }
+    if name == "farmPos" && farmOn && count(farm.route ?? []) > 0 { emit("farmFx", farmRouteTick(farm, farmPos)) }
+    if name == "farmNow" && shot && farmNow > shotUntil { shot = false; farm = farmShareFallback(farm) }
+    if name == "liveVis" { liveSeen = farmNow }
+    if name == "farmNow" && farmOn && farmNow - liveSeen < 6 && screenMode == "farm" && !farm.demo && farmLiveDue(live, farm, farmNow * 1000) { emit("liveTick") }
+    if name == "farmPoll" && farmPoll > 0 && screenMode == "terminal" && farmPlayed && granted("bot.call") { emit("farmFx", farmPollFx(farm)) }
+    if name == "chats" && radarOn && radarSince > 0 { emit("radarFx", radarSync(radar, chats, radarNow, reduce)) }
+    if name == "bootStep" && booting { advanceBoot(bootStep + 1) }
+    if name == "chompStep" && chomping { chomp() }
+    if (name == "resume" || name == "now") && !resumed && now > 0 && count(resume) == 2 { resumed = true; if contains(games, resume[0]) && now - resume[1] < 130 && screenMode == "terminal" { emit("launchGame", resume[0]) } }
+    if name == "now" && inGame() { plugin.remember("resume", [screenMode, now]) }
+    if name == "now" && openedAt == 0 && now > 0 { openedAt = now }
+    if name == "chats" && pendingPeer != nil { showPending() }
+    if name == "history" && newest() > 0 && count(filter(console, r => r.ts == nil)) > 0 {
+        lastTs = max(lastTs, newest())
+        console = map(console, r => r.ts == nil ? [...r, "ts": lastTs] : r)
+    }
+    if name == "me" && pendingWhoami && self() != nil { pendingWhoami = false; out([whoamiRow(self())]) }
+    if name == "typing" {
+        typist = typing != nil && typing.peerId == active && first(typing.activities ?? []) != nil ? (first(typing.activities).peer.username ?? first(typing.activities).peer.title ?? "") : ""
+        if typist != "" { debounce("typing", 6) { typist = "" } }
+    }
+    if name == "peek" && peekPeer != nil && peek != "__idle__" && peek != "__loading__" && peek != nil {
+        out(messagesRows(tail(sortBy(items(peek), m => m.timestamp), peekCount), peekTitle))
+        peekPeer = nil
+        after(0.05) { busy = false }
+    }
+    if name == "found" && found != "__idle__" && found != "__loading__" && found != nil && searchQuery != "" {
+        out(hitRows(found.messages ?? [], searchQuery, searchPeer == nil))
+        searchQuery = ""
+        after(0.05) { busy = false }
+    }
+}
+
+on readError(source, reason) {
+    if reason == "rateLimited" || reason == "budgetExceeded" { out([row("err", l10n("ReadError", source, reason))]) }
+    if busy && reason != "invalidArguments" && (source == "telegram.messages.history" || source == "telegram.search.messages") && (peekPeer != nil || searchQuery != "") {
+        peekPeer = nil
+        searchQuery = ""
+        after(0.05) { busy = false }
+    }
+}
+
+on farmFx(r0) {
+    let tNow = farmClock(r0.farm, farmNow)
+    let r = [...r0, "farm": farmShownAt(farmSeedFix(r0.farm), farm, tNow)]
+    let late = r.farm.g3 == true && (r.farm.status != farm.status || r.farm.fx != farm.fx)
+    farm = late ? [...r.farm, "status": farm.status, "tone": farm.tone, "fx": farm.fx] : r.farm
+    if late { farmLate += 1; let k = farmLate; let s = r.farm.status; let tn = r.farm.tone; let fx = r.farm.fx; after(0.03) { if k == farmLate { farm = [...farm, "status": s, "tone": tn, "fx": fx] } } }
+    for f in r.fx {
+        if f.kind == "sound" { audio.play(f.name, f.volume, f.pan, f.pitch) }
+        else if f.kind == "call" { farm = [...farm, "n": farm.n + 1]; let inp = f.name == "act" || f.name == "say" ? [...f.input, "n": farm.n] : f.input; emit("farmCall", f.name, f.name == "hello" ? inp : [...inp, "session": farm.session ?? ""]) }
+        else if f.kind == "exit" { emit("exitGame") }
+        else if f.kind == "later" { let k = f; after(k.wait) { emit("farm", k.ev, k.a, k.b) } }
+        else if f.kind == "steer" { if farm.g3 == true { let st = f3SteerL(f, farm, g3lay); let to = st.id == "farmer" && (st.speed ?? 0) > 0 ? f3TargetOf(st) : nil; let nav = to != nil ? g3d.path("farm", f3FNow(g3), to, 0.35) : nil; g3 = f3Steer(f3At(g3, g3d.time()), nav != nil ? [...st, "route": nav] : st, farm); emit("g3sync"); emit("g3fxq"); if !g3marchOn && startsWith(g3.tgt ?? "", "bed") { g3marchOn = true; after(0.25) { emit("g3march") } } } else { p2d.steer(f.id, f.x, f.y, f.speed) } }
+        else if f.kind == "shrug" { g3 = f3Shrug(f3At(g3, g3d.time())) }
+        else if f.kind == "share" { emit("farmShare", f) }
+        else if f.kind == "invite" { emit("farmInvite", f) }
+        else if f.kind == "haptic" { if f.steps != nil { haptic.pattern(f.steps) } else { haptic.tap(f.tap) } }
+        else if f.kind == "burst" { if farm.g3 == true { g3 = f3Burst(f3At(g3, g3d.time()), f); emit("g3fxq") } else { p2d.burst(f.x, f.y, f.count, f.power, f.colors, "farm-world") } }
+    }
+    if r0.tick == true { g3Tick(); if farm.g3 == true { let nb = f3Beds(farm, farmClock(farm, farmNow)); if nb != g3beds { g3beds = nb } } } else if farm.g3 == true && !g3bq { g3bq = true; after(0.03) { emit("g3bedsSync") } }
+    if farm.catalog?.decor != nil && (farm.dmap == nil || farm.dmapN != count(farm.catalog.decor)) { farm = f3DMap(farm) }
+    let aw = first(r.farm.fx ?? [], e => e.kind == "awaySummary" && (e.id ?? 0) > g3awayId)
+    if aw != nil { g3awayId = aw.id; g3away = ["text": aw.text ?? "", "plots": map(aw.needCare ?? [], x => x.plot) + map(aw.rotSoon ?? [], x => x.plot), "id": aw.id]; let k = aw.id; after(8.5) { if g3away?.id == k { g3away = nil } } }
+    let hv = farm.me?.stats?.harvested ?? -1
+    if g3harv == 0 && hv > 0 { after(4.5) { farm = [...farmSay(farm, l10n("Farm.FirstHarvest"), "fg"), "statusAt": farmClock(farm, farmNow)] } }
+    if hv >= 0 { g3harv = hv }
+    let src = [farmShown(farm)?.layout, farmMine(farm) ? farm.me?.decor : farm.visit?.decor, farm.view]
+    if src != g3laySrc { g3laySrc = src; let nl = f3Layout(farm); if nl != g3lay { g3lay = nl; g3nav = [f3NavBlocked(farm, nl), f3NavOpen(farm, nl), f3Holes(farm, nl)] } }
+    if farmLiveOwner(farm) != g3own { let was = g3own; g3own = farmLiveOwner(farm); if was != nil { live = farmLiveStart; g3hov = ""; g3 = f3VisitPlace(f3At(g3, g3d.time()), str(g3own) != str(farm.me?.id)); emit("g3sync"); let k = g3own; after(3.2) { if g3own == k { g3 = f3VisitWave(f3At(g3, g3d.time()), farm) } } } }
+    farm3 = f3Calm(farm)
+}
+on arrive(id) { emit("farm", "arrive", id, nil) }
+
+func farmBootTick() {
+    let r = farmBootNext(farmBoot, farmBootK, [min(82, farmBootK * 7 + (farmBoot.skip ? 82 : 0)), 82], farm)
+    farmBoot = r.b
+    console = filter(console, x => x.live != true)
+    out(r.rows)
+    if r.b.done { farmBooting = false; gameNext = "farm"; emit("mountGame", "farm") }
+}
+
+on farmOpen(view) {
+    farm = [...farm, "view": view]
+    if granted("bot.call") || farm.started { emit("launchGame", "farm") } else { emit("askFarm") }
+}
+
+on mount(game) {
+    emit("mountGame", game)
+}
+
+func g3Tick() {
+    if farm.g3 != true { return }
+    g3 = f3Idle(g3, farmNow, f3DogAwake(farm, farmClock(farm, farmNow)), contains(farmMine(farm) ? (farm.me?.pets ?? []) : (farm.visit?.pets ?? []), "pepe"), farmNightOf(farm, farmWeatherOf(farm, farmClock(farm, farmNow)), farmClock(farm, farmNow)), g3d.time())
+    crowTick()
+    let ex = farmEventFx(farm, farmClock(farm, farmNow))
+    if (ex.chip ?? "") != g3chip || (ex.phase ?? "") != g3phase { g3chip = ex.chip ?? ""; g3phase = ex.phase ?? "" }
+    if (ex.statusKey ?? "") != g3evKey { let quiet = farmEvQuiet(g3evKey, ex.statusKey ?? ""); g3evKey = ex.statusKey ?? ""; if !quiet && (ex.status ?? "") != "" { farm = [...farmSay(farm, ex.status, "warn"), "statusAt": farmClock(farm, farmNow)] } }
+    emit("g3sync")
+}
+
+func crowTick() {
+    crowRun()
+    let lv = f3LivingTick(g3liv, f3LiveCtx(farm, g3, g3lay, farmClock(farm, farmNow)))
+    if lv != g3liv { g3liv = lv }
+}
+
+on g3crows() {
+    if screenMode == "farm" && farm.g3 == true { crowRun() }
+}
+
+func crowRun() {
+    let g = f3At(g3, g3d.time())
+    let c = [...f3CrowCtx(farm, g, g3lay, farmClock(farm, farmNow), crowRate), "fpos": f3FNow(g), "shoo": g.act == "shoo" ? g.actAt : -1]
+    let cw = f3CrowsTick(g3cw, c)
+    if cw != g3cw { g3cw = cw }
+    if cw.act != nil && farmMine(farm) && !farm.demo { emit("farmFx", farmOut(farm, [farmAct(["action": "shoo", "plot": cw.act])])) }
+    if cw.next > 0 && cw.next != g3cwAt && cw.next - c.clock < 1.2 { g3cwAt = cw.next; let tg = cw.next; after(max(0.016, tg - c.clock)) { if g3cw.next == tg { emit("g3crows") } } }
+    for x in f3CrowCaws(cw, c) { audio.play("radar-ping", 0.04, 0, 1.9 + x.p[0] * 0.01) }
+    if cw.dog != nil {
+        g3 = f3DogGo(f3At(g3, g3d.time()), [cw.dog], true)
+        let wait = max(0.2, cw.barkAt - g3.clock)
+        after(wait) { g3 = [...g3, "dclip": "bark", "dUntil": g3.clock + wait + 1.4, "bark": g3.clock + wait]; audio.play("breach-pop", 0.09, 0, 0.55); after(0.3) { audio.play("breach-pop", 0.08, 0, 0.62) } }
+    }
+}
+
+func farm3Cam(f, kind, a) = f.g3 == true && (kind == "zoom" || kind == "recenter" || kind == "key" && !contains(farmWindows, f.view) && f.bubble == nil && f.seedPick != true && contains(["left", "right", "up", "down", "=", "+", "-", "q", "e"], a))
+
+on g3march() {
+    if screenMode == "farm" && g3.walking && startsWith(g3.tgt ?? "", "bed") { g3march = (g3march + 1) % 2; after(0.25) { emit("g3march") } } else { g3marchOn = false; g3march = 0 }
+}
+
+on cam3(kind, a, b) {
+    g3f = f3CamInput(g3f, kind, a, b)
+    if g3hov != "" && kind != "key" { g3hov = ""; emit("farm", "peek", "", -1) }
+}
+
+on g3sync() {
+    if g3.walking && (g3.legDur ?? 0) <= 0 && g3.fq != g3.wseq { g3 = [...g3, "fq": g3.wseq]; let s = g3.wseq; after(max(0, g3.goAt - g3.clock)) { emit("g3leg", "f", s) } }
+    if count(g3.dpath ?? []) > 0 && (g3.dDur ?? 0) <= 0 && g3.dq != g3.dseq { g3 = [...g3, "dq": g3.dseq, "dpath": f3NavPath(g3.dpath, g3d.path("farm", g3.dStart ?? [g3.dx, g3.dz], last(g3.dpath), 0.3))]; emit("g3leg", "d", g3.dseq) }
+    if g3.pgoal != nil && (g3.pDur ?? 0) <= 0 && g3.pq != g3.pseq { g3 = [...g3, "pq": g3.pseq]; emit("g3leg", "p", g3.pseq) }
+}
+
+on g3beds() {
+    let nb = f3Beds(farm, farmClock(farm, farmNow))
+    if nb != g3beds { g3beds = nb }
+}
+
+on g3bedsSync() { g3bq = false; emit("g3beds") }
+
+on g3fxq() {
+    for e in f3FxQueue(g3) { let k = e[0]; let s = e[1]; let ph = e[2]; after(e[3]) { emit("g3fx", k, s, ph) } }
+    g3 = f3FxQueued(g3)
+}
+
+on g3fx(kind, seq, phase) {
+    if screenMode != "farm" || farm.g3 != true { return }
+    g3 = f3FxPhase(g3, kind, seq, phase)
+    let d = f3FxDelay(substring(kind, 0, 1), phase)
+    if d > 0 { after(d) { emit("g3fx", kind, seq, phase + 1) } }
+}
+
+on g3leg(actor, seq) {
+    if screenMode != "farm" || farm.g3 != true { return }
+    let r = f3LegEvent(g3, actor, seq, g3d.time() ?? g3.clock)
+    g3 = r.g
+    if r.arrived { emit("farm", "arrive", "farmer", nil) }
+    if g3.act == "shoo" && g3.actAt != (g3cw.shooT ?? -1) { crowRun() }
+    if r.delay > 0 { after(r.delay) { emit("g3leg", actor, seq) } }
+    emit("g3sync")
+}
+
+on animationEvent(name, id, joint) {
+    if id != "farmer" || screenMode != "farm" || farm.g3 != true { return }
+    if name == "petwoof" { emit("farm", "pet", nil, nil) }
+    if name == "footstep" {
+        let s = f3StepSound(g3, joint)
+        audio.play(s.name, s.volume, 0, s.pitch)
+        return
+    }
+    let c = f3ClipFx(g3, name)
+    if c != nil {
+        audio.play(c.name, c.volume, 0, c.pitch)
+        if c.at != nil { g3 = f3PuffAt(f3At(g3, g3d.time()), c.at); emit("g3fxq") }
+    }
+}
+
+on tap3d(id, x, y, z) {
+    if screenMode != "farm" || farm.g3 != true { return }
+    if farm.build != nil { emit("farm", "b:click", g3gh, nil); return }
+    let r = g3hov != "" ? [g3hov, x, z] : f3TapThrough(g3f, id ?? "", x, y, z)
+    emit("tap3", r[0], r[1], r[2])
+}
+
+on hover3d(id, x, y, z) {
+    if screenMode != "farm" || farm.g3 != true || g3f.drag || g3f.live { return }
+    if farm.build != nil { if g3hov != "" { g3hov = "" }; if (id ?? "") != "" { let q = f3GroundPt(f3Eye(g3f), [x, y, z]); g3ga = f3Base(farm.build.sel ?? "") == "tarp" ? f3BedSnap(q) : [f3Snap(q[0]), f3Snap(q[1])] }; g3gh = id ?? ""; return }
+    let hid = f3CrowHov(g3cw, id ?? "")
+    let h = f3HovBed(hid) >= 0 || f3HovSpotL(hid, g3lay) != "" ? hid : ""
+    if h == g3hov { return }
+    g3hov = h
+    emit("farm", "peek", f3HovSpotL(h, g3lay), f3HovBed(h))
+}
+
+on tap3(id, x, z) {
+    if screenMode != "farm" || farm.g3 != true { return }
+    if id == "host" { g3 = f3HostPoke(f3At(g3, g3d.time())); return }
+    let rp = farmRepairTarget(farm, id, farmClock(farm, farmNow))
+    if rp != nil { emit("farmFx", farmRepair(farm, rp)); return }
+    if startsWith(id, "crow") { let k = parseInt(substring(id, 4, count(id))) ?? 0; if f3CrowLive(g3cw, k) { g3 = f3ShooGo(f3At(g3, g3d.time()), g3cw, k); g3cw = f3CrowsMark(g3cw, g3.clock); emit("g3sync") } else { g3hov = ""; emit("farm", "walk3", [x, z], nil) }; return }
+    let r = startsWith(id, "it") ? ["spot", f3SpotName(f3ItemOf(g3lay, f3UidOf(id)))] : f3Tap(farm, id, x, z, farmClock(farm, farmNow))
+    if r[0] == "dog" || r[0] == "pepe" || r[0] == "feedDog" { g3 = f3Poke(f3At(g3, g3d.time()), r[0] == "pepe" ? "pepe" : "dog"); emit("g3sync") }
+    if r[0] != "dog" && r[0] != "pepe" && r[0] != "noop" { emit("farm", r[0], r[1], nil) }
+}
+
+on farm(kind, a, b) {
+    if g3away != nil && (contains(["tap", "tool", "window", "spot", "walk3", "buy", "close", "home", "visit", "row", "expand"], kind) || startsWith(kind, "b:")) { g3away = nil }
+    if kind == "intro" { introOn = false; return }
+    if kind == "winScroll" && b == true { winAcc = winAcc * a < 0 ? a : winAcc + a; let k = winAcc > 0 ? floor(winAcc / 20) : 0 - floor((0 - winAcc) / 20); winAcc = winAcc - k * 20; for i in range(min(abs(k), 8)) { emit("farm", "winScroll", k, false) }; return }
+    if startsWith(kind, "forge") || a == "forge" { emit("farmFx", forgeEvent(farm, kind, a, b, farmNow)); return }
+    if kind == "window" && a == "build" { emit("farm", "b:toggle", nil, nil); return }
+    if startsWith(kind, "b:") { emit("farmFx", f3BuildEvent(farm, substring(kind, 2), a, b, g3ga, g3lay)); return }
+    if farm3Cam(farm, kind, a) { g3f = f3CamInput(g3f, kind, a, b); return }
+    emit("farmFx", farmDropContacts(farmEvent([...farm, "pos": farmPos, "contacts": farm.view == "players" && farm.tab == "find" ? farmFindContacts() : nil], kind, a, b, farmNow)))
+    if farmStale(farm, farmNow) { emit("farmFx", farmTick(farm, farmNow)) }
+}
+
+on farmCall(name, input) {
+    if farm.demo { emit("farmFx", farmReply(farm, name, input, farmDemo(farm, name, input, farmNow), farmNow)); return }
+    try {
+        let r = await bot.call(name, input)
+        if name == "hello" && farmAutoDue(farm, r, autoFr, grants) { emit("farmAutoGo", r.session) }
+        emit("farmFx", forgeAfter(farmReply(farm, name, input, r, farmNow), input, r))
+    } catch err {
+        emit("farmFx", forgeAfter(f3BuildFailed(farmFailed(farm, name, err, farmNow), name, input), input, nil))
+    }
+}
+
+on farmAutoGo(s) {
+    autoFr = 1
+    try { let w = await bot.call("who", ["session": s]); let r = await bot.call("friends", farmAutoIn(w, s, items(autoPeers) + recent())); emit("farmFx", farmAutoDone(farm, w, r)) } catch err { }
+    autoFr = 2
+}
+
+on liveTick() {
+    if !farmLiveDue(live, farm, farmNow * 1000) { return }
+    live = farmLiveBusy(live, farmNow * 1000)
+    try { live = farmLiveMerge(live, await bot.call("live", farmLiveBeat(farm, live, g3)), farm, farmClock(farm, farmNow)) } catch err { live = farmLiveFail(live, err) }
+    farm = farmVisitSettle(farm)
+}
+
+on liveLeave() {
+    let o = live.owner
+    live = farmLiveStart
+    if !farmLiveCanLeave(o, farm) { return }
+    try { let r = await bot.call("live", farmLiveBye(o, farm)) } catch err { live = farmLiveStart }
+}
+
+exclusive on farmShare(s) {
+    try {
+        let ok = granted("share") ? true : await plugin.request("share")
+        if !ok { farm = farmShareFallback(farm); return }
+        shot = true
+        shotUntil = farmNow + 4
+        let pic = await plugin.snapshot()
+        if !shot { return }
+        shot = false
+        if await plugin.share(farmShareArgs(s, pic)) { farm = farmShareSent(farm) }
+    } catch err {
+        shot = false
+        farm = farmShareFallback(farm)
+    }
+}
+
+on farmAudioToggle(k) {
+    farmAudio = k == "sfx" ? [...farmAudio, "sfx": farmAudio.sfx == false] : [...farmAudio, "music": farmAudio.music == false]
+    plugin.remember("farm.audio", farmAudio)
+}
+
+func farmInviteSay(f, key, now) = [...farmSay(f, l10n(key), "fg"), "statusAt": farmClock(f, now)]
+
+exclusive on farmInvite(s) {
+    try {
+        let ok = granted("share") ? true : await plugin.request("share")
+        if !ok { farm = farmInviteSay(farm, "Farm.Invite.NeedShare", farmNow); return }
+        let picked = await plugin.share(["text": s.text, "peer": s.peer ?? ""])
+        if picked { farm = farmInviteSay(farm, "Farm.Friends.InviteSent", farmNow); return }
+        let sent = await plugin.share(["text": s.text])
+        farm = farmInviteSay(farm, sent ? "Farm.Friends.InviteSent" : "Farm.Invite.Again", farmNow)
+    } catch err {
+        farm = farmInviteSay(farm, "Farm.Invite.Retry", farmNow)
+    }
+}
+
+exclusive on askFarm() {
+    try {
+        let allowed = await plugin.request("bot.call")
+        if !allowed { farm = [...farm, "demo": true, "offline": l10n("Farm.Error.Denied")] }
+    } catch err {
+        farm = [...farm, "demo": true, "offline": l10n("Farm.Error.Denied")]
+    }
+    emit("launchGame", "farm")
+}
+
+exclusive on askAudio(force) {
+    askedAudio = true
+    plugin.remember("askedAudio", true)
+    try {
+        let on = await plugin.request("audio")
+        if force { out([row("sys", l10n(on ? "Sound.On" : "Sound.Off"))]) }
+    } catch err {
+        if force { out([row("sys", l10n("Sound.Off"))]) }
+    }
+}
+
+on radar(kind, a, b, c) {
+    emit("radarFx", radarAct(radar, kind, a, b, c, reduce))
+}
+
+exclusive on reveal(peerId, messageId) {
+    try {
+        if messageId == "" {
+            let found = await plugin.openChat(peerId)
+            if !found { emit("radarFx", radarAct(radar, "release", nil, nil, nil, reduce)) }
+        } else {
+            let opened = await plugin.openChat(peerId, messageId)
+            if !opened { out([row("err", l10n("CantOpen"))]) }
+        }
+    } catch err {
+        if messageId == "" { emit("radarFx", radarAct(radar, "release", nil, nil, nil, reduce)) } else { out([row("err", l10n("CantOpen"))]) }
+    }
+}
+
+exclusive on stats() {
+    let peerId = active
+    try {
+        let report = await telegram.analytics.messageStats(peerId: peerId, from: nil, to: nil, maxMessages: 1000, topWordsLimit: 8)
+        busy = false
+        if peerId == active && report != nil { out(statsRows(report)) } else { out([row("err", l10n("Stats.Failed"))]) }
+    } catch err {
+        busy = false
+        out([row("err", l10n("Stats.Failed"))])
+    }
+}
+
+exclusive on askProfile() {
+    try {
+        let allowed = await plugin.request("profile.read")
+        if !allowed { pendingWhoami = false; out([row("sys", l10n("Whoami.Denied", user()))]) }
+    } catch err {
+        pendingWhoami = false
+        out([row("sys", l10n("Whoami.Denied", user()))])
+    }
+}
+
+on composerCommand(raw) {
+    let text = screenMode == "farm" && startsWith(raw, "/") && !gameQuit(raw) && count(trim(raw)) > 1 ? substring(raw, 1, count(raw)) : raw
+    if screenMode == "breach" && !gameQuit(text) && !startsWith(text, "/") { emit("breachFx", breachEnter(breachGame, breachSpin, breachClock, text)); plugin.setComposerText(""); return }
+    if inGame() && gameQuit(text) { emit("exitGame"); return }
+    if screenMode == "farm" && text == "ascii" { g3Ascii = !g3Ascii; plugin.setComposerText(""); return }
+    if screenMode == "farm" && farmMenuWord(text) != "" { emit("farm", farmMenuWord(text) == "build" ? "b:toggle" : "window", farmMenuWord(text), nil); plugin.setComposerText(""); return }
+    if screenMode == "farm" && !startsWith(text, "/") { commands = tail(commands + [text], 50); emit("farmFx", farmCommand(farm, text, farmNow)); plugin.setComposerText(""); if farmStale(farm, farmNow) { emit("farmFx", farmTick(farm, farmNow)) }; return }
+    if screenMode == "radar" && !startsWith(text, "/") { plugin.setComposerText(""); return }
+    run(text)
+}
+
+on composerInput(text) {
+    if screenMode == "breach" && !startsWith(text, "/") { emit("breachFx", breachTyped(breachGame, breachSpin, breachClock, text)); return }
+    if screenMode == "radar" && text != "" && !startsWith(text, "/") { radarKey(substring(text, count(text) - 1, count(text))); plugin.setComposerText(""); return }
+    line = text
+    back = 0
+    if count(matrix) > 0 && text != "" { emit("stopMatrix") }
+    if count(fall) > 0 && text != "" { emit("stopFall") }
+}
+
+on composerKey(name, text) {
+    line = text
+    if count(matrix) > 0 { emit("stopMatrix") }
+    if count(fall) > 0 { emit("stopFall") }
+    if screenMode == "radar" && name == "escape" { radarKey(name) }
+    else if screenMode == "breach" && name == "escape" { emit("exitGame") }
+    else if screenMode == "farm" && farm.build != nil && text == "" && contains(f3BuildKeys, name) { emit("farm", "b:key", name, nil) }
+    else if screenMode == "farm" && farmTakes(name, text) { emit("farm", "key", name, nil) }
+    else if name == "up" { recall(1) }
+    else if name == "down" && back > 0 { recall(-1) }
+    else if screenMode == "farm" && name == "tab" { plugin.setComposerText(farmComplete(farm, text)) }
+    else if name == "tab" { complete() }
+    else { plugin.passKey() }
+}
+
+on composerLeave() {
+    if count(matrix) > 0 { emit("stopMatrix") }
+    if count(fall) > 0 { emit("stopFall") }
+    if screenMode == "radar" { radarKey("escape") }
+    else if screenMode == "breach" { emit("exitGame") }
+}
+
+on composerSent(peerId) {
+    if booting { advanceBoot(count(bootSteps)) }
+    if screenMode == "farm" && peerId != "" { plugin.composeTo(""); farm = [...farm, "status": l10n("Farm.Friends.InviteSent"), "tone": "fg"] }
+}
+
+on key(name, modifiers) {
+    if modifiers != false {
+        if count(fall) > 0 { emit("stopFall") }
+        if farmBooting { farmBoot = [...farmBoot, "skip": true] }
+        if screenMode == "radar" { radarKey(name) }
+        else if screenMode == "breach" { breachKeyed(name) }
+        else if screenMode == "farm" && farm.build != nil && contains(f3BuildKeys, name) { emit("farm", "b:key", name, nil) }
+        else if screenMode == "farm" && farmTakes(name, "") { emit("farm", "key", name, modifiers) }
+        else if count(matrix) > 0 { emit("stopMatrix") }
+        else if name == "l" && contains(modifiers, "ctrl") { emit("clearScreen") }
+        else { plugin.passKey() }
+    }
+}
+
+on fieldKey(name, id, send, modifiers) {
+    if count(fall) > 0 { emit("stopFall") }
+    if count(matrix) > 0 { emit("stopMatrix") }
+    if id != "prompt" { plugin.passKey() }
+    else if name == "up" { recall(1) }
+    else if name == "down" && back > 0 { recall(-1) }
+    else if name == "tab" { complete() }
+    else if name == "l" && contains(modifiers, "ctrl") { emit("clearScreen") }
+    else if name == "c" && contains(modifiers, "ctrl") { line = ""; back = 0 }
+    else { plugin.passKey() }
+}
+
+component Cursor(p, blink) {
+    Rectangle().fill(p.bright).frame(width: 8, height: 15).shadow(color: p.glow, radius: 6, x: 0, y: 0, opacity: 0.9)
+        .keyframes(opacity: blink ? [1, 1, 0, 0] : [1, 1], times: blink ? [0, 0.5, 0.5, 1] : [0, 1], duration: 1.06, repeat: blink)
+}
+
+ZStack(alignment: .topLeading) {
+    let p = pal()
+    VStack(spacing: 0) {
+        ZStack(alignment: .topLeading) {
+            ScrollView(anchor: .bottom) {
+                List(spacing: 2) {
+                    for entry in merged() key entry.key {
+                        if entry.msg != nil {
+                            let msg = entry.msg
+                            Text(spans: paint(messageSpans(msg), p)).font(size: 12).monospaced().fillWidth().padding(h: 14).cursor(count(msg.media ?? []) > 0 ? "pointingHand" : "arrow").id("msg-" + msg.id)
+                                .onTap { if count(msg.media ?? []) > 0 { emit("reveal", msg.peerId, msg.id) } }
+                        } else {
+                            let row = entry.row
+                            if row.kind == "farm" {
+                                FarmFeed(p: p, f: farm, now: now, played: farmPlayed).padding(h: 14).id("farm-feed")
+                            } else if row.kind == "art" {
+                                Text(spans: paint(row.spans ?? [seg("bright", row.text)], p)).font(size: 11).monospaced().lineHeight(points: 12).lineLimit(1).fillWidth().padding(h: 14).shadow(color: p.glow, radius: 7, x: 0, y: 0, opacity: crt ? 0.5 : 0).id("line-" + str(row.id))
+                            } else if row.peerId != nil || row.game != nil {
+                                Text(spans: paint(row.spans ?? [seg(kindColors[row.kind] ?? "fg", row.text)], p)).font(size: 12).monospaced().fillWidth().cursor("pointingHand").padding(h: 14).id("line-" + str(row.id))
+                                    .onTap { follow(row) }
+                            } else {
+                                Text(spans: paint(row.spans ?? [seg(kindColors[row.kind] ?? "fg", row.text)], p)).font(size: 12).monospaced().fillWidth().padding(h: 14).id("line-" + str(row.id))
+                            }
+                        }
+                    }
+                    HStack(spacing: 8, alignment: .center) {
+                        if !granted("messages.compose") {
+                            Cursor(p: p, blink: !reduce && count(matrix) == 0)
+                        }
+                        if typist != "" {
+                            Text(l10n("Status.Typing", typist)).font(size: 11).monospaced().color(p.dim)
+                        }
+                        Spacer()
+                    }.padding(h: 14, v: 2).fillWidth().id("cursor-line")
+                }.padding(top: 8 + insets.top, bottom: 8)
+            }.fillWidth().fillHeight().opacity(screenMode == "terminal" ? 1 : 0).animation(0.3).hidden(screenMode == "farm").id("scrollback")
+            if screenMode == "terminal" && insets.top > 0 {
+                Rectangle().gradient(colors: [p.bg, p.bg, colour(p.bg, 0)], angle: 90, stops: [0, 0.35, 1]).frame(height: insets.top + 8).fillWidth().id("top-fade")
+            }
+            if farmBooting && (screen.width ?? 0) > 760 {
+                FarmBootMontage(p: p, b: farmBoot, k: farmBootK, f: farm, w: screen.width ?? 0, h: screen.height ?? 0, top: insets.top).id("farm-montage")
+                HStack(spacing: 0) { Spacer(); FarmBootPane(p: p, b: farmBoot, k: farmBootK).onTap { farmBoot = [...farmBoot, "skip": true] } }.padding(top: insets.top + 14, trailing: 16).fillWidth().id("farm-boot")
+            }
+            if screenMode == "breach" {
+                BreachScreen(p: p, game: breachGame, spin: breachSpin, shade: breachShade, clock: breachClock, size: [...screen, "height": max(1, (screen.height ?? 0) - insets.top)], prompt: true).fillWidth().fillHeight().padding(top: insets.top).id("game-breach")
+            }
+            if screenMode == "farm" {
+                Farm3D(g: g3, c: g3f, ft: g3t, amb: farmAudio.sfx != false, beds: g3beds, f: farm3, t: farmClock(farm3, farmNow), width: screen.width ?? 0, height: max(1, screen.height ?? 0), reduce: reduce, ascii: g3Ascii, hov: g3hov, march: g3march, decOk: g3decOk, outfit: f3Outfit(farm3.me?.outfit), ghosts: f3Ghosts(live, farmClock(farm3, farmNow)), ga: g3ga, gh: g3gh, lay: g3lay, nav: g3nav, cw: g3cw, liv: g3liv, away: g3away?.plots ?? []).id("game-farm3d")
+            }
+            if screenMode == "farm" {
+                FarmScreen(p: p, audio: farmAudio, f: farm, eventChip: g3chip, eventPhase: g3phase, proj: (farm.hover ?? -1) < 0 && farm.bubble == nil ? f3ProjIdle : f3ProjL(f3Proj(f3Basis(f3Eye(g3f), f3Pivot(g3f)), screen.width ?? 0, max(1, screen.height ?? 0)), f3Basis(f3Eye(g3f), f3Pivot(g3f)), screen.width ?? 0, max(1, screen.height ?? 0), g3lay, farm.bubble, farmHudBottom(farm, screen.width ?? 0, insets.leading ?? 0, insets.trailing ?? 0) + 198), contacts: farm.view == "players" ? farmFindContacts() : [], now: farmNow, width: screen.width ?? 0, height: max(1, screen.height ?? 0), top: insets.top, reduce: reduce, typed: line, lead: insets.leading ?? 0, trail: insets.trailing ?? 0).fillWidth().fillHeight().hidden(shot).id("game-farm")
+            }
+            if screenMode == "farm" && !shot && g3away != nil && (g3away.text ?? "") != "" {
+                VStack(spacing: 0, alignment: .center) {
+                    AwaySummary(text: f3AwayTitle(g3away.text), lines: f3AwayLines(g3away.text))
+                }.padding(top: farmHudBottom(farm, screen.width ?? 0, insets.leading ?? 0, insets.trailing ?? 0) + insets.top - 2).frame(width: max(1, screen.width ?? 0), alignment: .top).id("farm-away")
+            }
+            if screenMode == "farm" {
+                FarmSocialLayer(f: farm, live: live, shot: shot, t: farmClock(farm, farmNow), w: screen.width ?? 0, h: max(1, screen.height ?? 0), top: insets.top, hud: farmHudBottom(farm, screen.width ?? 0, insets.leading ?? 0, insets.trailing ?? 0), windows: contains(farmWindows, farm.view))
+            }
+            if screenMode == "farm" && !shot && farm.build != nil {
+                ZStack(alignment: .topLeading) {
+                    if f3MenuAt(farm.build, g3lay, g3f, screen.width ?? 0, max(1, screen.height ?? 0)) != nil {
+                        FarmBuildMenu(f: farm, at: f3MenuAt(farm.build, g3lay, g3f, screen.width ?? 0, max(1, screen.height ?? 0)), lay: g3lay)
+                    }
+                    VStack(spacing: 0, alignment: .leading) {
+                        Spacer()
+                        FarmBuildBar(f: farm, ok: f3OkAt(farm, g3ga, g3lay), width: screen.width ?? 0, lead: insets.leading ?? 0)
+                    }.padding(leading: 10 + (insets.leading ?? 0), bottom: 8).frame(width: max(1, screen.width ?? 0), height: max(1, screen.height ?? 0), alignment: .bottomLeading)
+                }.frame(width: max(1, screen.width ?? 0), height: max(1, screen.height ?? 0), alignment: .topLeading).id("game-build")
+            }
+            if screenMode == "farm" && !shot && introOn {
+                IntroSplash(name: farm.me?.name ?? "", level: farm.me?.level ?? 1, note: f3IntroNote(farm, farmClock(farm, farmNow)), seq: introSeq)
+            }
+            if screenMode == "radar" {
+                RadarScreen(p: p, r: radar, pings: radarPings, since: radarSince, now: radarNow, width: screen.width ?? 0, height: max(1, (screen.height ?? 0) - insets.top), crt: crt, reduce: reduce, loading: chats == "__loading__").fillWidth().fillHeight().padding(top: insets.top).id("game-radar")
+            }
+            if crt {
+                TermCrt(h: screen.height)
+            }
+        }.grow().fillWidth().background(p.bg).geometry($screen)
+        Rectangle().fill(p.rule).frame(height: 1)
+        if granted("messages.compose") {
+            HStack(spacing: 0) {
+                Composer(style: composerStyle, font: "monospaced", size: 13, color: p.fg, placeholder: p.dim, accent: p.bright, commandPrefix: "/").fillWidth().id("composer-slot")
+            }.padding(h: 14, v: composerStyle == "glass" ? 8 : 10).background(p.panel).id("input-line")
+        }
+        HStack(spacing: 8, alignment: .center) {
+            Text(user() + "@telegram $").font(size: 13, weight: .semibold).monospaced().color(p.bright).lineLimit(1)
+            TextField(l10n("Prompt"), text: $line).font(size: 13).monospaced().color(p.fg).background(p.bg).cornerRadius(6).fillWidth().id("prompt")
+                .onTap { emit("composerCommand", line) }
+        }.padding(h: 14, v: 10).background(p.panel).hidden(granted("messages.compose")).id("command-line")
+        if !mac() {
+            TermStatus(p: p, label: active != nil ? "1:" + slug(activeTitle) + "*" : "0:~*", unread: unreadText(), warn: unreadTotal() > 0, theme: theme, time: clock(now)).id("status-bar")
+        }
+    }.fillWidth().fillHeight()
+    if count(matrix) > 0 {
+        TermMatrix(p: p, matrix: matrix, screen: screen).onTap { emit("stopMatrix") }.id("matrix")
+    }
+    if count(fall) > 0 {
+        TermFall(p: p, fall: fall, crumbs: crumbs, fallKind: fallKind, fallBox: fallBox, chompPass: chompPass, chompStep: chompStep, crt: crt, screen: screen).onTap { emit("stopFall") }.id("fall")
+    }
+}.background(pal().bg).fillWidth().fillHeight().audio(music: screenMode == "farm" && farmAudio.music != false ? (farmNightOf(farm, farmWeatherOf(farm, farmClock(farm, farmNow)), farmClock(farm, farmNow)) ? "farm-music-dusk" : "farm-music") : "", crossfade: 2, rolloff: 0.1, musicVolume: 0.45, effectsVolume: screenMode == "farm" && farmAudio.sfx == false ? 0 : 1)

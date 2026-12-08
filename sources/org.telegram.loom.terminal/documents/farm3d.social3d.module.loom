@@ -1,0 +1,65 @@
+import "./farm.core.module.loom"
+import "./farm3d.world.module.loom"
+import "./farm3d.build.module.loom"
+import "./farm.wardrobe.module.loom"
+import "./farm.tui.module.loom"
+import "./farm.visit.module.loom"
+
+export let f3GhostClips = ["water": ["water", true], "spray": ["water", true], "weed": ["hoe", true], "clear": ["hoe", true], "raid": ["harvest", false], "steal": ["harvest", false], "caught": ["shrug", false], "prank": ["plant", false], "gift": ["wave", false], "harvest": ["harvest", false], "plant": ["plant", false], "fertilize": ["plant", false], "feed": ["pet_dog", false], "wear": ["flex", true], "upgrade": ["hoe", true], "expand": ["hoe", true]]
+export let f3GhostSays = ["water": "~ ~ ~", "spray": "zh! zh!", "weed": "x x x", "clear": "dig dig", "steal": "grab!", "caught": "OUCH!", "prank": "hehe", "gift": "[+] gift", "harvest": "oOo", "plant": "\\|/", "fertilize": "+ + +", "feed": "good boy", "wear": "new look", "build": "T[#]", "upgrade": "soil!", "expand": "more land"]
+export let f3GhostWords = ["steal", "caught", "prank", "gift", "feed", "wear", "upgrade", "expand", "clear"]
+export let f3GhostInk = "#B8D0E0"
+export let f3GhostHostInk = "#FFD98A"
+
+func f3GhostBed(i) = [f3BedX(i) + 0.4, f3BedZ(i) + 1.15]
+func f3GhostIdle(v) = [-3 + (v.id % 7), 8.5 + (v.id % 3) * 0.6]
+func f3GhostTarget(v) = startsWith(v.target ?? "", "bed") ? f3GhostBed(clamp(parseInt(substring(v.target, 3, count(v.target))) ?? 0, 0, 17)) : nil
+export func f3GhostSpot(v) = v.x != nil && v.z != nil ? [v.x, v.z] : (f3GhostTarget(v) ?? f3GhostIdle(v))
+func f3GhostAct(live, v, t) = last(filter(live.acts ?? [], a => a.actor == v.id && t - (a.at ?? 0) < 5200))
+func f3GhostSay(a) = a == nil ? "" : a.kind == "raid" ? (a.text == "ok" ? ">:) +" + str(a.qty ?? 0) : l10n(a.text == "bitten" ? "Farm.Ghost.Bitten" : "Farm.Ghost.Run")) : contains(f3GhostWords, a.kind) ? l10n("Farm.Ghost." + a.kind) : (f3GhostSays[a.kind] ?? "")
+func f3GhostLabel(v) = v.host == true ? f3HostName(v, true) : farmFitT(v.name ?? "?", 16) + " " + l10n("Farm.Lv", str(v.level ?? 1))
+
+func f3GhostWas(live, v) = first(live.vprev ?? [], o => o.id == v.id)
+func f3GhostHead(from, to, acting) = acting ? 180 : (abs(to[0] - from[0]) + abs(to[1] - from[1]) > 0.3 ? atan2(to[0] - from[0], to[1] - from[1]) * 57.29578 : 0)
+
+export func f3Ghost(live, v, t) {
+    let a = f3GhostAct(live, v, t)
+    let at = a != nil && count(a.plots ?? []) > 0 ? f3GhostBed(a.plots[0]) : f3GhostSpot(v)
+    let was = f3GhostWas(live, v)
+    let clip = a != nil ? (f3GhostClips[a.kind] ?? ["idle", true]) : ["idle", true]
+    return ["id": v.id, "x": at[0], "z": at[1], "h": f3GhostHead(was == nil ? at : f3GhostSpot(was), at, a != nil && count(a.plots ?? []) > 0), "clip": clip[0], "loop": clip[1], "say": f3GhostSay(a), "sayUntil": a != nil ? (a.at ?? 0) + 4200 : 0, "label": f3GhostLabel(v), "wear": farmWearList(v.outfit), "ink": v.host == true ? f3GhostHostInk : f3GhostInk, "seq": a?.id ?? 0, "host": v.host == true]
+}
+
+export func f3Ghosts(live, t) = map(slice(filter(live.visitors ?? [], v => v.id != nil), 0, 4), v => f3Ghost(live, v, t))
+
+export component F3Ghosts(list, clock, cy, cp, k = 1) {
+    for gh in list key "ghost\(gh.id)" {
+        Group {
+            F3Tag(top: gh.say, on: clock < gh.sayUntil, name: gh.label, y: gh.tagY ?? 3.0, cy: cy, cp: cp, bright: false, k: k)
+            Model("farmer.glb") {
+                if gh.bells == true {
+                    for j in ["prop_R", "prop_L"] key j {
+                        Model("farmer.glb").part("farmer_kit").meshes(hide: ["kit.*"], show: ["kit.dumbbell"]).attach(j).material(.glyphs(gh.ink, alphabet: "#=", scale: 0.42, ink: 3, fill: 0.2, weight: "bold")).hoverable(false)
+                    }
+                }
+            }.rotation([0, gh.h ?? 0, 0]).animation(0.4).meshes(hide: f3WearHide(gh.wear), show: gh.wear).material(.glyphs(gh.ink, alphabet: "#=", scale: 0.5, ink: 3.4, fill: gh.rest == true ? 0.16 : 0.1, cutout: 0.3, weight: "bold")).scale(1.35).play(gh.clip, loop: gh.loop, blend: 0.3).locomotion(walk: "walk", run: "jog", idle: "idle", speeds: [0.99, 2.61]).springBones(farmWearChain(gh.wear, 0), stiffness: 0.5, damping: 0.25, gravity: 0.8).springBones(farmWearChain(gh.wear, 1), stiffness: 0.5, damping: 0.25, gravity: 0.8).castShadow(false).ascii(.standard, exposure: 1.5).hoverable(gh.rest == true).id(gh.rest == true ? "host" : "ghost\(gh.id)")
+        }.position([gh.x, 0, gh.z]).animation(duration: 3.4, curve: "linear").hoverable(gh.rest == true)
+    }
+}
+
+export let f3HostSeat = [3.9, -6.5]
+export let f3VisitFrom = [-5.6, 6.6]
+export let f3VisitTo = [-3.0, 5.4]
+export func f3HostName(c, on) = farmFitT(farmHandle(c), 16) + " " + l10n(on ? "Farm.Host.Online" : "Farm.Host.Offline")
+func f3HostZ(t) = ["z", "z z", "z Z z"][floor(t / 900) % 3]
+func f3HostCurl(t) = floor(t / 1000) % 60 >= 44
+func f3HostSay(night, poke, hov, card, t) = poke ? l10n(night ? "Farm.Host.Asleep" : "Farm.Host.Resting") : hov ? card : night ? f3HostZ(t) : ""
+func f3HostRest(f, g, n, t, hov) = f3HostRest1(f, f.visit.owner, n > 0.5, (g.hostSay ?? -10) > g.clock, t, hov == "host")
+func f3HostRest1(f, c, night, poke, t, hov) = ["id": c.id, "x": f3HostSeat[0], "z": f3HostSeat[1], "h": 0, "clip": night ? "sleep" : poke ? "wave" : f3HostCurl(t) ? "curl" : "sit_porch", "loop": true, "say": f3HostSay(night, poke, hov, farmHostCard(f, t), t), "sayUntil": poke || hov || night ? t + 1000 : 0, "label": f3HostName(c, false), "wear": farmWearList(f.visit?.outfit ?? c.outfit), "ink": f3GhostHostInk, "seq": 0, "host": true, "rest": true, "bells": !night && !poke && f3HostCurl(t), "tagY": night || !(poke || f3HostCurl(t)) ? 2.6 : 3.0]
+export func f3WithHost(list, f, g, n, t, hov) = f3WithHost1(filter(list, gh => gh.id != f.me?.id), f, f.visit?.owner, g, n, t, hov)
+func f3WithHost1(list, f, c, g, n, t, hov) = c?.id == nil || str(c.id) == str(f.me?.id) || str(f.owner) != str(c.id) || any(list, gh => gh.id == c.id) ? list : list + [f3HostRest(f, g, n, t, hov)]
+export func f3HostPoke(g) = [...g, "hostSay": g.clock + 3.2]
+
+func f3Unseat(g) = [...g, "walking": false, "path": [], "legDur": 0, "seat": "", "clip": "idle", "clipUntil": 0, "act": "", "work": -1, "tgt": "", "lifeTo": nil, "lifeAt": g.clock, "calm": g.clock, "restAt": g.clock, "bubble": "", "bubbleUntil": 0, "hostSay": -10]
+export func f3VisitPlace(g, visiting) = visiting ? [...f3Unseat(g), "fx": f3VisitFrom[0], "fz": f3VisitFrom[1], "fh": 115, "path": [f3VisitTo], "walking": true, "wseq": g.wseq + 1, "legStart": f3VisitFrom, "fw": false, "speed": 1.3, "tgt": "arrive", "goAt": g.clock + 0.45, "clip": "idle"] : [...f3Unseat(g), "fx": 1.4, "fz": -4.6, "fh": 180, "wseq": g.wseq + 1]
+export func f3VisitWave(g, f) = g.walking || g.clipUntil > g.clock || str(f.owner) == str(f.me?.id) || f.visit?.owner == nil ? g : [...g, "fh": atan2(f3HostSeat[0] - g.fx, f3HostSeat[1] - g.fz) * 57.29578, "clip": "wave", "clipUntil": g.clock + 2.2, "bubble": "o/", "bubbleUntil": g.clock + 2.0]

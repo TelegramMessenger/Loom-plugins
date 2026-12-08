@@ -1,0 +1,32 @@
+import "./farm.core.module.loom"
+import "./farm.tui.module.loom"
+
+export let farmWearMeshes = ["head.kasa": "wear.head.kasa", "head.hood": "wear.head.hood", "face.menpo": "wear.face.menpo", "neck.longscarf": "wear.neck.longscarf", "shoulders.sode": "wear.shoulders.sode", "back.cloak": "wear.back.cloak", "back.cape": "wear.back.cape", "back.ronin": "wear.back.ronin", "body.haori": "wear.body.haori", "waist.obi": "wear.waist.obi", "hands.wraps": "wear.hands.wraps", "legs.hakama": "wear.legs.hakama", "feet.tabi": "wear.feet.tabi"]
+export let farmWearChainMap = ["wear.back.cloak": [["cloak_1", "cloak_2", "cloak_3", "cloak_4", "cloak_5"]], "wear.back.cape": [["capelet_1", "capelet_2", "capelet_3"]], "wear.back.ronin": [["cape_1", "cape_2", "cape_3", "cape_4", "cape_5", "cape_6"]], "wear.neck.longscarf": [["longscarf_l1", "longscarf_l2", "longscarf_l3", "longscarf_l4"], ["longscarf_r1", "longscarf_r2", "longscarf_r3", "longscarf_r4"]], "wear.waist.obi": [["obi_1", "obi_2"]]]
+
+export func farmWearMesh(x) = farmWearMeshes[str(x)] ?? (startsWith(str(x), "wear.") ? str(x) : "wear." + str(x))
+export func farmWearList(outfit) = map(filter(outfit ?? [], x => str(x) != ""), x => farmWearMesh(x))
+export func farmWearChains(meshes, most) = slice(reduce(["wear.back.cloak", "wear.back.cape", "wear.back.ronin", "wear.neck.longscarf", "wear.waist.obi"], [], (a, m) => a + (contains(meshes, m) ? farmWearChainMap[m] : [])), 0, most)
+export func farmWearChain(meshes, k) = farmWearChains(meshes, 4)[k] ?? []
+
+func farmWearItems(f) = f.wearCat?.items ?? []
+func farmWearMine(f) = f.me?.wardrobe ?? ["owned": [], "outfit": [:], "earned": []]
+func farmWearOwned(f, id) = contains(farmWearMine(f).owned ?? [], id)
+func farmWearWorn(f, it) = (farmWearMine(f).outfit ?? [:])[it.slot] == it.id
+func farmWearEarned(f, id) = contains(farmWearMine(f).earned ?? [], id)
+func farmWearLocked(f, it) = !farmWearOwned(f, it.id) && (it.unlock != nil ? !farmWearEarned(f, it.id) : (f.me?.level ?? 1) < (it.level ?? 1))
+func farmWearState(f, it) = farmWearWorn(f, it) ? l10n("Farm.Wear.Worn") : farmWearOwned(f, it.id) ? l10n("Farm.Wear.Owned") : it.unlock != nil ? (farmWearEarned(f, it.id) ? l10n("Farm.Wear.Earned") : l10n("Farm.Wear.Locked")) : (f.me?.level ?? 1) < (it.level ?? 1) ? l10n("Farm.Lv", str(it.level)) : "¥" + farmGrouped(it.price ?? 0)
+func farmWearLine(f, it) = (farmWearWorn(f, it) ? "* " : "  ") + farmFit(it.name ?? it.id, 16) + " " + padEnd(l10n("Farm.Wear.Slot." + (it.slot ?? "body")), 10) + padStart(farmWearState(f, it), 12)
+func farmWearColor(f, it) = farmWearWorn(f, it) ? farmTui.amber : farmWearOwned(f, it.id) || farmWearEarned(f, it.id) ? farmTui.ink : farmWearLocked(f, it) ? farmTui.faint : farmTui.dim
+func farmWearPerk(it) = (it.perk ?? "") + (it.unlockText != nil ? " · " + l10n("Farm.Wear.Unlock", it.unlockText) : "")
+
+export func farmWearRows(f) = f.wearCat == nil ? [["key": "loading", "text": l10n(f.wearDown == true ? "Farm.Wear.Down" : "Farm.Loading"), "c": f.wearDown == true ? farmTui.warn : farmTui.dim, "act": "", "a": nil, "perk": "", "locked": false]] : map(filter(farmWearItems(f), it => (f.tab ?? "wear") != "mine" || farmWearOwned(f, it.id) || farmWearEarned(f, it.id)), it => ["key": it.id, "text": farmWearLine(f, it), "c": farmWearColor(f, it), "act": "wear", "a": it.id, "perk": farmWearPerk(it), "locked": farmWearLocked(f, it)])
+export func farmWearHead(f) = f.wearCat == nil ? "" : l10n("Farm.Wear.Head", str(count(farmWearMine(f).owned ?? [])), str(count(farmWearItems(f))))
+export func farmWearFoot(f) = l10n("Farm.Wear.Foot")
+
+export func farmWearAct(f, id) {
+    let it = first(farmWearItems(f), x => x.id == id)
+    let act = it == nil ? nil : farmWearWorn(f, it) ? ["action": "unwear", "slot": it.slot] : farmWearOwned(f, id) ? ["action": "wear", "item": id] : ["action": "wearBuy", "item": id]
+    return act == nil ? ["farm": f, "fx": []] : ["farm": [...f, "status": l10n(act.action == "wearBuy" ? "Farm.Wear.Buying" : "Farm.Wear.Changing", it.name ?? id), "tone": "dim"], "fx": [["kind": "call", "name": "act", "input": act], ["kind": "sound", "name": "breach-key", "volume": 0.2, "pan": 0, "pitch": 1.3]]]
+}
+export let farmWearTabs = ["wear", "mine"]

@@ -1,0 +1,65 @@
+export let f3WaterY = -0.22
+
+export let f3StagePick = ["seed": 0, "sprout": 1, "leaf": 2, "bush": 2, "flower": 3, "withered": 4]
+export let f3RipePick = ["carrot": 5, "radish": 5, "corn": 6, "tomato": 7, "ghostpepper": 7, "berrybox": 7, "strawberry": 7, "sakura": 8, "rose": 8, "rainlily": 8, "moonflower": 8, "skullflower": 8,
+    "peach": 9, "goldenapple": 9, "starfruit": 9, "dragonfruit": 9, "potato": 10, "agaric": 11, "madpumpkin": 12, "pumpkin": 12, "watermelon": 12, "stormmelon": 12, "eggplant": 13, "sunflower": 14, "grapes": 15]
+export func f3CropPick(p) = f3StagePick[p.stage] ?? (f3RipePick[p.crop ?? ""] ?? 7)
+export func f3SoilPick(p, owned) = !owned ? 4 : (p.soil == "red" ? 2 : (p.soil == "black" ? 3 : (p.dry == true ? 0 : 1)))
+export func f3BedX(i) = (i % 6 - 2.5) * 2.55
+export func f3BedZ(i) = 1.4 + (floor(i / 6) - 1) * 2.05
+export func f3Plot(farm, i) = first(farm, p => p.index == i) ?? ["index": i, "crop": nil, "stage": "empty", "soil": "plain", "dry": false]
+
+export let f3Statics = [
+    ["id": "minka", "model": "minka.glb", "x": 3.5, "z": -10.0, "ry": 0, "s": 1.0],
+    ["id": "kura", "model": "kura.glb", "x": 13.0, "z": -8.0, "ry": -18, "s": 1.0],
+    ["id": "torii", "model": "torii.glb", "x": -12.5, "z": 9.0, "ry": 28, "s": 1.0],
+    ["id": "toroA", "model": "toro.glb", "x": -8.0, "z": 0.2, "ry": 10, "s": 1.0],
+    ["id": "toroB", "model": "toro.glb", "x": 9.8, "z": -3.4, "ry": -20, "s": 1.0],
+    ["id": "toroC", "model": "toro.glb", "x": 10.8, "z": 8.6, "ry": 15, "s": 1.0],
+    ["id": "toroD", "model": "toro.glb", "x": -6.9, "z": -8.4, "ry": 35, "s": 1.0]
+]
+export let f3Lanterns = [[-8.0, 0.2], [9.8, -3.4], [10.8, 8.6], [-6.9, -8.4]]
+export let f3Picks = [
+    ["id": "kennel", "pick": 0, "x": -5.6, "z": -5.2, "ry": 24, "s": 1.0],
+    ["id": "well", "pick": 1, "x": -10.2, "z": -2.6, "ry": 8, "s": 1.0],
+    ["id": "bridge", "pick": 2, "x": -11.4, "z": -9.0, "ry": 90, "s": 1.45],
+    ["id": "kakashi", "pick": 3, "x": 9.4, "z": 4.4, "ry": -25, "s": 1.0],
+    ["id": "fence0", "pick": 4, "x": 14.6, "z": -1.0, "ry": -72, "s": 1.0],
+    ["id": "fence1", "pick": 4, "x": 15.2, "z": 0.9, "ry": -72, "s": 1.0],
+    ["id": "fence2", "pick": 4, "x": 15.8, "z": 2.8, "ry": -72, "s": 1.0],
+    ["id": "fence3", "pick": 4, "x": 16.4, "z": 4.7, "ry": -72, "s": 1.0],
+    ["id": "fence4", "pick": 4, "x": 17.0, "z": 6.6, "ry": -72, "s": 1.0],
+    ["id": "stones0", "pick": 5, "x": -9.6, "z": 6.6, "ry": 30, "s": 1.0],
+    ["id": "stones1", "pick": 5, "x": -7.2, "z": 4.6, "ry": 40, "s": 1.0],
+    ["id": "rock0", "pick": 6, "x": -16.8, "z": -7.4, "ry": 0, "s": 1.0],
+    ["id": "rock1", "pick": 6, "x": -9.0, "z": -11.6, "ry": 130, "s": 0.8]
+]
+export let f3Trees = [
+    ["id": "pine0", "model": "pine.glb", "x": -4.0, "z": -13.5, "ry": 30, "s": 1.25, "ph": 0.2],
+    ["id": "bamboo0", "model": "bamboo.glb", "x": -19.0, "z": -13.0, "ry": 0, "s": 1.0, "ph": 0.7],
+    ["id": "bamboo1", "model": "bamboo.glb", "x": -21.5, "z": -6.0, "ry": 70, "s": 1.1, "ph": 1.6],
+    ["id": "maple0", "model": "maple.glb", "x": 18.0, "z": -12.5, "ry": 0, "s": 1.3, "ph": 0.4],
+    ["id": "maple1", "model": "maple.glb", "x": 16.0, "z": 13.5, "ry": 80, "s": 1.4, "ph": 1.1],
+    ["id": "maple2", "model": "maple.glb", "x": -3.0, "z": 13.0, "ry": 140, "s": 1.0, "ph": 2.3],
+    ["id": "ginkgo0", "model": "ginkgo.glb", "x": -20.0, "z": 5.0, "ry": 0, "s": 1.3, "ph": 0.9],
+    ["id": "ginkgo1", "model": "ginkgo.glb", "x": 8.5, "z": -16.0, "ry": 40, "s": 1.2, "ph": 2.8],
+    ["id": "pine1", "model": "pine.glb", "x": 22.0, "z": -4.0, "ry": 200, "s": 1.1, "ph": 1.9],
+    ["id": "sus0", "model": "susuki.glb", "x": -16.0, "z": 12.0, "ry": 0, "s": 1.2, "ph": 0.1],
+    ["id": "sus1", "model": "susuki.glb", "x": -6.5, "z": 9.5, "ry": 60, "s": 1.0, "ph": 0.6],
+    ["id": "sus2", "model": "susuki.glb", "x": 12.5, "z": 12.0, "ry": 120, "s": 1.1, "ph": 1.2],
+    ["id": "sus3", "model": "susuki.glb", "x": -17.0, "z": 0.5, "ry": 200, "s": 1.0, "ph": 1.8],
+    ["id": "sus4", "model": "susuki.glb", "x": 6.0, "z": 10.5, "ry": 260, "s": 0.9, "ph": 0.9],
+    ["id": "sus5", "model": "susuki.glb", "x": 19.0, "z": 3.0, "ry": 310, "s": 1.2, "ph": 2.2],
+    ["id": "sus6", "model": "susuki.glb", "x": -15.5, "z": -4.5, "ry": 40, "s": 0.9, "ph": 1.4]
+]
+export let f3Ridges = [
+    [-40, -58, 44, 26, "#4b4f72"], [8, -64, 52, 34, "#3b3f62"], [52, -54, 40, 24, "#4b4f72"],
+    [-62, -20, 30, 18, "#565a7c"], [62, 6, 34, 20, "#565a7c"], [-30, -82, 60, 44, "#30344f"], [40, -88, 64, 48, "#2c3049"]
+]
+
+export func f3Orbit(yaw, pitch, dist) = [sin(yaw * 0.017453) * cos(pitch * 0.017453) * dist, sin(pitch * 0.017453) * dist, cos(yaw * 0.017453) * cos(pitch * 0.017453) * dist]
+export func f3Heading(dx, dz) = atan2(dx, dz) * 57.29578
+export let f3FarmerGlyphs = ["skin": ["alphabet": "skin", "scale": 0.32, "fill": 0.55, "ink": 2.8], "hair": ["alphabet": "/\\|", "weight": "bold", "scale": 0.3], "eyes": ["alphabet": "#", "scale": 0.25, "fill": 0.9], "scarf": ["alphabet": "=+#", "weight": "bold", "scale": 0.32], "trousers": ["alphabet": "=+:", "weight": "bold", "scale": 0.33], "leather": ["alphabet": "=#", "weight": "bold", "scale": 0.3], "straw": ["alphabet": "==#/", "weight": "bold", "scale": 0.32, "fill": 0.4], "wood": ["alphabet": "|=", "scale": 0.32], "metal": ["alphabet": "+=", "scale": 0.3]]
+export func f3CropGlyphsN(n) = f3CropG1(["alphabet": "/\\|Yv", "fill": 0.4, "ink": 3.0 - 1.9 * n], ["alphabet": "%*#", "fill": 0.45, "ink": 1.3 - 0.3 * n, "cutout": 0.25 + 0.15 * n], ["alphabet": "|/", "fill": 0.35], ["alphabet": ":.,", "fill": 0.3], ["alphabet": "*+.'", "fill": 0.45, "ink": 1.6 - 0.6 * n, "cutout": 0.3 + 0.1 * n])
+func f3CropG1(lf, cd, st, dr, pk) = ["leaf": lf, "leafLight": lf, "leafDark": lf, "leafDeep": lf, "leafBlue": lf, "leafCard": cd, "leafCardDark": cd, "leafCardBlue": cd, "stemGreen": st, "bark": st, "wood": st, "straw": st, "dry": dr, "dryDark": dr, "dryLight": dr, "pink": pk, "pinkDeep": pk]
+export let f3SelShapes = ["kennel": [-5.6, -5.2, 2.0, 1.8, 24, "ell"], "well": [-10.2, -2.6, 2.0, 2.0, 8, "ell"], "kakashi": [9.4, 4.4, 1.6, 1.6, -25, "ell"], "pond": [-13.0, -9.0, 11.6, 8.6, 0, "rect"], "minka": [3.5, -10.0, 9.4, 8.0, 0, "rect"], "kura": [13.0, -8.0, 5.0, 6.0, -18, "rect"], "torii": [-12.5, 9.0, 5.0, 1.8, 28, "rect"]]

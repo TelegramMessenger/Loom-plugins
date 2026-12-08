@@ -1,0 +1,75 @@
+import "./farm.core.module.loom"
+
+let farmCatalog = ["crops": [
+    ["id": "carrot", "name": "carrot", "level": 1, "seedPrice": 10, "sellPrice": 4, "exp": 2, "growMinutes": 5, "seasons": 1, "regrowMinutes": 0, "yield": 8],
+    ["id": "radish", "name": "radish", "level": 1, "seedPrice": 25, "sellPrice": 8, "exp": 4, "growMinutes": 15, "seasons": 1, "regrowMinutes": 0, "yield": 8],
+    ["id": "potato", "name": "potato", "level": 2, "seedPrice": 45, "sellPrice": 12, "exp": 6, "growMinutes": 30, "seasons": 1, "regrowMinutes": 0, "yield": 10],
+    ["id": "corn", "name": "corn", "level": 3, "seedPrice": 80, "sellPrice": 20, "exp": 9, "growMinutes": 60, "seasons": 1, "regrowMinutes": 0, "yield": 10],
+    ["id": "tomato", "name": "tomato", "level": 4, "seedPrice": 120, "sellPrice": 26, "exp": 12, "growMinutes": 120, "seasons": 1, "regrowMinutes": 0, "yield": 12],
+    ["id": "eggplant", "name": "eggplant", "level": 5, "seedPrice": 160, "sellPrice": 22, "exp": 15, "growMinutes": 180, "seasons": 2, "regrowMinutes": 90, "yield": 14],
+    ["id": "pumpkin", "name": "pumpkin", "level": 6, "seedPrice": 220, "sellPrice": 48, "exp": 20, "growMinutes": 240, "seasons": 1, "regrowMinutes": 0, "yield": 12],
+    ["id": "strawberry", "name": "strawberry", "level": 7, "seedPrice": 300, "sellPrice": 30, "exp": 24, "growMinutes": 360, "seasons": 2, "regrowMinutes": 180, "yield": 16],
+    ["id": "watermelon", "name": "watermelon", "level": 8, "seedPrice": 400, "sellPrice": 84, "exp": 30, "growMinutes": 480, "seasons": 1, "regrowMinutes": 0, "yield": 10]
+], "items": [["id": "fertilizer", "name": "fertilizer", "price": 30, "level": 1], ["id": "dog", "name": "dog", "price": 1500, "level": 5], ["id": "dogFood", "name": "dog food", "price": 50, "level": 5]], "plotPrices": [0, 0, 0, 0, 0, 0, 200, 400, 600, 900, 1200, 1600, 2000, 2600, 3200, 4000, 5000, 6000], "levels": [0, 40, 120, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, 4000, 5000]]
+
+let farmDemoPeople = [["id": "d1", "name": "Alice", "username": "alice_farm"], ["id": "d2", "name": "Boris", "username": "boris_k"], ["id": "d3", "name": "Chen", "username": "chen"], ["id": "d4", "name": "Dasha", "username": "dasha"], ["id": "d5", "name": "Eli", "username": "eli"], ["id": "d6", "name": "Fatima", "username": "fatima"], ["id": "d7", "name": "Gosha", "username": "gosha"]]
+
+func farmDemoPlot(i, crop, ago, t, extra) = farmPlotPlanted(i, farmCrop(["catalog": farmCatalog], crop), t - ago * 60000, extra)
+func farmPlotPlanted(i, c, at, extra) = [...["index": i, "soil": i >= 12 ? "red" : "plain", "crop": c.id, "plantedAt": at, "stage": "seed", "stageEndsAt": at, "ripeAt": at + c.growMinutes * 60000, "season": 1, "seasons": c.seasons, "yield": c.yield, "left": c.yield, "weeds": 0, "bugs": 0, "dry": false, "stolenBy": []], ...extra]
+func farmEmpty(i) = ["index": i, "soil": i >= 12 ? "red" : "plain", "crop": nil, "plantedAt": 0, "stage": "empty", "stageEndsAt": 0, "ripeAt": 0, "season": 0, "seasons": 0, "yield": 0, "left": 0, "weeds": 0, "bugs": 0, "dry": false, "stolenBy": []]
+func farmDemoCard(d, k, t) = [...d, "level": 2 + (k * 3) % 9, "exp": 60 + k * 410, "coins": 300 + k * 770, "lastSeen": t - k * 1700000, "ripe": k % 2 == 0, "hasDog": k % 3 == 1]
+func farmDemoPlayers(t) = map(range(count(farmDemoPeople)), k => farmDemoCard(farmDemoPeople[k], k, t))
+func farmDemoMe(t) = ["id": "me", "name": "You", "username": "you", "level": 3, "exp": 236, "nextExp": 250, "coins": 640, "plots": 9, "dog": nil, "pets": [], "decor": [], "inventory": ["seeds": ["carrot": 6, "radish": 3, "potato": 2], "barn": ["carrot": 6, "radish": 2], "items": ["fertilizer": 2, "dogFood": 1]], "stats": ["harvested": 41, "stolen": 7, "stolenFrom": 3]]
+func farmDemoHome(t) = ["owner": "me", "plots": [farmDemoPlot(0, "carrot", 7, t, [:]), farmDemoPlot(1, "carrot", 2.4, t, ["dry": true]), farmDemoPlot(2, "radish", 4, t, ["weeds": 1]), farmDemoPlot(3, "potato", 21, t, ["bugs": 1]), farmDemoPlot(4, "corn", 38, t, [:]), farmEmpty(5), [...farmDemoPlot(6, "radish", 40, t, [:]), "stage": "withered"], farmDemoPlot(7, "potato", 3, t, [:]), farmEmpty(8)]]
+func farmDemoField(k, t) = ["owner": farmDemoPeople[k].id, "plots": map(range(6 + (k * 3) % 13), i => i % 4 == 3 ? farmEmpty(i) : farmDemoPlot(i, farmCatalog.crops[(i + k) % 5].id, [9, 3, 40, 70, 3][(i + k) % 5] * (i % 3 == 0 ? 3 : 0.6), t, ["weeds": (i + k) % 5 == 1 ? 1 : 0, "dry": (i + k) % 7 == 2]))]
+func farmDemoNews(t) = [["id": "n1", "at": t - 240000, "kind": "stolen", "actor": farmDemoCard(farmDemoPeople[1], 1, t), "crop": "carrot", "qty": 2], ["id": "n2", "at": t - 900000, "kind": "watered", "actor": farmDemoCard(farmDemoPeople[0], 0, t), "crop": "corn"], ["id": "n3", "at": t - 3000000, "kind": "caught", "actor": farmDemoCard(farmDemoPeople[3], 3, t)], ["id": "n4", "at": t - 5200000, "kind": "message", "actor": farmDemoCard(farmDemoPeople[2], 2, t), "text": "nice carrots! come visit my corn"], ["id": "n5", "at": t - 9000000, "kind": "levelUp", "actor": nil, "qty": 3]]
+func farmDemoBoard(k, t) = [["id": "b1", "at": t - 600000, "from": farmDemoCard(farmDemoPeople[(k + 1) % 7], (k + 1) % 7, t), "to": farmDemoPeople[k].id, "text": "your dog bit me :("], ["id": "b2", "at": t - 4000000, "from": farmDemoCard(farmDemoPeople[(k + 3) % 7], (k + 3) % 7, t), "to": farmDemoPeople[k].id, "text": "watered your tomatoes, you're welcome"]]
+
+func farmSetPlot(a, pl) = [...a, "farm": [...a.farm, "plots": map(a.farm.plots, x => x.index == pl.index ? pl : x)]]
+func farmEarn(a, exp, coins) = [...a, "me": [...a.me, "exp": a.me.exp + exp, "coins": a.me.coins + coins]]
+func farmAddEv(a, ev) = [...a, "events": a.events + [ev]]
+func farmWith(rec, key, value) = [...(rec ?? [:]), ...(jsonParse("{" + jsonEncode(key) + ":" + jsonEncode(value) + "}") ?? [:])]
+func farmBag(me, part, id, d) = [...me, "inventory": farmWith(me.inventory, part, farmWith(me.inventory[part], id, max(0, (me.inventory[part][id] ?? 0) + d)))]
+func farmFixed(a, pl, key, value, kind) = farmAddEv(farmEarn(farmSetPlot(a, farmWith(pl, key, value)), 2, 0), ["kind": kind, "plot": pl.index, "crop": pl.crop, "exp": 2])
+func farmHarvested(a, pl, c, t) = farmAddEv(farmEarn(farmSetPlot([...a, "me": farmBag(a.me, "barn", c.id, pl.left)], pl.season < pl.seasons ? [...pl, "season": pl.season + 1, "plantedAt": t, "ripeAt": t + c.regrowMinutes * 60000, "left": c.yield, "stolenBy": []] : [...pl, "stage": "withered", "left": 0]), c.exp, 0), ["kind": "harvested", "plot": pl.index, "crop": c.id, "qty": pl.left, "exp": c.exp])
+func farmStolen(a, pl, c, t, k) = random(t + pl.index) < 0.3 && k % 3 == 1 ? farmAddEv(farmEarn(a, 0, -20), ["kind": "bitten", "plot": pl.index, "crop": c.id, "coins": -20]) : farmAddEv(farmEarn(farmSetPlot([...a, "me": farmBag(a.me, "barn", c.id, min(2, pl.left - ceil(pl.yield * 0.6)))], [...pl, "left": pl.left - min(2, pl.left - ceil(pl.yield * 0.6)), "stolenBy": (pl.stolenBy ?? []) + [a.me.id]]), 1, 0), ["kind": "stolen", "plot": pl.index, "crop": c.id, "qty": min(2, pl.left - ceil(pl.yield * 0.6)), "exp": 1])
+
+
+
+
+func farmDemoPlotAct(f, a, input, i, t, mine) = farmPlot(a.farm, i) == nil ? a : farmDemoOn(f, a, input, farmPlot(a.farm, i), farmStageOf(farmPlot(a.farm, i), t), farmCrop(f, input.crop ?? farmPlot(a.farm, i).crop ?? ""), t, mine)
+func farmDemoOn(f, a, input, pl, stage, c, t, mine) =
+    input.action == "plant" && stage == "empty" && c != nil && (a.me.inventory.seeds[c.id] ?? 0) > 0 ? farmAddEv(farmSetPlot([...a, "me": farmBag(a.me, "seeds", c.id, -1)], farmPlotPlanted(pl.index, c, t, [:])), ["kind": "planted", "plot": pl.index, "crop": c.id]) :
+    input.action == "water" && pl.dry ? farmFixed(a, pl, "dry", false, "watered") :
+    input.action == "weed" && pl.weeds > 0 ? farmFixed(a, pl, "weeds", 0, "weeded") :
+    input.action == "spray" && pl.bugs > 0 ? farmFixed(a, pl, "bugs", 0, "sprayed") :
+    input.action == "harvest" && mine && stage == "ripe" ? farmHarvested(a, pl, c, t) :
+    input.action == "steal" && !mine && stage == "ripe" && !contains(pl.stolenBy ?? [], a.me.id) && pl.left > ceil(pl.yield * 0.6) ? farmStolen(a, pl, c, t, max(0, findIndex(farmDemoPeople, d => d.id == input.owner))) :
+    input.action == "clear" && stage == "withered" ? farmAddEv(farmEarn(farmSetPlot(a, farmEmpty(pl.index)), 3, 0), ["kind": "cleared", "plot": pl.index, "exp": 3]) :
+    input.action == "fertilize" && stage != "ripe" && stage != "empty" && stage != "withered" && (a.me.inventory.items.fertilizer ?? 0) > 0 ? farmAddEv(farmSetPlot([...a, "me": farmBag(a.me, "items", "fertilizer", -1)], [...pl, "plantedAt": pl.plantedAt - (pl.ripeAt - pl.plantedAt) / 5, "ripeAt": pl.ripeAt - (pl.ripeAt - pl.plantedAt) / 5]), ["kind": "planted", "plot": pl.index, "crop": pl.crop]) :
+    input.action == "prank" && !mine && stage != "empty" && stage != "ripe" && stage != "withered" ? farmAddEv(farmSetPlot(a, farmWith(pl, input.kind == "bug" ? "bugs" : "weeds", 1)), ["kind": input.kind == "bug" ? "sprayed" : "weeded", "plot": pl.index]) :
+    a
+func farmDemoSell(a, ids) = reduce(filter(ids, id => (a.me.inventory.barn[id] ?? 0) > 0), a, (b, id) => farmAddEv(farmEarn([...b, "me": farmBag(b.me, "barn", id, 0 - (b.me.inventory.barn[id] ?? 0))], 0, (b.me.inventory.barn[id] ?? 0) * (farmCrop(["catalog": farmCatalog], id)?.sellPrice ?? 1)), ["kind": "sold", "crop": id, "qty": b.me.inventory.barn[id] ?? 0, "coins": (b.me.inventory.barn[id] ?? 0) * (farmCrop(["catalog": farmCatalog], id)?.sellPrice ?? 1)]))
+func farmDemoShop(f, a, input, t) {
+    let c = farmCrop(f, input.item ?? input.crop ?? "")
+    let item = first(farmCatalog.items, x => x.id == input.item)
+    let qty = max(1, input.qty ?? 1)
+    return input.action == "buy" && c != nil ? a.me.coins < c.seedPrice * qty ? [...a, "error": l10n("Farm.NoCoins")] : farmAddEv(farmEarn([...a, "me": farmBag(a.me, "seeds", c.id, qty)], 0, 0 - c.seedPrice * qty), ["kind": "bought", "crop": c.id, "qty": qty, "coins": 0 - c.seedPrice * qty]) : input.action == "buy" && item != nil ? a.me.coins < item.price * qty || a.me.level < item.level ? [...a, "error": a.me.level < item.level ? l10n("Farm.NeedLevel", str(item.level)) : l10n("Farm.NoCoins")] : farmAddEv(farmEarn([...a, "me": item.id == "dog" ? [...a.me, "dog": ["fedUntil": t + 28800000, "name": "REDO", "skin": "guard"]] : farmBag(a.me, "items", item.id, qty)], 0, 0 - item.price * qty), ["kind": "bought", "crop": item.id, "qty": qty, "coins": 0 - item.price * qty]) : input.action == "sell" ? farmDemoSell(a, input.crop == "all" ? keys(a.me.inventory.barn) : [input.crop]) : input.action == "expand" ? a.me.plots >= farmSlots || a.me.coins < farmCatalog.plotPrices[a.me.plots] ? [...a, "error": l10n("Farm.NoCoins")] : farmAddEv(farmEarn([...a, "me": [...a.me, "plots": a.me.plots + 1], "farm": [...a.farm, "plots": a.farm.plots + [farmEmpty(a.me.plots)]]], 0, 0 - farmCatalog.plotPrices[a.me.plots]), ["kind": "expanded", "plot": a.me.plots, "coins": 0 - farmCatalog.plotPrices[a.me.plots]]) : input.action == "feedDog" ? a.me.dog == nil || (a.me.inventory.items.dogFood ?? 0) <= 0 ? [...a, "error": l10n("Farm.NoFood")] : farmAddEv([...a, "me": [...farmBag(a.me, "items", "dogFood", -1), "dog": [...a.me.dog, "fedUntil": t + 28800000]]], ["kind": "bought", "crop": "dogFood", "qty": 1]) : a
+}
+
+func farmDemoSteal(f, k, t) = filter(range(count(farmDemoField(k, t).plots)), i => farmStageOf(farmDemoField(k, t).plots[i], t) == "ripe")
+func farmDemoAct(f, input, t) {
+    let mine = input.owner == nil || input.owner == f.me.id
+    let farm = mine ? f.home : f.visit.farm
+    let acc = reduce(input.plots ?? (input.plot != nil ? [input.plot] : []), ["me": f.me, "farm": farm, "events": [], "error": nil], (a, i) => farmDemoPlotAct(f, a, input, i, t, mine))
+    let shop = farmDemoShop(f, acc, input, t)
+    let leveled = farmLevelOf(shop.me.exp, farmCatalog.levels)
+    let up = leveled > shop.me.level
+    return ["now": t, "me": [...shop.me, "level": leveled, "nextExp": farmNextExp(leveled, farmCatalog.levels)], "farm": shop.farm, "events": shop.events + (up ? [["kind": "levelUp", "qty": leveled, "text": l10n("Farm.LevelUp", str(leveled))]] : []), "error": count(shop.events) == 0 ? (shop.error ?? l10n("Farm.Nothing")) : nil]
+}
+func farmDemoVisit(f, input, t, k) = ["now": t, "owner": farmDemoPlayers(t)[k], "farm": f.visit?.owner?.id == input.owner && count(f.visit?.farm?.plots ?? []) > 0 ? f.visit.farm : farmDemoField(k, t), "canSteal": f.visit?.owner?.id == input.owner && count(f.visit?.farm?.plots ?? []) > 0 ? f.visit.canSteal : farmDemoSteal(f, k, t), "dog": k % 3 == 1 ? ["fedUntil": t + 3600000, "name": "Bobik"] : nil, "board": farmDemoBoard(k, t)]
+
+export func farmDemo(f, name, input, now) {
+    let t = now * 1000
+    return name == "hello" ? ["now": t, "me": f.me ?? farmDemoMe(t), "farm": f.home ?? farmDemoHome(t), "catalog": farmCatalog, "news": farmDemoNews(t), "unread": 2] : name == "players" ? ["now": t, "total": count(farmDemoPeople), "players": farmDemoPlayers(t)] : name == "leaderboard" ? ["now": t, "by": input.by ?? "exp", "top": map(range(7), k => [...sortBy(farmDemoPlayers(t), c => 0 - (input.by == "coins" ? c.coins : c.exp))[k], "rank": k + 1, "value": [...sortBy(farmDemoPlayers(t), c => 0 - (input.by == "coins" ? c.coins : c.exp))[k]][input.by == "coins" ? "coins" : "exp"]]), "me": ["rank": 12, "value": input.by == "coins" ? f.me?.coins ?? 0 : f.me?.exp ?? 0]] : name == "news" ? ["now": t, "news": farmDemoNews(t)] : name == "say" ? ["now": t, "message": ["id": "m" + str(t), "at": t, "from": [...(f.me ?? farmDemoMe(t)), "lastSeen": t], "to": input.to, "text": input.text]] : name == "farm" ? farmDemoVisit(f, input, t, max(0, findIndex(farmDemoPeople, d => d.id == input.owner))) : farmDemoAct(f, input, t)
+}

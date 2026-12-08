@@ -1,0 +1,59 @@
+export let farmStages = ["seed", "sprout", "leaf", "bush", "flower", "ripe"]
+export let farmCols = 6
+export let farmSlots = 18
+export let farmFruit = ["carrot": "V", "radish": "o", "potato": "@", "corn": "#", "tomato": "O", "eggplant": "0", "pumpkin": "Q", "strawberry": "%", "watermelon": "8"]
+export let farmTint = ["carrot": "gold", "radish": "err", "potato": "alt", "corn": "gold", "tomato": "err", "eggplant": "bright", "pumpkin": "gold", "strawberry": "err", "watermelon": "leaf"]
+export func farmPal(p, k) = p[k] ?? (k == "leaf" ? p.bright : k == "gold" ? p.warn : k == "soil" ? p.dim : p.fg)
+export func farmClock(f, now) = now * 1000 + f.skew
+export func farmGrouped(n) = n < 0 ? "-" + farmGrouped(0 - n) : n < 1000 ? str(floor(n)) : farmGrouped(floor(n / 1000)) + "," + padStart(str(floor(n) % 1000), 3, "0")
+export func farmLeft(ms) = ms < 60000 ? l10n("Farm.Dur.S", str(max(0, ceil(ms / 1000)))) : farmDurM(ceil(ms / 60000))
+func farmDurM(m) = m < 60 ? l10n("Farm.Dur.M", str(m)) : m < 1440 ? (m % 60 == 0 ? l10n("Farm.Dur.H", str(floor(m / 60))) : l10n("Farm.Dur.HM", str(floor(m / 60)), str(m % 60))) : (floor((m % 1440) / 60) == 0 ? l10n("Farm.Dur.D", str(floor(m / 1440))) : l10n("Farm.Dur.DH", str(floor(m / 1440)), str(floor((m % 1440) / 60))))
+export func farmAgo(ms) = ms < 60000 ? l10n("Farm.Ago.Now") : ms < 3600000 ? l10n("Farm.Ago.Minutes", str(floor(ms / 60000))) : ms < 86400000 ? l10n("Farm.Ago.Hours", str(floor(ms / 3600000))) : l10n("Farm.Ago.Days", str(floor(ms / 86400000)))
+export func farmBar(n, total, w) = padEnd(padEnd("", clamp(round(n * w / max(1, total)), 0, w), "█"), w, "░")
+export func farmFit(t, n) = count(t) > n ? substring(t, 0, n - 1) + "…" : padEnd(t, n)
+export func farmRule(n) = padEnd("", n, "─")
+export func farmTop(title, n) = "┌─ " + title + " " + farmRule(max(0, n - count(title) - 3)) + "┐"
+export func farmLine(t, n) = "│ " + farmFit(t, n - 2) + " │"
+export func farmBottom(n) = "└" + farmRule(n) + "┘"
+export func farmBox(title, lines, n) = join([farmTop(title, n)] + map(lines, l => farmLine(l, n)) + [farmBottom(n)], "\n")
+export func farmHandle(c) = c == nil ? "?" : (c.username != nil && c.username != "" ? "@" + c.username : (c.name ?? "?"))
+export func farmCrop(f, id) = first(f.catalog?.crops ?? [], c => c.id == id)
+export func farmMine(f) = (f.view != "visit" && f.view != "raid" && f.view != "gift") || f.visit == nil
+export func farmShown(f) = farmMine(f) ? f.home : f.visit?.farm
+export func farmOwner(f) = farmMine(f) ? f.me?.id : f.visit?.owner?.id
+export func farmPlot(farm, i) = first(farm?.plots ?? [], x => x.index == i)
+export func farmStageOf(pl, t) = pl == nil || pl.crop == nil ? "empty" : pl.stage == "withered" ? "withered" : t >= pl.ripeAt ? "ripe" : farmStages[clamp(floor(5 * (t - pl.plantedAt) / max(1, pl.ripeAt - pl.plantedAt)), 0, 4)]
+export func farmProgress(pl, t) = pl == nil || pl.crop == nil ? 0 : clamp((t - pl.plantedAt) / max(1, pl.ripeAt - pl.plantedAt), 0, 1)
+export func farmTroubles(pl) = pl == nil ? 0 : (pl.weeds ?? 0) + (pl.bugs ?? 0) + (pl.dry ? 1 : 0)
+export func farmLevelOf(exp, levels) = max(1, count(filter(levels, x => exp >= x)))
+export func farmNextExp(level, levels) = levels[level] ?? (last(levels) ?? 0)
+export func farmLevelBase(level, levels) = levels[level - 1] ?? 0
+export func farmSeeds(f, id) = (f.me?.inventory?.seeds ?? [:])[id] ?? 0
+export func farmCanSteal(f, i) = !farmMine(f) && contains(f.visit?.canSteal ?? [], i)
+export func farmBubble(pl, stage) = stage == "empty" || stage == "withered" || stage == "ripe" ? "" : join(filter([pl.dry ? "~" : "", (pl.weeds ?? 0) > 0 ? "\\|/" : "", (pl.bugs ?? 0) > 0 ? "ж" : ""], s => s != ""), " ")
+export let farmWeatherCycle = ["clear", "breeze", "windy", "rain", "breeze", "fog", "clear", "storm", "breeze", "rain"]
+export func farmFrac(x) = x - floor(x)
+export func farmMockWeather(t) {
+    let k = floor(t / 420000)
+    let kind = farmWeatherCycle[k % count(farmWeatherCycle)]
+    let wind = (kind == "storm" ? 1 : kind == "windy" ? 0.75 : kind == "rain" ? 0.35 : kind == "breeze" ? 0.3 : kind == "fog" ? 0.05 : 0.15) * (farmFrac(sin(k * 1.7) * 43758.5) < 0.5 ? -1 : 1)
+    return ["kind": kind, "intensity": 0.5 + farmFrac(sin(k * 2.3) * 9137.1) * 0.5, "startedAt": k * 420000, "endsAt": (k + 1) * 420000, "next": ["kind": farmWeatherCycle[(k + 1) % count(farmWeatherCycle)], "at": (k + 1) * 420000], "wind": ["dx": wind, "dy": 0.3], "mock": true]
+}
+export func farmWeatherOf(f, t) = f.weather ?? f.home?.weather ?? farmMockWeather(t)
+export func farmHourOf(f, t) = floor(farmFrac((t / 1000 + (f.tz ?? 0)) / 86400) * 24)
+func farmNightOld(f, w, t) = w.isNight ?? (farmHourOf(f, t) >= 19 || farmHourOf(f, t) < 6)
+export func farmPhase(d, t) = farmFrac((t - d.epoch) / d.period)
+func farmSmooth(x) = x * x * (3 - 2 * x)
+func farmLight1(d, ph) = ph >= d.nightFrom && ph < d.nightTo ? 0.0 : farmSmooth(clamp(min(farmFrac(d.nightFrom - ph), farmFrac(ph - d.nightTo)) / max(0.0001, d.dusk), 0, 1))
+export func farmDayLight(d, t) = farmLight1(d, farmPhase(d, t))
+export func farmNightAmount(f, w, t) = w?.day != nil ? 1 - farmDayLight(w.day, t) : (farmNightOld(f, w, t) ? 1.0 : 0.0)
+export func farmNightOf(f, w, t) = w?.day != nil ? farmDayLight(w.day, t) < 0.02 : farmNightOld(f, w, t)
+export func farmEdgeAt(d, t, x) = d.epoch + (floor((t - d.epoch) / d.period) + (farmPhase(d, t) < x ? 0 : 1) + x) * d.period
+export func farmNextEdge(d, t) = min(farmEdgeAt(d, t, d.nightFrom), farmEdgeAt(d, t, d.nightTo))
+export func farmDayHint(d, t) = d == nil ? "" : (farmPhase(d, t) >= d.nightFrom && farmPhase(d, t) < d.nightTo ? l10n("Farm.Day.DayIn", farmLeft(max(60000, farmEdgeAt(d, t, d.nightTo) - t))) : l10n("Farm.Day.NightIn", farmLeft(max(60000, farmEdgeAt(d, t, d.nightFrom) - t))))
+export func farmTr(key, fb) = l10n(key) != key ? l10n(key) : fb
+export func farmIsEn() = l10n("Farm.Event.Lang") == "en"
+export func farmCropName(f, id) = farmIsEn() ? (farmCrop(f, id)?.name ?? id) : farmTr("Farm.Crop." + id, farmCrop(f, id)?.name ?? id)
+func farmVariant(id) = contains(id, ":") && count(last(split(id, ":")) ?? "") == 1 ? " (" + upper(last(split(id, ":")) ?? "") + ")" : ""
+export func farmDecorName(id, name) = farmIsEn() ? (name ?? id) : farmTr("Farm.Decor." + id, l10n("Farm.Decor." + (first(split(id, ":")) ?? id)) != "Farm.Decor." + (first(split(id, ":")) ?? id) ? l10n("Farm.Decor." + (first(split(id, ":")) ?? id)) + farmVariant(id) : (name ?? id))
+export func f3DayFill(v, n) = v + (min(0.9, v * 2 + 0.15) - v) * (1 - n)

@@ -1,0 +1,36 @@
+import "./farm.core.module.loom"
+
+export func f3Mix(a, b, t) = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+export func f3Hex(c) = round(clamp(c[0], 0, 255)) * 65536 + round(clamp(c[1], 0, 255)) * 256 + round(clamp(c[2], 0, 255))
+func f3DayOf(d, t) = farmFrac(farmPhase(d, t) - d.nightTo) / max(0.01, 1 - (d.nightTo - d.nightFrom))
+func f3MoonOf(d, t) = clamp((farmPhase(d, t) - d.nightFrom) / max(0.01, d.nightTo - d.nightFrom), 0, 1)
+func f3Arc(s, low, high) = f3ArcVec(3.14159 * s, (low + (high - low) * sin(3.14159 * s)) * 0.017453)
+func f3ArcVec(th, el) = [0 - cos(el) * cos(th), 0 - sin(el), 0 - cos(el) * sin(th)]
+func f3Q(t) = floor(t / 9000) * 9000
+
+export func f3Grade(w, n, t, wet) = f3Grade1(w?.day, 1 - n, wet, w?.day != nil && farmPhase(w.day, f3Q(t)) >= w.day.nightFrom && farmPhase(w.day, f3Q(t)) < w.day.nightTo, w?.day != nil ? f3DayOf(w.day, f3Q(t)) : 0.5, w?.day != nil ? f3MoonOf(w.day, f3Q(t)) : 0.5)
+func f3Grade1(d, L, wet, night, s, m) = f3Grade2(L, sqrt(L), wet, night, s, m, pow(1 - sin(3.14159 * s), 0.9), 4 * L * (1 - L))
+func f3Grade2(L, R, wet, night, s, m, warm, tw) = f3Grade3(L, R, wet, night, s, m, warm, tw, f3Mix(f3Mix([255, 244, 226], [255, 170, 96], warm), [255, 136, 120], tw * 0.7), f3Mix(f3Mix([150, 184, 198], [232, 174, 128], warm), [204, 122, 128], tw * 0.75))
+func f3Grade3(L, R, wet, night, s, m, warm, tw, keyDay, hazeDay) = [
+    "dir": night ? f3Arc(m, 22, 50) : f3Arc(s, 14, 62),
+    "key": f3Hex(f3Mix(f3Mix([150, 176, 240], keyDay, R), [204, 216, 236], wet * 0.6 * L)),
+    "ki": (night ? 0.45 + 0.5 * sin(3.14159 * m) : f3Ease3(0.45, 1.7 + 1.1 * sin(3.14159 * s), R)) * f3WetKi(wet, L),
+    "amb": f3Hex(f3Mix(f3Mix(f3Mix([92, 112, 200], f3Mix([192, 206, 220], [226, 186, 168], warm), L), [196, 136, 170], tw * 0.5), [178, 192, 212], wet * 0.5 * L)),
+    "ai": f3Ease3(0.3, 0.56, R) + wet * f3WetAi,
+    "haze": f3Hex(f3Mix(f3Mix([12, 18, 40], hazeDay, R), [120, 132, 142], wet * 0.5 * L)),
+    "near": f3Ease3(44, 34, L) - wet * 14,
+    "far": f3Ease3(134, 118, L) - wet * 30,
+    "vig": f3Ease3(0.45, 0.22, L),
+    "fill": f3Ease3(0.2, 0.4, R),
+    "tint": f3Hex(f3Mix(f3Mix([150, 166, 222], [255, 255, 255], R), [208, 218, 230], wet * 0.3 * L)),
+    "water": f3Hex(f3Mix([8, 22, 36], [36, 92, 104], R)),
+    "hill": f3Hex(f3Mix([42, 48, 96], [96, 120, 122], R)),
+    "shadow": f3Ease3(0.55, 0.9, L),
+    "tile": f3Hex(f3Mix([54, 65, 50], [92, 100, 58], R))
+]
+func f3Ease3(a, b, t) = a + (b - a) * t
+export func f3WetKi(wet, L) = 1 - wet * f3Ease3(0.04, 0.1, L)
+export let f3WetAi = 0.06
+export func f3RainTop(c) = clamp(sin((c?.cp ?? 36) * 0.017453) * (c?.cd ?? 40) - 7, 2, 8)
+export func f3EvOn(fx) = contains(["typhoon", "hail", "flood"], fx?.kind ?? "") && (fx.phase == "warn" || fx.phase == "live")
+export func f3EvWet(fx, base) = f3EvOn(fx) ? clamp((fx.a ?? 0) / 0.4, 0, 1) : base

@@ -1,0 +1,62 @@
+export let palettes = [
+    "telegram": ["bg": color(.background), "panel": color(.background), "rule": color(.separator), "fg": color(.text), "bright": color(.accent), "dim": color(.secondary), "alt": color(.text), "warn": color(.red), "err": color(.red), "glow": "#00000000", "head": color(.text), "leaf": color(.green), "gold": color(.orange), "soil": color(light: "#8A6A48", dark: "#B08A62")],
+    "mac": ["bg": "#1E1E1E", "panel": "#2B2B2B", "rule": "#3A3A3A", "fg": "#E6E6E6", "bright": "#6EA8FE", "dim": "#8E8E93", "alt": "#FFFFFF", "warn": "#FF6B6B", "err": "#FF5F56", "glow": "#00000000", "head": "#FFFFFF", "leaf": "#7EE787", "gold": "#FFC857", "soil": "#B08A62"],
+    "green": ["bg": "#030A05", "panel": "#071209", "rule": "#15402A", "fg": "#8CF5A8", "bright": "#3DFF72", "dim": "#3F8A52", "alt": "#C8FFD6", "warn": "#E4FF6B", "err": "#FF5F56", "glow": "#2BFF66", "head": "#F2FFF4"],
+    "amber": ["bg": "#0B0700", "panel": "#150D01", "rule": "#46300A", "fg": "#FFC56B", "bright": "#FFB000", "dim": "#9A6A1E", "alt": "#FFE6B5", "warn": "#FFF2B3", "err": "#FF6A3D", "glow": "#FF9D00", "head": "#FFF6E0"],
+    "cyan": ["bg": "#02090C", "panel": "#061419", "rule": "#123C4A", "fg": "#8BE9FD", "bright": "#2AF0FF", "dim": "#3C8696", "alt": "#D6F9FF", "warn": "#F1FA8C", "err": "#FF6E6E", "glow": "#00D8FF", "head": "#F0FDFF"],
+    "mono": ["bg": "#0A0A0A", "panel": "#141414", "rule": "#303030", "fg": "#D4D4D4", "bright": "#FFFFFF", "dim": "#7A7A7A", "alt": "#EDEDED", "warn": "#FFFFFF", "err": "#FF6B6B", "glow": "#FFFFFF", "head": "#FFFFFF"]
+]
+
+export let manual = [
+    ["cmd": "farm", "usage": "/farm"],
+    ["cmd": "ls", "usage": "/ls [-u]"],
+    ["cmd": "cd", "usage": "/cd <chat|n|..|->"],
+    ["cmd": "pwd", "usage": "/pwd"],
+    ["cmd": "cat", "usage": "/cat [chat]"],
+    ["cmd": "tail", "usage": "/tail [-n N] [-f] [chat]"],
+    ["cmd": "grep", "usage": "/grep <text>"],
+    ["cmd": "top", "usage": "/top"],
+    ["cmd": "stats", "usage": "/stats"],
+    ["cmd": "whoami", "usage": "/whoami"],
+    ["cmd": "neofetch", "usage": "/neofetch"],
+    ["cmd": "history", "usage": "/history  /!n"],
+    ["cmd": "clear", "usage": "/clear"],
+    ["cmd": "theme", "usage": "/theme [telegram|mac|green|amber|cyan|mono]"],
+    ["cmd": "crt", "usage": "/crt on|off"],
+    ["cmd": "matrix", "usage": "/matrix"],
+    ["cmd": "date", "usage": "/date"],
+    ["cmd": "echo", "usage": "/echo <text>"],
+    ["cmd": "man", "usage": "/man <command>"],
+    ["cmd": "exit", "usage": "/exit"],
+    ["cmd": "reboot", "usage": "/reboot"],
+    ["cmd": "style", "usage": "/style glass|plain"],
+    ["cmd": "page", "usage": "/page"],
+    ["cmd": "play", "usage": "/play"],
+    ["cmd": "radar", "usage": "/radar"],
+    ["cmd": "breach", "usage": "/breach"],
+    ["cmd": "sound", "usage": "/sound"]
+]
+
+export let logo = [
+    "       ▄▄▄██████▄▄▄       ",
+    "    ▄▄██████████████▄▄    ",
+    "   ████████████████████   ",
+    " ▄███████████████▀▀▄████▄ ",
+    " ███████████▀▀▀    ██████ ",
+    "███████▀▀▀        ████████",
+    "█████▄            ████████",
+    "███████▄▄        █████████",
+    " ██████████▄    ▄████████ ",
+    " ▀██████████▄█▄ ████████▀ ",
+    "   ████████████████████   ",
+    "    ▀▀██████████████▀▀    ",
+    "       ▀▀▀██████▀▀▀       "
+]
+
+export let banner = [
+    "████████ ███████ ██      ███████  ██████  ██████   █████  ███    ███",
+    "   ██    ██      ██      ██      ██       ██   ██ ██   ██ ████  ████",
+    "   ██    █████   ██      █████   ██   ███ ██████  ███████ ██ ████ ██",
+    "   ██    ██      ██      ██      ██    ██ ██   ██ ██   ██ ██  ██  ██",
+    "   ██    ███████ ███████ ███████  ██████  ██   ██ ██   ██ ██      ██"
+]

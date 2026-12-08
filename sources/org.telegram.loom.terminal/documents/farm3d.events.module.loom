@@ -1,0 +1,263 @@
+import "./farm.core.module.loom"
+import "./farm3d.world.module.loom"
+import "./farm3d.sky.module.loom"
+export let evRainbowArt = ["\n                     ==~==~==~==~==~==~==~=\n                 /=~=                      ~==\\\n              ///                              \\\\\\\n           ///                                    \\\\\\\n         ///                                        \\\\\\\n        //                                            \\\\\n      ///                                              \\\\\\\n     //                                                  \\\\\n    //                                                    \\\\\n   //                                                      \\\\\n  ||                                                        ||\n  ||                                                        ||\n ||                                                          ||\n ||                                                          ||\n ||                                                          ||", "\n\n                     =~==~==~==~==~==~==~==\n                 //==~                    ~==\\\\\n              ////                            \\\\\\\\\n            ///                                  \\\\\\\n          ///                                      \\\\\\\n         //                                          \\\\\n       ///                                            \\\\\\\n      //                                                \\\\\n     //                                                  \\\\\n    ///                                                  \\\\\\\n    ||                                                    ||\n   ||                                                      ||\n   ||                                                      ||\n   ||                                                      ||", "\n\n\n                      ==~==~==~==~==~==~==\n                  //~=                    ==\\\\\n               ///                            \\\\\\\n             ///                                \\\\\\\n           ///                                    \\\\\\\n          //                                        \\\\\n        ///                                          \\\\\\\n       ///                                            \\\\\\\n       //                                              \\\\\n      ||                                                ||\n     |||                                                |||\n     ||                                                  ||\n     ||                                                  ||", "\n\n\n\n                      =~==~==~==~==~==~==~\n                  ///=~                  ==\\\\\\\n                ///                          \\\\\\\n              ///                              \\\\\\\n            ///                                  \\\\\\\n           //                                      \\\\\n          //                                        \\\\\n         //                                          \\\\\n        ||                                            ||\n        ||                                            ||\n       ||                                              ||\n       ||                                              ||", "\n\n\n\n\n                       ==~==~==~==~==~==~\n                   ///=                  =\\\\\\\n                 ///                        \\\\\\\n               //                              \\\\\n             ///                                \\\\\\\n            //                                    \\\\\n           //                                      \\\\\n          //                                        \\\\\n          ||                                        ||\n         ||                                          ||\n         ||                                          ||", "\n\n\n\n\n\n                       =~==~==~==~==~==~=\n                    ///~                =\\\\\\\n                 ///                        \\\\\\\n                //                            \\\\\n              ///                              \\\\\\\n             //                                  \\\\\n            //                                    \\\\\n            ||                                    ||\n           ||                                      ||\n           ||                                      ||", "\n\n\n\n\n\n\n                        ==~==~==~==~==~=\n                    ////                \\\\\\\\\n                  ///                      \\\\\\\n                 //                          \\\\\n               ///                            \\\\\\\n              ///                              \\\\\\\n              ||                                ||\n             ||                                  ||\n             ||                                  ||"]
+export let evRingArt = "                =========\n           ===     :  :    ===\n        ==                     ==\n     ###  :  :  :  :  :  :  :  : ###\n    ##                             ##\n   #   :  :  :  :  :  :  :  :  :  :  #\n  #                                   #\n #  :  :  :  :  :  :  :  :  :  :  :  : #\n##                                     ##\n##  :  :  :  :  :  :  :  :  :  :  :  : ##\n#                                       #\n##  :  :  :  :  :  :  :  :  :  :  :  : ##\n##                                     ##\n #  :  :  :  :  :  :  :  :  :  :  :  : #\n  #                                   #\n   #   :  :  :  :  :  :  :  :  :  :  #\n    ##                             ##\n     ###  :  :  :  :  :  :  :  : ###\n        ==                     ==\n           ===     :  :    ===\n                ========="
+export let evBandArt = "#========#\n# :  :  :#\n#        #\n# :  :  :#\n#        #\n# :  :  :#\n#        #\n# :  :  :#\n#        #\n#========#"
+export let evBoltArt = ["        \\\n         \\\n          /\n         /\n        /\n       >\n        /\n       \\\n        |\n        /\n       >\n        \\\n         /\n        /\n       /\n    '*'", "        /\n       |\n       /\n      /\n     |\n     >\n      \\\n       \\\n        |\n        /\n       >\n        \\\n         /\n        /\n       \\\n        '*'", "        \\\n         /\n        /\n       |\n       \\\n        >\n         /\n        |\n        \\\n         \\\n          >\n           \\\n            /\n           /\n          \\\n          '*'"]
+export let evDmgArt = "x=-=-=-=-=-=-=-x\n!              !\n!              !\n!              !\nx=-=-=-=-=-=-=-x"
+export let evItemArt = " \\ x /\n~,;/_'~"
+export let evMoonArt = "\n\n\n\n                              OOOO\n                           OO.@o:.oOO\n                         OOo::o@:o.:@OO\n                         Oo@:o:.@::o:@O\n                         O::@::o.@o:.oO\n                         OOo:@o::o@:oOO\n                           OOo@:o:.OO\n                              OOOO\n\n\n\n"
+export let evTarpArt = "#==============#\n# :  :  :  :  :#\n#              #\n# :  :  :  :  :#\n#==============#"
+
+export let evGlyphs = ["typhoon": "-@-", "hail": ".o.", "flood": "~~~", "frost": "*+*", "heatwave": "^~^", "storm": "~/~", "rainbow": "(=)", "plague": "~*~", "harvestMoon": "(O)", "meteor": "-=*", "lantern": "[o]"]
+let evWindMag = ["typhoon": 0.26, "hail": 0.12, "flood": 0.1, "frost": 0.06, "heatwave": 0.03, "rainbow": 0.04, "plague": 0.05, "harvestMoon": 0.03, "meteor": 0.03, "lantern": 0.03]
+let evDimK = ["typhoon": 0.22, "hail": 0.2, "flood": 0.18, "frost": 0.1, "heatwave": -0.12, "plague": 0.12, "rainbow": -0.08, "harvestMoon": -0.3, "meteor": 0, "lantern": 0]
+let evHazeTo = ["storm": [120, 132, 150], "typhoon": [132, 146, 152], "hail": [150, 158, 170], "flood": [128, 144, 156], "frost": [168, 184, 204], "heatwave": [214, 176, 120], "plague": [140, 144, 96], "rainbow": [176, 206, 220], "harvestMoon": [60, 44, 40], "meteor": [16, 20, 46], "lantern": [70, 44, 40]]
+let evKeyTo = ["storm": [200, 210, 236], "typhoon": [176, 190, 196], "hail": [206, 214, 230], "flood": [170, 186, 204], "frost": [206, 224, 255], "heatwave": [255, 196, 120], "plague": [210, 214, 150], "rainbow": [255, 240, 208], "harvestMoon": [255, 176, 96], "meteor": [170, 190, 255], "lantern": [255, 190, 130]]
+let evTintTo = ["frost": [208, 220, 236], "heatwave": [226, 200, 128], "plague": [160, 170, 96]]
+let evProtIds = ["windbreak", "tarp", "sandbags", "lightningRod", "omamoriShrine"]
+let evReach = ["sandbags": 4, "lightningRod": 10, "omamoriShrine": 8]
+let evInkOf = ["windbreak": "#bff6ff", "tarp": "#f6ecd0", "sandbags": "#ffe8b0", "lightningRod": "#fff4a8", "omamoriShrine": "#ffd6e0"]
+let evRainbowCols = ["#e0524a", "#e8903a", "#e8d04a", "#6cc05a", "#4a9ae0", "#6a6ad0", "#a060c8"]
+
+func evS(x) = clamp(x, 0, 1)
+func evSm(x) = evS(x) * evS(x) * (3 - 2 * evS(x))
+func evHash(x) = farmFrac(sin(x * 12.9898 + 78.233) * 43758.5453)
+func evWarnAt(e) = e.warnAt ?? (e.startAt - 600000)
+func evEndAt(e) = e.endAt ?? (e.startAt + 180000)
+func evPeakAt(e) = e.peakAt ?? (e.startAt + (evEndAt(e) - e.startAt) * 0.4)
+func evAm(e) = e.aftermath ?? [:]
+func evMax(a, b) = (a ?? 0) > (b ?? 0) ? (a ?? 0) : (b ?? 0)
+export func evAfterAt(e) = evMax(evMax(evMax(evAm(e).puddlesUntil, evAm(e).debrisUntil), evMax(evAm(e).iceUntil, evAm(e).frostUntil)), evMax(evMax(evAm(e).rainbowUntil, e.until), evEndAt(e)))
+export func evPhase(e, t) = e == nil ? "none" : (t < evWarnAt(e) ? "forecast" : (t < e.startAt ? "warn" : (t < evEndAt(e) ? "live" : (t < evAfterAt(e) ? "after" : "done"))))
+func evLeft(t, from, to) = to == nil ? 0 : evS((to - t) / max(1, to - from))
+func evFade(e) = max(1000, (evEndAt(e) - evPeakAt(e)) * 0.35)
+export func evAmp(e, t) = e == nil ? 0 : evAmp1(e, t, evPhase(e, t))
+func evAmp1(e, t, ph) = ph == "warn" ? 0.34 * pow(evS((t - evWarnAt(e)) / max(1, e.startAt - evWarnAt(e))), 1.6) : (ph == "live" ? (t < evPeakAt(e) ? 0.4 + 0.6 * evSm((t - e.startAt) / max(1, evPeakAt(e) - e.startAt)) : 1 - evSm((t - evEndAt(e) + evFade(e)) / evFade(e))) : 0)
+
+func evAll(p) = filter((p?.current != nil ? [p.current] : []) + (p?.next != nil ? [p.next] : []) + (p?.forecast ?? []), e => e?.kind != nil && e?.startAt != nil)
+func evPick(p, t) = first(evAll(p), e => evPhase(e, t) == "live") ?? (first(evAll(p), e => evPhase(e, t) == "warn") ?? first(evAll(p), e => evPhase(e, t) == "after"))
+func evSoon(p, t) = first(sortBy(filter(evAll(p), e => e.startAt > t), "startAt"))
+export func farmEventPack(f, t) = (farmMine(f) ? f.world : f.visit?.world) ?? (farmShown(f)?.events ?? farmWeatherOf(f, t)?.events)
+
+func evKindAt(k, a, ph, base, fall) = k == "typhoon" ? (a >= (fall ? 0.1 : 0.36) ? "storm" : (a >= 0.1 ? "windy" : base)) : (k == "hail" || k == "flood" ? (a >= (fall ? 0.1 : 0.36) ? "rain" : (a >= 0.1 ? "windy" : base)) : (ph != "live" ? base : (k == "frost" || k == "plague" ? (base == "rain" || base == "storm" ? "breeze" : base) : (base == "rain" || base == "storm" || base == "fog" ? "clear" : base))))
+func evRainI(k, a, base, fall) = (k == "typhoon" ? 0.25 + 0.1 * a : (k == "hail" ? 0.25 : (k == "flood" ? 0.3 + 0.15 * a : base))) * (fall && contains(evWetKinds, k) ? clamp(a / 0.4, 0.2, 1) : 1)
+func evLen(x, z) = max(0.001, sqrt(x * x + z * z) ?? 0)
+func evWind(w, e, a) = evWind1(w?.wind?.dx ?? 0.1, w?.wind?.dy ?? 0.1, e.wind?.dx ?? (w?.wind?.dx ?? 0.1), e.wind?.dz ?? (e.wind?.dy ?? (w?.wind?.dy ?? 0.1)), evWindMag[e.kind] ?? 0.05, a)
+func evWind1(bx, by, ex, ez, m, a) = ["dx": bx + (ex / evLen(ex, ez) * m - bx) * a, "dy": by + (ez / evLen(ex, ez) * m - by) * a]
+func evWeather(w, e, t, ph, a) = e == nil || (ph != "warn" && ph != "live") ? w : [...(w ?? [:]), "kind": evKindAt(e.kind, a, ph, w?.kind ?? "clear", ph == "live" && t > evPeakAt(e)), "intensity": evRainI(e.kind, a, w?.intensity ?? 0.5, ph == "live" && t > evPeakAt(e)), "wind": evWind(w, e, a)]
+
+func evQ(a) = round(a * 10) / 10
+export func farmEventFx(f, t) = evFx1(f, t, farmEventPack(f, t), farmWeatherOf(f, t))
+func evFx1(f, t, p, w0) = evFx2(f, t, p, w0, evPick(p, t), evSoon(p, t))
+func evFx2(f, t, p, w0, e, soon) = evFx3(f, t, w0, e, soon, evPhase(e, t), evQ(evAmp(e, t)))
+func evFx3(f, t, w0, e, soon, ph, a) = evFx4(f, t, e, soon, ph, a, e?.kind ?? "", evWeather(w0, e, t, ph, a), farmShown(f))
+func evGuardsOf(e, k, cat) = e?.damageRoll?.protect ?? ((cat?.protectionByKind ?? [:])[k] ?? (evGuardIds[k] ?? []))
+func evFx4(f, t, e, soon, ph, a, k, w, farm) = [
+    "e": e, "kind": k, "phase": ph, "a": a, "w": w, "t": t,
+    "gust": 1 + (k == "typhoon" ? 0.6 : (k == "hail" || k == "flood" ? 0.2 : 0)) * a,
+    "cover": contains(["typhoon", "hail", "flood"], k) ? 0.3 + 0.6 * a : (k == "frost" || k == "plague" ? 0.3 * a : 0),
+    "wet": ph == "after" && contains(["typhoon", "hail", "flood"], k) ? 0.55 * evLeft(t, evEndAt(e), evAm(e).puddlesUntil ?? (evAm(e).debrisUntil ?? evAm(e).iceUntil)) : (ph == "live" && contains(["typhoon", "hail", "flood"], k) && t > evPeakAt(e) ? 0.55 * (1 - a) : 0),
+    "mist": (k == "flood" ? 0.06 : (k == "frost" ? 0.25 : 0)) * a,
+    "frost": k == "frost" ? (ph == "after" ? 0.3 * evLeft(t, evEndAt(e), evAm(e).frostUntil) : 0.7 * a) : (k == "hail" && ph == "after" ? 0.1 * evLeft(t, evEndAt(e), evAm(e).iceUntil) : (k == "hail" && ph == "live" ? 0.15 * evS((t - e.startAt) / max(1, evPeakAt(e) - e.startAt)) : 0)),
+    "strike": (w?.kind == "storm" && k != "typhoon") || (k == "typhoon" && a >= 0.8) ? floor(t / 2600) : -1,
+    "luck": k == "rainbow" && ph == "live" ? (farm?.protection?.luck ?? []) : [],
+    "shield": ph == "warn" || ph == "live" ? ((farm?.protection ?? [:])[k] ?? []) : [],
+    "guards": [],
+    "mess": ph == "after" && contains(["typhoon", "hail", "flood"], k) ? evLeft(t, evEndAt(e), evAm(e).debrisUntil ?? (evAm(e).puddlesUntil ?? evAm(e).iceUntil)) : 0,
+    "cov": evCov(e, t, ph, a, k, farm),
+    "dmg": evDamaged(farm, t),
+    "items": evDamagedItems(farm, t),
+    "chip": evChip(e ?? soon, t),
+    "status": evStatus(e, t, ph, farm, evGuardsOf(e, k, f.catalog), f.catalog),
+    "statusKey": e == nil ? "" : "\(e.id ?? 0):\(ph):\(count(evDamaged(farm, t)))"
+]
+
+func evMin(ms) = max(1, ceil(ms / 60000))
+func evClock(ms) = ms >= 3600000 ? l10n("Farm.Event.Clock.Hours", str(floor(ms / 3600000)), str(floor(ms / 60000) % 60)) : "\(floor(max(0, ms) / 60000)):" + padStart(str(floor(max(0, ms) / 1000) % 60), 2, "0")
+func evTr(key, fb) = l10n(key) == key ? fb : l10n(key)
+func evTitle(e) = evTr("Farm.Event.Name." + e.kind, e.name ?? e.kind)
+func evName(e) = lower(evTr("Farm.Event.ChipName." + e.kind, evTitle(e)))
+func evText(e) = evTr("Farm.Event.Text." + e.kind, e.text ?? "")
+export func evChip(e, t) = e == nil ? "" : evChip1(e, t, evPhase(e, t), evGlyphs[e.kind] ?? "-!-")
+func evChip1(e, t, ph, g) = ph == "forecast" || ph == "warn" ? (e.startAt - t < 3600000 ? l10n("Farm.Event.Chip.InMin", g, evName(e), str(evMin(e.startAt - t))) : l10n("Farm.Event.Chip.InHours", g, evName(e), fixed((e.startAt - t) / 3600000, 1))) : (ph == "live" ? "\(g) " + upper(evName(e)) + " " + evClock(evEndAt(e) - t) : (ph == "after" ? "\(g) " + evTr("Farm.Event.After." + e.kind, l10n("Farm.Event.After", evName(e))) : ""))
+func evDecorName(id, farm, cat) = l10n("Farm.Event.Lang") == "en" ? ((first(cat?.decor ?? [], d => d.id == id)?.name) ?? evTr("Farm.Decor." + id, id)) : evTr("Farm.Decor." + id, (first(cat?.decor ?? [], d => d.id == id)?.name) ?? id)
+func evStatus(e, t, ph, farm, gs, cat) = e == nil ? "" : (ph == "warn" ? (count(gs) > 0 ? l10n("Farm.Event.Status.Warn", evTitle(e), str(evMin(e.startAt - t)), join(map(gs, g => evDecorName(g, farm, cat)), ", ")) : l10n("Farm.Event.Status.WarnText", evTitle(e), str(evMin(e.startAt - t)), evText(e))) : (ph == "live" ? l10n("Farm.Event.Status.Live", evTitle(e), evText(e)) : (ph == "after" ? evAfterLine(e, t, evDamaged(farm, t), evDamagedItems(farm, t)) : "")))
+func evAfterLine(e, t, beds, items) = count(beds) + count(items) == 0 ? l10n(e.damageRoll != nil ? "Farm.Event.Status.NoDamage" : "Farm.Event.Status.Over", evTitle(e)) : (l10n("Farm.Event.Hit." + e.kind) == "Farm.Event.Hit." + e.kind ? l10n("Farm.Event.Hit", evTitle(e), evHitWhat(count(beds), count(items))) : l10n("Farm.Event.Hit." + e.kind, evHitWhat(count(beds), count(items))))
+func evCountOf(what, n) = l10n("Farm.Event." + what + "_other", n)
+func evHitWhat(b, i) = b > 0 && i > 0 ? l10n("Farm.Event.And", evCountOf("Beds", b), evCountOf("Decor", i)) : (b > 0 ? evCountOf("Beds", b) : evCountOf("Decor", i))
+
+func evDmgOn(p, t) = first(p.damage ?? [], d => d.repaired != true && (d.lost ?? 0) == 0 && (d.at ?? 0) <= t)
+export func evDamaged(farm, t) = map(filter(farm?.plots ?? [], p => evDmgOn(p, t) != nil), p => p.index)
+export func eventDamagedPlots(ev, now) = map(filter(ev?.damageRoll?.outcome?.plots ?? [], o => o.repaired != true && (ev.damageRoll.at ?? 0) <= now), o => o.plot)
+export func evDamagedItems(farm, t) = filter(farm?.layout ?? [], i => i.damaged != nil && (i.damaged.at ?? 0) <= t)
+
+func evHex(c) = round(clamp(c[0], 0, 255)) * 65536 + round(clamp(c[1], 0, 255)) * 256 + round(clamp(c[2], 0, 255))
+func evRgb(h) = [floor(h / 65536) % 256, floor(h / 256) % 256, h % 256]
+func evMixH(h, c, k) = c == nil ? h : evMixC(evRgb(h ?? 0), c, clamp(k, 0, 1))
+func evMixC(a, b, k) = evHex([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k])
+func evL(gr) = clamp(((gr.shadow ?? 0.9) - 0.55) / 0.35, 0, 1)
+let evNightKinds = ["harvestMoon", "meteor", "lantern"]
+export func farmEventGrade(gr, fx) = fx.phase != "live" && fx.phase != "warn" ? (fx.phase == "after" && fx.kind == "frost" ? [...gr, "tint": evMixH(gr.tint, evTintTo.frost, fx.frost)] : (fx.w?.kind == "storm" ? evGrade1(gr, "storm", 1, 0.15, evL(gr), 1) : gr)) : evGrade1(gr, fx.kind, fx.a, evDimK[fx.kind] ?? 0, evL(gr), f3EvWet(fx, fx.w?.kind == "rain" || fx.w?.kind == "storm" ? 1 : 0))
+func evGrade1(gr, k, a, d, L, wt) = [...gr,
+    "ki": gr.ki / f3WetKi(wt, L) * (1 - d * a * L),
+    "ai": gr.ai - wt * f3WetAi,
+    "haze": evMixH(gr.haze, evHazeTo[k], 0.4 * a * (contains(evNightKinds, k) ? 1 : L)),
+    "key": evMixH(gr.key, evKeyTo[k], 0.5 * a),
+    "tint": evMixH(gr.tint, evTintTo[k], 0.7 * a),
+    "shadow": gr.shadow * (1 - 0.35 * max(0, d) * a),
+    "vig": min(0.6, gr.vig + 0.12 * max(0, d) * a),
+    "near": gr.near + wt * 14,
+    "far": gr.far + wt * 30
+]
+export func farmEventWet(fx, base) = (fx.phase == "live" || fx.phase == "warn") && contains(evWetKinds, fx.kind) ? max(min(base, 0.3), fx.wet) : max(base, fx.wet)
+export func farmEventMist(fx, base) = (fx.phase == "live" || fx.phase == "warn") && contains(evWetKinds, fx.kind) ? min(0.12, base * 0.3 + fx.mist) : (fx.w?.kind == "rain" || fx.w?.kind == "storm" ? min(base, 0.25) : base) + fx.mist
+export func farmEventCover(fx, base) = (fx.phase == "live" || fx.phase == "warn") && contains(evWetKinds, fx.kind) ? 0.3 + 0.3 * fx.a : max(base, fx.cover)
+let evWetKinds = ["typhoon", "hail", "flood"]
+let evGuardIds = ["typhoon": ["windbreak", "omamoriShrine"], "hail": ["tarp", "omamoriShrine"], "frost": ["tarp", "omamoriShrine"], "heatwave": ["tarp", "omamoriShrine"], "flood": ["sandbags", "omamoriShrine"], "plague": ["omamoriShrine"], "storm": ["lightningRod"]]
+
+func evCovOn(e, t, ph, a, k) = k == "hail" ? ((ph == "live" && t > e.startAt + (evPeakAt(e) - e.startAt) * 0.3) || (ph == "after" && t < (evAm(e).iceUntil ?? 0))) : (k == "frost" ? ((ph == "live" && a >= 0.5) || (ph == "after" && t < (evAm(e).frostUntil ?? 0))) : false)
+func evCov(e, t, ph, a, k, farm) = evCovOn(e, t, ph, a, k) ? filter(map(farm?.plots ?? [], p => p.index), i => !contains((farm?.protection ?? [:])[k] ?? [], i)) : []
+func evUnits(e, i) = (first(e?.damageRoll?.outcome?.plots ?? [], o => o.plot == i)?.units) ?? 1
+
+let evPuddles = [[-1.6, 6.4, 2.4, 1.3], [1.9, -3.6, 1.8, 1.0], [-9.4, 2.4, 2.6, 1.5], [9.0, 6.6, 2.2, 1.2], [0.4, 10.8, 2.0, 1.1], [-4.6, -3.4, 1.5, 0.9]]
+func evPuddleLobes(p) = [[p[0], p[1], p[2] * 1.5, p[3] * 1.5, 0], [p[0] + p[2] * 0.42, p[1] + p[3] * 0.22, p[2] * 0.95, p[3] * 0.85, 1], [p[0] - p[2] * 0.38, p[1] - p[3] * 0.3, p[2] * 0.75, p[3] * 0.65, 2]]
+func evCx(c) = c?.px ?? -1.5
+func evCz(c) = c?.pz ?? -1.0
+func evYaw(c) = c?.cy ?? 116
+func evPitch(c) = c?.cp ?? 72
+func evBack(c, d) = [evCx(c) - sin(evYaw(c) * 0.017453) * d, evCz(c) - cos(evYaw(c) * 0.017453) * d]
+func evArcTilt(c) = 0 - clamp(evPitch(c) - 20, 0, 50) * 0.6
+func evProtArt(item) = item == "windbreak" ? evBandArt : (item == "tarp" ? evTarpArt : evRingArt)
+func evProtW(item, cat) = item == "windbreak" ? 3 : (item == "tarp" ? 2.8 : 2 * ((first(cat?.decor ?? [], d => d.id == item)?.reach ?? evReach[item]) ?? 4) / 0.955)
+func evProtAt(i) = i.item == "windbreak" ? [i.x + sin((i.rot ?? 0) * 0.017453) * 3, i.z + cos((i.rot ?? 0) * 0.017453) * 3] : [i.x, i.z]
+func evProtFw(item) = item == "windbreak" ? 120 : (item == "tarp" ? 320 : 320)
+func evProtFh(item) = item == "windbreak" ? 240 : (item == "tarp" ? 190 : 328)
+
+export component FarmEvents(fx, n = 0, c = nil, mode = "", reduce = false, lay = [], cat = nil) {
+    let k = fx.kind
+    let top = f3RainTop(c)
+    let live = fx.phase == "live"
+    let after = fx.phase == "after"
+    let t = fx.t
+    let e = fx.e
+    if mode == "build" {
+        for it in filter(lay, i => contains(evProtIds, i.item)) key "pr\(it.uid)" {
+            Panel3D(.texture, width: evProtW(it.item, cat)) {
+                Text(evProtArt(it.item)).font(size: it.item == "tarp" ? 32 : (it.item == "windbreak" ? 20 : 13), weight: .heavy).monospaced().color(evInkOf[it.item] ?? "#c8d6e8").lineHeight(points: it.item == "tarp" ? 38 : (it.item == "windbreak" ? 24 : 15.6)).lineLimit(24).frame(width: evProtFw(it.item), height: evProtFh(it.item), alignment: .center)
+            }.rotation([90, (it.rot ?? 0) + 180, 0]).material(.unlit).castShadow(false).receiveShadow(false).position([evProtAt(it)[0], 0.46, evProtAt(it)[1]]).hoverable(false)
+        }
+    }
+    if live && !reduce && (k == "typhoon" || k == "flood") && fx.a >= 0.36 {
+        Particles3D(count: 1100, follow: "camera", at: [0, top, 0], area: [30, 2, 30], velocity: [[0, -17, 0], [0, -13, 0]], wind: k == "typhoon" ? 3 : 1.6, life: (top + 1) / 14,
+                    glyphs: "/|/!", color: "#e2eaf4", size: [0.085, 0.085], stretch: 0.05, farFade: 0.3, collide: true, splash: ["glyphs": ".,'", "count": 1, "size": 0.16, "life": 0.18], rings: 0.8, lit: false, seed: 19)
+    }
+    if live && !reduce && k == "typhoon" {
+        Particles3D(count: 260, follow: "camera", at: [0, 2.2, 0], area: [26, 4, 22], velocity: [[-1.5, -0.6, -1.5], [1.5, 1.6, 1.5]], wind: 2 + fx.a, drag: 0.3, wander: 0.6, life: [2.5, 5],
+                    glyphs: "*,'~%", color: ["#e07a34", "#a8b848"], size: [0.34, 0.26], spin: [-10, 10], farFade: 0.3, lit: false, seed: 141)
+        Particles3D(count: 180, follow: "camera", at: [0, 1.2, 0], area: [26, 2.4, 22], velocity: [[-1.2, -0.3, -1.2], [1.2, 1.2, 1.2]], wind: 2.4 + fx.a, drag: 0.35, wander: 0.4, life: [2, 4],
+                    glyphs: "=-_/", color: ["#e8d080", "#b89858"], size: [0.32, 0.22], spin: [-14, 14], farFade: 0.3, lit: false, seed: 143)
+        Particles3D(count: 150, follow: "camera", at: [0, 0.35, 0], area: [34, 0.5, 34], velocity: [[-0.4, 0.2, -0.4], [0.4, 0.7, 0.4]], wind: 1.4, wander: 0.2, life: [0.3, 0.6], cycle: [0.8, 1.6],
+                    glyphs: ".:", color: "#9aa8b8", size: [0.09, 0.02], farFade: 0.4, lit: false, seed: 147)
+    }
+    if live && !reduce && k == "hail" {
+        Particles3D(count: 1000, follow: "camera", at: [0, top, 0], area: [34, 2, 34], velocity: [[0, -17, 0], [0, -13, 0]], wind: 0.7, life: (top + 1) / 14, glyphs: "oo.", color: "#eef2f6",
+                    size: [0.1, 0.1], collide: true, bounce: 0.6, farFade: 0.5, seed: 21)
+    }
+    if live && !reduce && k == "frost" {
+        Particles3D(count: 900, follow: "camera", at: [0, top * 0.5 + 0.5, 0], area: [36, top, 36], velocity: [[-0.2, -1.3, -0.2], [0.2, -0.7, 0.2]], wind: 0.5, wander: 0.35, life: 16,
+                    glyphs: "*.+", color: "#f4f6fa", size: [0.13, 0.11], spin: [-1, 1], collide: true, farFade: 0.5, seed: 31)
+    }
+    if live && k == "heatwave" {
+        for h in [0.7, 1.5] key "hs\(h)" {
+            Mesh(.plane).size([40, 1, 28]).position([0, h, 1]).material(.glyphs(h < 1 ? "#fff0b8" : "#fff6d8", alphabet: "~  ~   ", scale: 3, ink: 3, fill: 0, cutout: 0.3, weight: "bold", inkFloor: 0.6, live: ["rate": 1.2])).castShadow(false).receiveShadow(false).hoverable(false)
+        }
+        if !reduce {
+            Particles3D(count: 220, follow: "camera", at: [0, 0.6, 0], area: [30, 1.2, 30], velocity: [[-0.2, 0, -0.2], [0.2, 0.15, 0.2]], wind: 0.6, wander: 0.3, life: [4, 7],
+                        glyphs: ".'`", color: "#d8bc88", size: [0.07, 0.04], farFade: 0.5, seed: 81)
+        }
+    }
+    if live && !reduce && k == "plague" {
+        Particles3D(count: 300, at: [0, 0.8, 1.4], area: [17, 1.4, 6.5], velocity: [[-0.3, -0.1, -0.3], [0.3, 0.2, 0.3]], wander: 1.4, life: [3, 6], glyphs: "~*'x", color: ["#e8f050", "#a0b030"], size: [0.3, 0.24], lit: false, seed: 97)
+    }
+    if live && !reduce && k == "meteor" {
+        Particles3D(count: 40, follow: "camera", at: [6, 7, -2], area: [50, 5, 34], velocity: [[-34, -9, 4], [-26, -6, 7]], life: 0.8, cycle: [2, 5], glyphs: "=-*",
+                    color: ["#f0f8ff", "#8fc0ff"], size: [0.45, 0.1], stretch: 0.15, lit: false, seed: 51)
+    }
+    if live && !reduce && k == "lantern" {
+        Particles3D(count: 60, follow: "camera", at: [0, 3, 0], area: [30, 5, 24], velocity: [[-0.1, 0.25, -0.1], [0.1, 0.5, 0.1]], wind: 0.3, wander: 0.3, life: [10, 16],
+                    glyphs: "o0O", color: ["#ffc070", "#f06848"], size: [0.5, 0.42], lit: false, seed: 91)
+    }
+    if live && (k == "rainbow" || k == "harvestMoon") {
+        Panel3D(.texture, width: k == "rainbow" ? 30 : 40) {
+            ZStack {
+                for b in range(k == "rainbow" ? 7 : 0) key "rb\(b)" {
+                    Text(evRainbowArt[b]).font(size: 14, weight: .heavy).monospaced().color(evRainbowCols[b]).lineHeight(points: 16.8).lineLimit(16).frame(width: 540, height: 270, alignment: .topLeading)
+                }
+                if k == "harvestMoon" {
+                    Text(evMoonArt).font(size: 14, weight: .heavy).monospaced().color("#ffb060").lineHeight(points: 16.8).lineLimit(16).frame(width: 540, height: 270, alignment: .center)
+                }
+            }.frame(width: 540, height: 270)
+        }.material(.unlit).castShadow(false).receiveShadow(false).position(k == "rainbow" ? [-5.5, 3.2, -9.5] : [-3, 2.5, -13]).rotation([-28, 40, 0]).hoverable(false)
+    }
+    if !reduce {
+        for i in fx.luck key "lk\(i)" {
+            Particles3D(count: 30, at: [f3BedX(i), 0.6, f3BedZ(i)], area: [2.2, 1.0, 1.6], velocity: [[0, 0.1, 0], [0, 0.4, 0]], wander: 0.5, life: [1.2, 2.4],
+                        glyphs: "*+.'", color: ["#ffe890", "#b0e8ff"], size: [0.24, 0.06], lit: false, seed: 300 + i)
+        }
+    }
+    if fx.strike >= 0 && !reduce {
+        Panel3D(.layers, width: 6) {
+            Text(evBoltArt[fx.strike % 3]).font(size: 26, weight: .heavy).monospaced().color("#f2f4ff").lineLimit(18).opacity(0).keyframes(opacity: [0, 1, 0.15, 1, 0], times: [0, 0.06, 0.18, 0.28, 1], duration: 0.7, restart: fx.strike)
+        }.position([evCx(c) + (evHash(fx.strike) - 0.5) * 30, 6, evCz(c) - 8 - evHash(fx.strike + 7) * 10]).rotation([0, evYaw(c), 0]).visible(evHash(fx.strike + 3) > 0.3).hoverable(false)
+        Panel3D(.layers, width: 90, depth: .front) {
+            Rect().fill("#dfe6ff").frame(width: 320, height: 240).opacity(0).keyframes(opacity: [0, 0.24, 0.03, 0.17, 0], times: [0, 0.06, 0.18, 0.28, 1], duration: 0.7, restart: fx.strike)
+        }.position([evCx(c), 2, evCz(c)]).rotation([0 - evPitch(c), evYaw(c), 0]).visible(evHash(fx.strike + 3) > 0.3).hoverable(false)
+    }
+    for i in fx.cov key "cv\(i)" {
+        Mesh(.box).size([2.2, 0.05, 1.6]).position([f3BedX(i), 0.27, f3BedZ(i)]).material(.glyphs(k == "frost" ? "#e6eef8" : "#f4f8ff", alphabet: k == "frost" ? "*'.+  " : "o.:o.  ", scale: 1.8, ink: 3, fill: 0, cutout: 0.4)).castShadow(false).receiveShadow(false).hoverable(false)
+    }
+    if k == "flood" && (live || after) {
+        for q in [[23, 9.6, 0.0, 0, 1.4], [26.5, 12.7, -0.035, 0, 1.4], [9, 5.4, -0.02, -10.5, 3.2], [8, 4.6, -0.02, 10.8, -0.6], [7, 4, -0.02, 2.5, 6.9]] key "fl\(q[0])" {
+            Mesh(.cylinder).size([q[0], 0.01, q[1]]).position([q[3], q[2] + (live ? -0.26 + 0.29 * fx.a : -0.26 + 0.2 * fx.wet), q[4]]).animation(duration: 1.2, curve: "linear").material(.water(q[2] < 0 ? "#6e9282" : "#88ac98", alphabet: "~-=.", scale: 0.9, ink: 2.6, ripples: ["farmer", "dog"], live: ["rate": 0.2])).receiveShadow(true).castShadow(false).hoverable(false)
+        }
+    }
+    if fx.wet > 0.05 {
+        for p in evPuddles key "pd\(p[0])" {
+            for q in evPuddleLobes(p) key "pl\(p[0])\(q[4])" {
+                Mesh(.cylinder).size([q[2], 0.01, q[3]]).position([q[0], 0.04 + q[4] * 0.002, q[1]]).rotation([0, (p[0] * 37 + q[4] * 53) % 180, 0]).scale(0.5 + 0.5 * fx.wet / 0.55).animation(duration: 1, curve: "linear").material(.water("#7a9e8c", alphabet: "~-=.", scale: 0.9, ink: 2.6, live: ["rate": 0.15])).castShadow(false).hoverable(false)
+            }
+        }
+    }
+    if fx.mess > 0.05 && !reduce {
+        for d in slice(fx.dmg, 0, 8) key "dd\(d)" {
+            Particles3D(count: 34, at: [f3BedX(d), 0.3, f3BedZ(d)], area: [2.6, 0.05, 1.9], life: 60, glyphs: "/=-~,'", color: ["#e0c070", "#9a7444"], size: [0.26, 0.24], spin: [-0.2, 0.2], lit: false, seed: 500 + d)
+        }
+        for it in slice(fx.items, 0, 6) key "dt\(it.uid)" {
+            Particles3D(count: 26, at: [it.x, 0.12, it.z], area: [2.4, 0.05, 2.4], life: 60, glyphs: "/=-,'", color: ["#c89a5a", "#7a5a3a"], size: [0.26, 0.22], spin: [-0.2, 0.2], lit: false, seed: 600 + it.uid)
+        }
+        for tr in slice(filter(lay, i => startsWith(i.item ?? "", "maple") || startsWith(i.item ?? "", "ginkgo")), 0, 4) key "lf\(tr.uid)" {
+            Particles3D(count: round(40 * fx.mess), at: [tr.x, 0.1, tr.z + 0.5], area: [4.5, 0.05, 4.5], life: 60, glyphs: "*,'~", color: ["#e07a34", "#e8c040"], size: [0.24, 0.2], spin: [-0.3, 0.3], lit: false, seed: 700 + tr.uid)
+        }
+    }
+    for i in fx.dmg key "dm\(i)" {
+        Mesh(.box).size([2.1, 0.22, 1.5]).position([f3BedX(i), 0.36, f3BedZ(i)]).rotation([0, 0, 0]).material(.glyphs("#e0b060", alphabet: "/_\\, /_\\  ", scale: 2.6, ink: 3, fill: 0.3, cutout: 0.3, weight: "heavy", inkFloor: 0.6)).castShadow(false).receiveShadow(false).hoverable(false)
+        Panel3D(.texture, width: 2.8) {
+            Text(evDmgArt).font(size: 32, weight: .heavy).monospaced().color("#ff4a3a").lineLimit(6).frame(width: 320, alignment: .center)
+        }.rotation([90, 180, 0]).material(.unlit).castShadow(false).receiveShadow(false).position([f3BedX(i), 0.5, f3BedZ(i)]).hoverable(false)
+        Panel3D(.layers, width: 1.5, depth: .front) {
+            Text("[x] -\(evUnits(fx.e, i))").font(size: 11, weight: .heavy).monospaced().color("#ff5a48").lineLimit(1).padding(h: 2, v: 1).background("#0D0A06E6").frame(width: 54)
+        }.position([f3BedX(i) - 0.8, 1.1, f3BedZ(i) - 0.5]).rotation([0 - evPitch(c), evYaw(c), 0]).hoverable(false)
+    }
+    for it in fx.items key "di\(it.uid)" {
+        Panel3D(.layers, width: (10 + 6.1 * count(l10n("Farm.Event.Tag.Fix"))) / 36.4, depth: .front) {
+            Text(l10n("Farm.Event.Tag.Fix")).font(size: 10, weight: .heavy).monospaced().color("#ff6a4a").lineLimit(1).padding(h: 2, v: 1).background("#0D0A06E6").frame(width: 10 + 6.1 * count(l10n("Farm.Event.Tag.Fix")))
+        }.position([it.x, 1.7, it.z]).rotation([0 - evPitch(c), evYaw(c), 0]).hoverable(false)
+    }
+    for i in fx.shield key "sh\(i)" {
+        Panel3D(.layers, width: 0.9, depth: .front) {
+            Text("[#]").font(size: 11, weight: .heavy).monospaced().color("#8ae0f0").lineLimit(1).padding(h: 2, v: 1).background("#0D0A06E6").frame(width: 33)
+        }.position([f3BedX(i) + 0.9, 0.9, f3BedZ(i) - 0.6]).rotation([0 - evPitch(c), evYaw(c), 0]).hoverable(false)
+    }
+}

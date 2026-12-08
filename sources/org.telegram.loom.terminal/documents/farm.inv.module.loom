@@ -1,0 +1,140 @@
+import "./farm.core.module.loom"
+import "./farm.tui.module.loom"
+import "./farm.tools.module.loom"
+import "./farm.market.module.loom"
+import "./farm.clothes.module.loom"
+import "./farm.forge.module.loom"
+import "./farm3d.tools.module.loom"
+import "./farm3d.layout.module.loom"
+
+export let invPage = 18
+func invSpan(t, c, on) = tuiSB(t, tuiOnC(on, c))
+export let invCrop3d = ["agaric", "berrybox", "carrot", "corn", "dragonfruit", "eggplant", "ghostpepper", "goldenapple", "grapes", "madpumpkin", "moonflower", "peach", "potato", "radish", "rainlily", "rose", "sakura", "skullflower", "starfruit", "stormmelon", "sunflower", "tomato", "watermelon"]
+export let invCropAlias = ["strawberry": "berrybox", "pumpkin": "madpumpkin"]
+export func invCropPart(id) = contains(invCrop3d, id) ? id : invCropAlias[id] ?? ""
+export func inv3dOn(c) = farm3dUi && !(c.kind == "tool" && c.empty == true) && (c.kind != "crop" || invCropPart(c.id) != "")
+export func invCellSpans(f, c, on) = invCellSpans1(c, on && !farm3dUi, inv3dOn(c) ? ["", ""] : invArt(f, c), invInk(f, c), c.on == true ? ["╔", "═", "╗", "║", "╚", "╝"] : [farmTk.tl, farmTk.h, farmTk.tr, farmTk.v, farmTk.bl, farmTk.br], on && farm3dUi, c.kind == "tool" ? (c.empty == true ? "" : ftTag(c.g, c.e ?? 0)) : c.kind == "wear" ? "" : "x" + str(c.n), c.kind == "tool" ? ftColor(f, c.g) : farmTui.amber)
+func invCellSpans1(c, on, art, ink, bx, lit, tag, tagC) = invCellSpans2(on, art, ink, bx, tag, tagC, on ? farmTui.inv : lit ? farmTui.edgeOn : farmTui.edge)
+func invCellSpans2(on, art, ink, bx, tag, tagC, ec) = [invSpan(bx[0] + tuiRule(bx[1], 6) + bx[2] + "\n" + bx[3], ec, on), invSpan(tuiCenter(art[0] ?? "", 6), ink, on), invSpan(bx[3] + "\n" + bx[3], ec, on), invSpan(tuiCenter(art[1] ?? "", 6), ink, on), invSpan(bx[3] + "\n" + bx[4] + tuiRule(bx[1], floor((6 - count(tag)) / 2)), ec, on), invSpan(tag, tagC, on), invSpan(tuiRule(bx[1], 6 - count(tag) - floor((6 - count(tag)) / 2)) + bx[5], ec, on)]
+export func invPer(f) = invTab(f) == "clothes" ? 4 : 6
+export func invShown(f, rows, sel) = map(range(6), i => [i, i, 0]) + map(range(min(invPer(f) * 3, max(0, count(rows) - 6 - invStart(f, sel)))), j => [6 + invStart(f, sel) + j, j % invPer(f), 7 + floor(j / invPer(f)) * 4])
+export func invStart(f, sel) = sel >= 6 ? floor((sel - 6) / (invPer(f) * 3)) * invPer(f) * 3 : 0
+func invBody(f, rows, sel, c, cols) = tuiJoin(map(range(26), i => i == 5 || i == 20 || i == 24 ? [tuiS(farmTk.lj + tuiRule(farmTk.h, cols + 2) + farmTk.rj, farmTui.edge)] : tuiMid(invLine(f, rows, sel, c, i, cols), cols, farmTui.edge, true)))
+func invLine(f, rows, sel, c, i, cols) = i == 6 ? [tuiS(invStart(f, sel) > 0 ? " ▲ " + str(invStart(f, sel)) : "", farmTui.dim)] : i == 19 ? [tuiS(count(rows) - 6 - invStart(f, sel) > invPer(f) * 3 ? " ▼ " + str(count(rows) - 6 - invStart(f, sel) - invPer(f) * 3) : (count(rows) == 6 ? " " + l10n("Farm.Inv.None") : ""), farmTui.dim)] : i == 21 && c != nil ? [tuiSB(invName(f, c), invInk(f, c)), tuiS(c.kind == "tool" && c.empty != true ? "  " + ftTag(c.g, c.e ?? 0) : "", invInk(f, c))] : i == 22 && c != nil ? [tuiS(farmFitT(join(filter(invInfo(f, c), x => x != ""), " · "), cols), farmTui.dim)] : i == 25 ? [tuiSB("($) " + farmGrouped(f.me?.coins ?? 0), farmTui.coin)] : []
+
+export component InvWindow(f, width) {
+    let cols = floor(min(480, width - 40) / farmTui.cw) - 4
+    let cw = farmTui.cw
+    let lh = farmTui.lh
+    let rows = invRows(f)
+    let sel = clamp(f.sel ?? 0, 0, max(0, count(rows) - 1))
+    let c = rows[sel]
+    let shown = invShown(f, rows, sel)
+    let hv = first(shown, s => rows[s[0]].key == f.inv?.hov)
+    let hc = hv == nil ? nil : rows[hv[0]]
+    let card = hc == nil ? [] : [[tuiSB(farmFitT(invName(f, hc), 24), invInk(f, hc))]] + map(reduce(invInfo(f, hc), [], (a, x) => a + tuiWrap(x, 24, 3)), l => [tuiS(l, farmTui.ink)])
+    let acts = invActs(f, c)
+    let trash = c?.kind == "tool" && c?.on != true && c?.uid != nil ? c.uid : nil
+    TuiCard {
+        TuiHead(cols: cols, title: l10n("Farm.Window.inv") + (f.me?.gearScore != nil ? " · " + l10n("Farm.Forge.Gear", farmGrouped(f.me.gearScore)) : "") + " · " + l10n("Farm.Inv.Bag", str(count(f.me?.bag ?? [])), str(mkCfg(f).bagCap)))
+        ZStack(alignment: .topLeading) {
+            Text(spans: invBody(f, rows, sel, c, cols)).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: lh)
+            TuiTabs(cols: cols, tabs: invTabs, labels: map(invTabs, x => l10n("Farm.Inv.Tab." + x)), cur: invTab(f), kind: "tab").margin(top: 4 * lh)
+            if farm3dUi {
+                InvScene(f: f, rows: rows, shown: shown, sel: sel, cw: cw, lh: lh).margin(leading: 2 * cw)
+            }
+            for s in shown key rows[s[0]].key {
+                Text(spans: invCellSpans(f, rows[s[0]], s[0] == sel)).font(size: farmTui.size).monospaced().lineHeight(points: lh).background(tuiOnBg(s[0] == sel && !farm3dUi)).opacity(rows[s[0]].empty == true && s[0] != sel ? 0.55 : 1).hoverColor(farm3dUi ? "#3A2A1050" : s[0] == sel && tuiInv() ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press).pressOpacity(1)
+                    .margin(leading: (2 + s[1] * 9) * cw, top: s[2] * lh).cursor("pointingHand").onHover { emit("farm", "forgeHov", rows[s[0]].key, hovering) }.onTap { emit("farm", "row", s[0], nil) }.id("farm-inv-" + rows[s[0]].key)
+            }
+            if invTab(f) == "clothes" {
+                Text(spans: [tuiS(fcPanel(18, 12, l10n("Farm.Inv.TryOn")), farmTui.edge)]).font(size: farmTui.size).monospaced().lineHeight(points: lh).margin(leading: 38 * cw, top: 7 * lh)
+            }
+            HStack(spacing: cw, alignment: .center) {
+                for bt in acts key bt[0] {
+                    Text("[ " + l10n(bt[0]) + " ]").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: lh).color(farmTui.inv).background(farmTui.amber).hoverColor("#FFD98A").pressColor(farmTui.press).pressOpacity(1)
+                        .cursor("pointingHand").onTap { if bt[1] == "place" { emit("farm", "b:toggle", nil, nil); emit("farm", "b:pick", bt[2], nil) } else { emit("farm", bt[1], bt[2], nil) } }.id("farm-inv-act-" + bt[1])
+                }
+            }.margin(leading: 2 * cw, top: 23 * lh)
+            Text(trash != nil && f.inv?.trash == trash ? "[ " + l10n("Farm.Inv.TrashSure", ftTag(c.g, c.e ?? 0) + " " + ftName(c.id)) + " ]" : "[ " + l10n("Farm.Inv.Trash") + " ]").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: lh).color(trash == nil ? farmTui.faint : f.inv?.trash == trash ? farmTui.inv : farmTui.bad).background(trash != nil && f.inv?.trash == trash ? farmTui.bad : farmTui.clear).hoverColor(trash == nil ? farmTui.clear : farmTui.hover).pressColor(farmTui.press).pressOpacity(1)
+                .margin(leading: (cols + 2 - count(trash != nil && f.inv?.trash == trash ? "[ " + l10n("Farm.Inv.TrashSure", ftTag(c.g, c.e ?? 0) + " " + ftName(c.id)) + " ]" : "[ " + l10n("Farm.Inv.Trash") + " ]")) * cw, top: 25 * lh).cursor(trash == nil ? "arrow" : "pointingHand").onTap { emit("farm", "forgeTrash", trash, nil) }.id("farm-inv-trash")
+            if hc != nil {
+                Text(spans: tuiBox(26, "", card, farmTui.edgeOn, false, "", "")).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+                    .margin(leading: clamp(hv[1] * 9 - 9, 1, cols - 27) * cw, top: (hv[2] + 4 + count(card) + 2 <= 26 ? hv[2] + 4 : max(0, hv[2] - count(card) - 2)) * lh)
+            }
+        }
+        TuiEnd(cols: cols)
+    }.pressOpacity(1).onTap { emit("farm", "noop", nil, nil) }.keyframes(opacity: [0, 1], scale: [0.97, 1], duration: 0.12, curve: "easeOut", restart: f.view)
+}
+
+func invAt(s, cw, lh) = [(s[1] * 9 * cw + 4 * cw - 26.5 * cw) / (4 * lh), (9.5 * lh - s[2] * lh - 2 * lh) / (4 * lh), 0]
+export let invDecor3d = ["torii": [0.174, [0, 2.026, 0]], "toro": [0.453, [0, 1.048, 0]], "kura": [0.17, [0, 2.797, 0]], "bridge": [0.154, [0, 0.852, 0]], "well": [0.463, [0, 1.025, 0]], "scarecrow": [0.44, [0, 1.08, 0]], "witchhat": [0.326, [0, 1.458, 0]], "kennel": [0.576, [0, 0.775, 0.025]], "fence": [0.448, [0, 0.525, 0.019]], "stones": [0.344, [-0.018, 0.06, 0.044]], "gravel": [0.95, [0, 0.025, 0]], "rock": [0.543, [0.184, 0.231, 0.054]], "bench": [0.565, [0, 0.258, 0]], "hexpot": [1.167, [0, 0.407, 0]], "snowglobe": [1.187, [0, 0.4, 0.064]], "lantern": [0.352, [0, 1.35, -0.088]], "goldlantern": [0.352, [0, 1.35, -0.088]], "windmill": [0.17, [0, 2.795, 0]], "fountain": [0.357, [0, 0.849, 0]], "statue": [0.468, [0, 1.015, -0.028]], "trophy": [1.439, [0, 0.33, 0.003]], "windbreak": [0.468, [0, 0.869, -0.17]], "tarp": [0.304, [0, 0.86, 0]], "lightningRod": [0.154, [0.095, 3.09, 0]], "sandbags": [0.475, [0, 0.354, -0.045]], "omamoriShrine": [0.688, [0, 0.69, 0]], "maple": [0.197, [-0.048, 2.072, -0.218]], "ginkgo": [0.17, [0.049, 2.773, -0.016]], "pine": [0.18, [0.417, 2.033, 0.233]], "bamboo": [0.145, [0.052, 3.275, 0.16]]]
+export let invPrims = ["fertilizer": [["cyl", [0.5, 0.5, 0.36], [0, -0.04, 0], "#8A6A3C", "F#="], ["sph", [0.2, 0.14, 0.16], [0, 0.25, 0], "#C9A06A", "=~"]], "dogFood": [["cyl", [0.62, 0.16, 0.62], [0, -0.06, 0], "#B85C3C", "=#"], ["cyl", [0.5, 0.06, 0.5], [0, 0.03, 0], "#8A5A2C", "o.o"]], "fireworks": [["cyl", [0.12, 0.62, 0.12], [-0.12, 0, 0], "#E0503C", "|="], ["cyl", [0.12, 0.5, 0.12], [0.12, -0.06, 0], "#4C8AE0", "|="], ["sph", [0.14, 0.14, 0.14], [-0.12, 0.34, 0], "#FFD45E", "*+"]]]
+func invK(big) = big ? 0.78 : 0.66
+func invMul(v, k) = [v[0] * k, v[1] * k, v[2] * k]
+func invAdd(a, b) = [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+
+export component InvSeed3D(id, ink, at, big) {
+    let lk = forgeLook.pouch
+    Group {
+        Group {
+            Model("farmer.glb").part("farmer_kit").meshes(hide: ["kit.*"], show: ["kit.pouch", "kit.pouch.tip"]).position(forgeSub([0, 0, 0], lk[2])).material(.glyphs(ink, alphabet: "#=", scale: 0.07 / (lk[1] * invK(big)), ink: 2.6, fill: 0.45, weight: "bold")).hoverable(false)
+        }.rotation(lk[0]).scale(lk[1] * invK(big) * 0.8)
+        Model("crops.glb").part(invCropPart(id) != "" ? "crop." + invCropPart(id) + ".leaf" : "crop.leaf").position([0, 0.3 * invK(big), 0]).scale(0.36 * invK(big)).material(.glyphs("#9AD67E", alphabet: "|/v", scale: 0.05, ink: 2.6, fill: 0.4)).hoverable(false)
+    }.position(forgeSub(at, [0, 0.06, 0])).spin([0, 30, 0])
+}
+
+export component InvItem3D(id, at, big) {
+    Group {
+        for p in invPrims[id] ?? [["box", [0.42, 0.42, 0.42], [0, 0, 0], "#C9A06A", "#="]] key str(p[2][0]) + str(p[2][1]) {
+            if p[0] == "cyl" {
+                Mesh(.cylinder).size(invMul(p[1], invK(big))).position(invMul(p[2], invK(big))).material(.glyphs(p[3], alphabet: p[4], scale: 0.06, ink: 2.6, fill: 0.45, weight: "bold")).hoverable(false)
+            } else if p[0] == "sph" {
+                Mesh(.sphere).size(invMul(p[1], invK(big))).position(invMul(p[2], invK(big))).material(.glyphs(p[3], alphabet: p[4], scale: 0.06, ink: 2.6, fill: 0.45, weight: "bold")).hoverable(false)
+            } else {
+                Mesh(.box).size(invMul(p[1], invK(big))).position(invMul(p[2], invK(big))).material(.glyphs(p[3], alphabet: p[4], scale: 0.06, ink: 2.6, fill: 0.45, weight: "bold")).hoverable(false)
+            }
+        }
+    }.position(at).rotation([12, 0, 0]).spin([0, 30, 0])
+}
+
+export component InvDecor3D(id, at, big) {
+    let nz = invDecor3d[f3Base(id)] ?? [0.5, [0, 0.5, 0]]
+    let k = nz[0] * invK(big) * 1.25
+    Group {
+        for q in filter(f3Parts(id), q => q[0] != "") key q[0] + ":" + q[1] {
+            if q[1] == "" {
+                Model(q[0]).position(invMul(forgeSub(q[2], nz[1]), k)).scale(q[3] * k).material(.glyphs("#ffffff", alphabet: q[4], scale: 0.05 / k, ink: 2.4, fill: 0.32)).hoverable(false)
+            } else {
+                Model(q[0]).part(q[1]).position(invMul(forgeSub(q[2], nz[1]), k)).scale(q[3] * k).material(.glyphs("#ffffff", alphabet: q[5] == "leaves" ? (f3LeafSpec[q[4]] ?? ["*#*"])[0] : q[4], scale: 0.05 / k, ink: 2.4, fill: 0.32)).hoverable(false)
+            }
+        }
+    }.position(at).spin([0, 30, 0])
+}
+
+export component InvScene(f, rows, shown, sel, cw, lh) {
+    Scene3D(camera: .ortho(size: 19 / 4, position: [0, 0, 10], target: [0, 0, 0]), shadows: false) {
+        Light(.ambient, color: "#D8CCB4", intensity: 0.8)
+        Light(.directional, color: "#FFF1DC", intensity: 1.1, direction: [-0.4, -0.7, -0.6])
+        if invTab(f) == "clothes" {
+            InvWearer3D(outfit: rows[sel]?.kind == "wear" ? fcTryOn(f, rows[sel].id) : fcOutfit(f), at: [(44.5 - 26.5) * cw / (4 * lh), (9.5 - 13) / 4, 0], k: 1.25, turn: 18)
+        }
+        for s in filter(shown, s => inv3dOn(rows[s[0]])) key rows[s[0]].key {
+            if rows[s[0]].kind == "seed" {
+                InvSeed3D(id: rows[s[0]].id, ink: invInk(f, ["kind": "crop", "id": rows[s[0]].id]), at: invAt(s, cw, lh), big: s[0] == sel)
+            } else if rows[s[0]].kind == "item" {
+                InvItem3D(id: rows[s[0]].id, at: invAt(s, cw, lh), big: s[0] == sel)
+            } else if rows[s[0]].kind == "decor" {
+                InvDecor3D(id: rows[s[0]].id, at: invAt(s, cw, lh), big: s[0] == sel)
+            } else if rows[s[0]].kind == "wear" && s[0] == sel && invTab(f) != "clothes" {
+                InvWearer3D(outfit: fcTryOn(f, rows[s[0]].id), at: invAt(s, cw, lh), k: 0.44)
+            } else if rows[s[0]].kind == "wear" {
+                InvWear3D(id: rows[s[0]].id, at: invAt(s, cw, lh), big: s[0] == sel)
+            } else if rows[s[0]].kind == "tool" {
+                ToolModel3D(part: f3ToolPart[rows[s[0]].id] ?? "kama", e: clamp(rows[s[0]].e ?? 0, 0, 16), rgb: forgeRgb(rows[s[0]].g), size: s[0] == sel ? 0.78 : 0.66, at: invAt(s, cw, lh))
+            } else {
+                Model("crops.glb").part("crop." + invCropPart(rows[s[0]].id) + ".ripe").position(forgeSub(invAt(s, cw, lh), [0, 0.26, 0])).scale(s[0] == sel ? 0.5 : 0.42).spin([0, 30, 0]).material(.glyphs("#ffffff", alphabet: "o@0Q#", scale: 0.05, ink: 2.6, fill: 0.4)).hoverable(false)
+            }
+        }
+    }.frame(width: 53 * cw, height: 19 * lh)
+}

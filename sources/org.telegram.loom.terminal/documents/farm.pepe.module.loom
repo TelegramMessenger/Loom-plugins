@@ -1,0 +1,26 @@
+import "./farm.core.module.loom"
+
+export let fpIds = ["pepe", "pepe:gardener", "pepe:ronin", "pepe:golden"]
+export let fpGlyph = ["pepe": "♥", "pepe:gardener": "~", "pepe:ronin": "#", "pepe:golden": "*"]
+
+export func fpTierOf(pets) = reduce(fpIds, "", (a, id) => contains(pets ?? [], id) ? id : a)
+export func fpTierNo(id) = id == "" ? 0 : (indexOf(fpIds, id) ?? -1) + 1
+export func fpName(f, id) = farmTr("Farm.Pepe.Name." + id, first(f.catalog?.items ?? [], it => it.id == id)?.name ?? "Plush Pepe")
+func fpItems(f) = filter(f.catalog?.items ?? [], it => contains(fpIds, it.id))
+func fpPrice(f, id) = first(fpItems(f), it => it.id == id)?.price ?? 0
+func fpPerk(it) = farmTr("Farm.Pepe.Auto." + it.id, it.perk ?? "")
+
+func fpOtherRows(f, lv) = map(filter(f.catalog?.items ?? [], it => (it.kind == "dog" || it.kind == "food" || it.kind == "skin" || it.kind == "pet") && !contains(fpIds, it.id) && (it.reward == nil || fpOwned(f, it) > 0)), it => it.reward != nil && it.kind != "skin" ? fpRow(it.id, farmFit(farmDecorName(it.id, it.name), 18) + padStart(l10n("Farm.Shop.Own"), 15), "#F4EEE0", "", nil, it.perk ?? "", false) : fpRow(it.id, fpItemLine(f, it, lv), "#F4EEE0", "buy", it.id, it.perk ?? "", lv < (it.level ?? 1)))
+func fpOwned(f, it) = it.kind == "dog" ? (f.me?.dog != nil ? 1 : 0) : it.kind == "skin" ? (contains(f.me?.skins ?? [], it.skin ?? "") ? 1 : 0) : it.kind == "pet" ? (contains(f.me?.pets ?? [], it.id) ? 1 : 0) : (f.me?.inventory?.items ?? [:])[it.id] ?? 0
+func fpItemLine(f, it, lv) = farmFit(farmDecorName(it.id, it.name), 18) + padStart(it.price == 0 ? l10n("Farm.Free") : "¥" + farmGrouped(it.price), 8) + padStart(lv < (it.level ?? 1) ? l10n("Farm.Lv", str(it.level)) : "x" + str(fpOwned(f, it)), 7)
+func fpRow(key, text, c, act, a, perk, locked) = ["key": key, "text": text, "c": c, "act": act, "a": a, "perk": perk, "locked": locked]
+
+export func fpShopRows(f) = fpOtherRows(f, f.me?.level ?? 1) + fpPepeRows(f, f.me?.level ?? 1, fpTierOf(f.me?.pets))
+func fpPepeRows(f, lv, cur) = fpPepeRows1(f, lv, cur, fpTierNo(cur), first(fpItems(f), it => (it.level ?? 1) > lv && fpTierNo(it.id) > fpTierNo(cur))?.id ?? "")
+func fpPepeRows1(f, lv, cur, n, next) = map(filter(fpItems(f), it => (it.level ?? 1) <= lv || it.id == next || fpTierNo(it.id) <= n), it => fpPepeRow(f, lv, cur, n, it))
+func fpPepeRow(f, lv, cur, n, it) = fpTierNo(it.id) < n ? fpRow(it.id, fpLine(f, it, "", l10n("Farm.Pepe.Incl")), "#8A7E6C", "", nil, fpPerk(it), false) : it.id == cur ? fpRow(it.id, fpLine(f, it, "", l10n("Farm.Pepe.Yours")), "#9CD88A", "", nil, fpPerk(it), false) : fpRow(it.id, fpLine(f, it, "¥" + farmGrouped(max(0, (it.price ?? 0) - fpPrice(f, cur))), lv < (it.level ?? 1) ? l10n("Farm.Lv", str(it.level)) : (n > 0 ? l10n("Farm.Pepe.Up") : "x0")), "#F4EEE0", "buy", it.id, (n > 0 ? l10n("Farm.Pepe.UpFrom", fpName(f, cur)) + " · " : "") + fpPerk(it), lv < (it.level ?? 1))
+func fpLine(f, it, price, tail) = farmFit((fpGlyph[it.id] ?? "") + " " + fpName(f, it.id), 18) + padStart(price, 8) + padStart(tail, 7)
+
+export func fpEvText(f, e) = contains(["pepeWatered", "pepeWeeded", "pepeHarvested"], e.kind ?? "") ? l10n("Farm.Event." + e.kind, l10n("Farm.Pepe.Short"), str((e.plot ?? 0) + 1), str(e.qty ?? 0), farmCropName(f, e.crop ?? "")) : nil
+export func fpIsWork(e) = contains(["pepeWatered", "pepeWeeded", "pepeHarvested"], e.kind ?? "")
+export func fpUpPrice(f, id) = max(0, fpPrice(f, id) - fpPrice(f, fpTierOf(f.me?.pets)))

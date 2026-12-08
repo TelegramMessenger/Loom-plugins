@@ -1,0 +1,142 @@
+import "./farm.core.module.loom"
+
+func farmFeedNext(f, t) = minBy(filter(f.home?.plots ?? [], pl => pl.crop != nil && farmStageOf(pl, t) != "ripe" && farmStageOf(pl, t) != "withered"), pl => pl.ripeAt ?? 0)
+func farmFeedNews(f) = slice(f.news ?? [], 0, min(4, f.unread ?? 0))
+func farmFeedStatus(f, t) {
+    let plots = f.home?.plots ?? []
+    let ripe = count(filter(plots, pl => farmStageOf(pl, t) == "ripe"))
+    let next = farmFeedNext(["home": f.home, "view": "home", "visit": nil], t)
+    let dog = f.me?.dog
+    return filter([ripe > 0 ? ["home", l10n("Farm.Feed.Ripe", str(ripe))] : nil, dog != nil && (dog.hungry == true || (dog.fedUntil ?? 0) < t) ? ["shop", l10n("Farm.Feed.Hungry", dog.name ?? "REDO")] : nil, ripe == 0 && next != nil ? ["home", l10n("Farm.Feed.Next", farmCrop(f, next.crop)?.name ?? next.crop, farmLeft(next.ripeAt - t))] : nil], x => x != nil)
+}
+
+export component FarmFeed(p, f, now, played) {
+    let t = farmClock(f, now)
+    VStack(spacing: 1, alignment: .leading) {
+        Text(spans: [["text": "/farm", "color": p.bright], ["text": "  " + l10n(played ? "Farm.Feed.Title" : "Boot.Farm"), "color": p.dim]]).font(size: 12).monospaced().lineLimit(1).cursor("pointingHand").onTap { emit("farmOpen", "home") }.id("farm-feed-open")
+        if f.me != nil {
+            for st in farmFeedStatus(f, t) key st[1] {
+                Text(spans: [["text": "  · ", "color": p.dim], ["text": st[1], "color": p.fg]]).font(size: 12).monospaced().lineLimit(1).cursor("pointingHand").onTap { emit("farmOpen", st[0]) }
+            }
+            for n in farmFeedNews(f) key "feed" + str(n.id) {
+                Text(spans: [["text": "  " + padEnd(farmAgo(t - (n.at ?? t)), 8), "color": p.dim], ["text": l10n("Farm.News." + n.kind, n.actor == nil ? "" : farmHandle(n.actor), str(n.qty ?? 0), n.crop ?? "", n.text ?? ""), "color": n.kind == "stolen" ? p.err : p.fg]]).font(size: 12).monospaced().lineLimit(1).cursor("pointingHand").onTap { emit("farmOpen", "news") }
+            }
+        }
+    }.fillWidth()
+}
+
+let farmBootJokes = ["watering the cache", "teaching REDO to sit", "negotiating with crows", "raking the zen garden", "polishing koi scales", "folding paper cranes", "sharpening the kama", "brewing matcha for the scheduler", "counting rice grains twice", "untangling the susuki", "bribing a tanuki", "tuning the furin to A4", "aligning the torii with true north", "convincing Pepe to stay off the beds", "dusting the kura", "lighting the stone lanterns", "asking the scarecrow nicely", "defragmenting the compost"]
+let farmBootCode = [["func", " farmStageOf(pl, t) = pl.crop == nil ? \"empty\" : farmGrow(pl, t)"], ["state", " farm = farmStart"], ["Physics", "(continuous: true, gravity: [0, 0]) {"], ["    FarmFrames", "(c: art.jpSusukiL, px: 6).anchor(.bottom)"], ["        .keyframes", "(rotation: [-wind, wind], repeat: true)"], ["on", " arrive(id) { farmApply(farmArrived(farm, now)) }"], ["p2d.steer", "(\"farmer\", plot.x, plot.y, 95)"], ["for", " i in farmBedOrder key \"bed\" + str(i) {"], ["let", " drops = map(range(48), k => farmDrop(k, wind))"], ["await", " bot.call(\"hello\", [:])"], ["func", " farmKoi(k, t) = [sin(t * 0.4 + k) * 14, cos(t * 0.3) * 3]"], ["haptic.tap", "(\"generic\")"], ["let", " shoji = night ? lamp : \"#f8e7a8\""], ["if", " w.kind == \"storm\" { flash() }"], ["export", " component FarmWorld(art, p, f, farm, t) {"], ["return", " farmOut([...f, \"walking\": true], steers)"]]
+
+func farmBootSeg(c, t) = ["text": t, "c": c]
+func farmBootRow(spans, live) = ["kind": "ok", "text": join(map(spans, s => s.text), ""), "spans": spans, "peerId": nil, "messageId": nil, "live": live]
+func farmBootOk(good, text) = farmBootRow([farmBootSeg("dim", "["), farmBootSeg(good ? "bright" : "warn", good ? "  OK  " : " SKIP "), farmBootSeg("dim", "] "), farmBootSeg("fg", text)], false)
+func farmBootNote(text) = farmBootRow([farmBootSeg("dim", "  ..  "), farmBootSeg("dim", text)], false)
+func farmBootJoke(b, i) = farmBootRow([farmBootSeg("dim", "[ "), farmBootSeg("alt", "••"), farmBootSeg("dim", " ] "), farmBootSeg("fg", farmBootJokes[(b.seed + i * 5) % count(farmBootJokes)] + "...")], false)
+func farmBootBar(n, total) = padEnd(padEnd("", floor(n * 20 / max(1, total)), "█"), 20, "░")
+func farmBootWind(w) = round(sqrt((w.wind?.dx ?? 0.5) * (w.wind?.dx ?? 0.5) + (w.wind?.dy ?? 0) * (w.wind?.dy ?? 0)) * 60) / 10
+
+export func farmBootStart(run, f, now) = ["run": run, "last": -1, "seed": floor(random(run * 31 + floor(now)) * 997), "hello": f.me != nil ? 2 : 0, "unpacked": false, "done": false, "skip": false]
+func farmBootEvent(b, k, prog, f, w) =
+    k == 0 ? [farmBootOk(true, l10n("Farm.Boot.Mount"))] :
+    k == 2 && b.hello == 0 ? [farmBootNote(l10n("Farm.Boot.Hello"))] :
+    k == 5 ? [farmBootJoke(b, 0)] :
+    k == 8 ? [farmBootOk(true, l10n("Farm.Boot.Crops", str(max(14, count(f.catalog?.crops ?? [])))))] :
+    k == 11 ? [farmBootJoke(b, 1)] :
+    k == 14 ? [farmBootOk(true, l10n("Farm.Boot.Wind", l10n("Farm.Weather." + (w.kind ?? "clear")), str(farmBootWind(w))))] :
+    k == 17 ? [farmBootJoke(b, 2)] :
+    k == 20 && f.me != nil ? [farmBootOk(true, l10n("Farm.Boot.Plots", str(count(f.home?.plots ?? [])), str(count(filter(f.home?.plots ?? [], pl => farmStageOf(pl, farmClock(f, f.syncedAt ?? 0)) == "ripe")))))] :
+    k == 23 ? [farmBootJoke(b, 3)] : []
+export func farmBootNext(b, k, prog, f) {
+    let w = farmWeatherOf(f, farmClock(f, f.syncedAt ?? 0))
+    let ticks = filter(range(b.last + 1, k + 1), x => x >= 0)
+    let ready = prog[0] >= prog[1]
+    let answered = b.hello == 0 && (f.me != nil || f.demo || f.offline != "")
+    let hello = answered ? [f.me != nil && !f.demo ? farmBootOk(true, l10n("Farm.Boot.HelloOk", str(k * 80 + b.seed % 70 + 12))) : farmBootOk(false, l10n("Farm.Boot.Offline"))] : []
+    let unpacked = ready && !b.unpacked ? [farmBootOk(true, l10n("Farm.Boot.Unpacked", str(prog[1])))] : []
+    let done = (b.skip || k >= (b.run > 1 ? 9 : 25)) && ready && (b.hello != 0 || answered || k >= 60)
+    let live = ready || done ? [] : [farmBootRow([farmBootSeg("dim", "  ..  "), farmBootSeg("fg", l10n("Farm.Boot.Unpack") + "  "), farmBootSeg("bright", farmBootBar(prog[0], prog[1])), farmBootSeg("dim", "  " + str(prog[0]) + "/" + str(prog[1]))], true)]
+    return ["b": [...b, "last": k, "hello": answered ? 1 : b.hello, "unpacked": b.unpacked || ready, "done": done], "rows": reduce(ticks, [], (a, x) => a + farmBootEvent(b, x, prog, f, w)) + hello + unpacked + (done ? [farmBootOk(true, l10n("Farm.Boot.Start"))] : []) + live]
+}
+
+export component FarmBootPane(p, b, k) {
+    let shown = filter(range(count(farmBootCode)), i => i * 2 <= k)
+    let first = max(0, count(shown) - 9)
+    VStack(spacing: 2, alignment: .leading) {
+        Text("── farm.loom ── " + l10n("Farm.Boot.Compiling") + " ──").font(size: 10).monospaced().color(p.dim).lineLimit(1)
+        for i in slice(shown, first, count(shown)) key "code" + str(i) {
+            let line = farmBootCode[(i + b.seed) % count(farmBootCode)]
+            let typed = min(count(line[0]) + count(line[1]), (k - i * 2 + 1) * 16)
+            HStack(spacing: 0, alignment: .center) {
+                Text(spans: [["text": padStart(str(i + 1), 3) + "  ", "color": p.dim], ["text": substring(line[0], 0, min(count(line[0]), typed)), "color": p.bright], ["text": substring(line[1], 0, max(0, typed - count(line[0]))), "color": p.fg]]).font(size: 11).monospaced().lineLimit(1)
+                if i == last(shown) {
+                    Rectangle().fill(p.bright).frame(width: 7, height: 13).keyframes(opacity: [1, 1, 0, 0], times: [0, 0.5, 0.5, 1], duration: 0.5, repeat: true)
+                }
+            }
+        }
+    }.padding(10).frame(width: 470, alignment: .topLeading).background(p.panel, opacity: 0.88).border(p.rule, width: 1).cornerRadius(6)
+}
+
+let farmAlien = "ΞΣΔΛΠΦΨΩλξψ§¶†‡¤╬╫╪┼╳ЖЯЭЮФЩДЛБπ∂∆"
+func farmRevealH(i, s) = farmFrac(sin(i * 12.9898 + s * 78.233) * 43758.5453)
+func farmRevealGlyphs(i, n, seed) = join(map(range(n), c => substring(farmAlien, floor(farmRevealH(i * 131 + c, seed) * 34), floor(farmRevealH(i * 131 + c, seed) * 34) + 1)), "")
+func farmRevealD(r, s, rows, segs, seed) = clamp(sqrt(((s + 0.5) / segs - 0.55) * ((s + 0.5) / segs - 0.55) + (r / rows - 0.5) * (r / rows - 0.5)) * 1.25 + sin(r * 0.55 + s * 1.7 + seed) * 0.07 + farmRevealH(r * 17 + s, seed) * 0.1 + (r < 4 || r > rows - 6 ? 0.22 : 0), 0, 1)
+func farmRevealT(r, s, rows, segs, seed) = 0.06 + farmRevealEase(farmRevealD(r, s, rows, segs, seed)) * 0.82
+func farmRevealEase(d) = d < 0.5 ? 0.5 * sqrt(2 * d) : 1 - 0.5 * sqrt(2 * (1 - d))
+
+export component FarmReveal(p, w, h, seed, reduce) {
+    let cw = 13.244
+    let rows = ceil(h / 22) + 1
+    let sw = ceil((ceil(w / cw) + 1) / 5)
+    if reduce {
+        Rectangle().fill(p.bg).frame(width: max(1, w), height: max(1, h)).opacity(0).keyframes(opacity: [1, 0], duration: 0.45)
+    } else {
+        ZStack(alignment: .topLeading) {
+            for r in range(rows) key "rr" + str(r) {
+                for s in range(5) key "rs" + str(s) {
+                    let t = farmRevealT(r, s, rows, 5, seed)
+                    ZStack(alignment: .topLeading) {
+                        Text(padEnd("", sw, "█")).font(size: 22).monospaced().lineHeight(points: 22).lineLimit(1).color(p.bg)
+                        Text(farmRevealGlyphs(r * 7 + s, sw, seed)).font(size: 22).monospaced().lineHeight(points: 22).lineLimit(1).color(p.dim).opacity(0.5).keyframes(opacity: [0.5, 0.5, 0, 0], times: [0, 0.5, 0.5, 1], duration: 0.12, repeat: true)
+                        Text(farmRevealGlyphs(r * 7 + s + 91, sw, seed)).font(size: 22).monospaced().lineHeight(points: 22).lineLimit(1).color(p.alt).opacity(0).keyframes(opacity: [0, 0, 0.4, 0.4], times: [0, 0.5, 0.5, 1], duration: 0.12, repeat: true)
+                    }.opacity(0).keyframes(opacity: [1, 1, 0, 0], times: [0, t, t, 1], duration: 1.1).offset(x: s * sw * cw, y: r * 22)
+                    Text(farmRevealGlyphs(r * 7 + s + 37, sw, seed)).font(size: 22, weight: .bold).monospaced().lineHeight(points: 22).lineLimit(1).color(p.bg).background(p.bright).opacity(0)
+                        .keyframes(opacity: [0, 0, 1, 1, 0, 0], times: [0, max(0, t - 0.05), max(0, t - 0.05), t, t, 1], duration: 1.1).offset(x: s * sw * cw, y: r * 22)
+                }
+            }
+        }.frame(width: max(1, w), height: max(1, h), alignment: .topLeading).clip()
+    }
+}
+
+let farmHexDigits = "0123456789abcdef"
+let farmCropNames = ["carrot", "radish", "potato", "corn", "tomato", "eggplant", "watermelon", "peach", "sakura", "agaric"]
+func farmHexByte(i, seed) = substring(farmHexDigits, floor(farmRevealH(i, seed) * 16), floor(farmRevealH(i, seed) * 16) + 1) + substring(farmHexDigits, floor(farmRevealH(i, seed + 5) * 16), floor(farmRevealH(i, seed + 5) * 16) + 1)
+func farmHexLine(i, seed) = padStart(str(i * 8 + 4096), 6, "0") + "  " + join(map(range(8), c => farmHexByte(i * 8 + c, seed)), " ") + "  |" + join(map(range(8), c => substring(".:-=+*#%", floor(farmRevealH(i * 8 + c, seed + 9) * 8), floor(farmRevealH(i * 8 + c, seed + 9) * 8) + 1)), "") + "|"
+func farmNetLines(f) {
+    let w = farmWeatherOf(f, farmClock(f, f.syncedAt ?? 0))
+    return f.me == nil && !f.demo ? ["-> bot.call hello  n=" + str(f.n ?? 0), "   ..."] : ["-> bot.call hello  n=" + str(f.n ?? 0), f.demo ? "<- offline  practice farm" : "<- 200 ok  " + farmFit(f.me?.name ?? "", 12) + " lv" + str(f.me?.level ?? 1), "<- farm   " + str(count(f.home?.plots ?? [])) + " plots", "<- shop   " + str(count(f.catalog?.crops ?? [])) + " crops " + str(count(f.catalog?.items ?? [])) + " items", "<- news   " + str(count(f.news ?? [])) + " · unread " + str(f.unread ?? 0), "<- sky    " + (w.kind ?? "clear") + " " + str(farmBootWind(w)) + " m/s", "ok session " + substring((f.session ?? "local-practice") + "        ", 0, 8)]
+}
+func farmCropLines(f, n) = map(slice(count(f.catalog?.crops ?? []) > 0 ? map(f.catalog.crops, c => c.id) : farmCropNames, 0, 7), (c, i) => padEnd(farmFit(c, 10), 11) + farmBootBar(min(20, max(0, floor(n * (1.2 + (i * 7) % 5 * 0.45) - i))), 20))
+func farmWaveLines(k, w) = map(range(5), r => join(map(range(30), c => round(2 + sin(c * 0.42 + k * 0.7) * min(2, 0.6 + farmBootWind(w) * 0.3)) == r ? "•" : (r == 2 ? "·" : " ")), ""))
+func farmWinLines(id, b, k, f) =
+    id == "hex" ? map(range(max(0, k - 3) * 2, max(0, k - 3) * 2 + 6), i => farmHexLine(i, b.seed)) :
+    id == "net" ? slice(farmNetLines(f), 0, max(1, k - 5)) :
+    id == "crops" ? farmCropLines(f, k - 8) :
+    farmWaveLines(k, farmWeatherOf(f, farmClock(f, f.syncedAt ?? 0)))
+let farmWins = [["id": "hex", "title": "sprites.bin · hexdump", "open": 3, "close": 17, "x": 0.36, "y": 0.10], ["id": "net", "title": "net · @terminal_farm_game", "open": 5, "close": 99, "x": 0.50, "y": 0.42], ["id": "crops", "title": "crops.tbl · growth", "open": 9, "close": 23, "x": 0.30, "y": 0.30], ["id": "sky", "title": "sky.plt · wind", "open": 13, "close": 99, "x": 0.62, "y": 0.20]]
+
+export component FarmBootMontage(p, b, k, f, w, h, top) {
+    ZStack(alignment: .topLeading) {
+        for win in filter(farmWins, x => k >= x.open && k < x.close) key "win" + win.id {
+            VStack(spacing: 2, alignment: .leading) {
+                Text("─ " + win.title + " " + padEnd("", max(2, 34 - count(win.title)), "─")).font(size: 10).monospaced().color(win.id == "net" ? p.bright : p.dim).lineLimit(1)
+                Text(join(farmWinLines(win.id, b, k, f), "\n")).font(size: 11).monospaced().lineHeight(points: 14).color(win.id == "hex" ? p.dim : p.fg).lineLimit(8)
+                if win.id == "sky" && k >= 21 {
+                    Text("FARM READY").font(size: 22, weight: .heavy).monospaced().color(p.bg).padding(h: 8, v: 2).background(p.bright)
+                }
+            }.padding(10).frame(width: 330, alignment: .topLeading).background(p.panel, opacity: 0.92).border(win.id == "net" ? p.bright : p.rule, width: 1).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.45)
+                .keyframes(scaleY: [0.04, 0.04, 1], scaleX: [0.2, 1, 1], opacity: [0, 1, 1], times: [0, 0.5, 1], duration: 0.2, curve: "easeOut")
+                .offset(x: max(10, w * win.x - 60), y: top + h * win.y)
+        }
+    }.frame(width: max(1, w), height: max(1, h), alignment: .topLeading)
+}

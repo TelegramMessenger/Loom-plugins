@@ -1,0 +1,419 @@
+import "./farm.core.module.loom"
+import "./farm.world.module.loom"
+import "./farm.logic.module.loom"
+import "./farm.social.module.loom"
+import "./farm.tui.module.loom"
+import "./farm.panels.module.loom"
+import "./farm.tools.module.loom"
+import "./farm.forge.module.loom"
+import "./farm.market.module.loom"
+import "./farm.inv.module.loom"
+
+component FarmQty(f, r, cols) {
+    let q = farmQtyOf(f, r)
+    let unit = farmUnit(f, r)
+    let short = r.act == "buy" ? unit * q - (f.me?.coins ?? 0) : 0
+    HStack(spacing: 0, alignment: .center) {
+        Text(farmTk.wv).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge).frame(width: 4 * farmTui.cw, alignment: .leading)
+        for b in r.a == "all" ? [] : [["-", -1], ["+", 1], ["x5", "x5"], ["max", "max"]] key b[0] {
+            Text("[" + (b[0] == "-" ? "−" : (b[0] == "x5" ? "×5" : b[0])) + "]").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(farmTui.amber).hoverColor(farmTui.hover).pressColor(farmTui.press).pressOpacity(1).margin(trailing: farmTui.cw)
+                .cursor("pointingHand").onTap { emit("farm", "qty", b[1], nil) }.id("farm-qty-" + b[0])
+        }
+        Text(spans: [tuiSB(r.a == "all" ? "" : " ×" + str(q), farmTui.coin), tuiSB(short > 0 ? " " + l10n("Farm.Shop.Need", farmGrouped(short)) : "", farmTui.bad)]).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).lineLimit(1)
+        Spacer()
+        Text("[ " + l10n(r.act == "buy" ? "Farm.Shop.BuyFor" : "Farm.Shop.SellFor", farmGrouped(r.a == "all" ? sum(keys(f.me?.inventory?.barn ?? [:]), id => (farmCrop(f, id)?.sellPrice ?? 0) * f.me.inventory.barn[id]) : unit * q)) + " ]").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(short > 0 ? farmTui.faint : farmTui.inv).background(short > 0 ? farmTui.clear : farmTui.amber).hoverColor(short > 0 ? farmTui.hover : "#FFD98A").pressColor(farmTui.press).pressOpacity(1)
+            .cursor("pointingHand").onTap { emit("farm", "buyQty", nil, nil) }.id("farm-buy")
+        Text(" " + farmTk.wv).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+    }.frame(width: (cols + 4) * farmTui.cw).pressOpacity(1).onTap { emit("farm", "noop", nil, nil) }
+}
+
+component FarmWindow(p, f, t, width, avail, rf = f) {
+    let rows = farmWindowRows(rf, t)
+    let n = count(rows)
+    let lines = floor(avail / farmTui.lh)
+    let fixed = 4 + (count(farmTabs(f)) > 0 ? 2 : 0) + (farmWindowHead(f) != "" ? 1 : 0)
+    let doll = f.view == "wardrobe" && lines - fixed - 5 - 10 >= 3
+    let perks = lines - fixed - 2 - (doll ? 10 : 0) >= 6
+    let foot = lines - fixed - 5 - (doll ? 10 : 0) - 2 >= 4
+    let cap = max(2, lines - fixed - (perks ? 3 : 0) - 2 - (doll ? 10 : 0) - (foot ? 2 : 0))
+    let cols = floor(min(480, width - 40) / farmTui.cw) - 4
+    let tabs = farmTabs(f)
+    let cur = f.view == "top" ? f.topBy : (f.tab ?? (tabs[0] ?? ""))
+    let e = farmTui.edge
+    TuiCard {
+        TuiHead(cols: cols, title: l10n("Farm.Window." + f.view))
+        if count(tabs) > 0 {
+            TuiTabs(cols: cols, tabs: tabs, labels: map(tabs, tb => l10n((f.view == "top" ? "Farm.Top." : "Farm.Tab.") + tb)), cur: cur, kind: f.view == "top" ? "topBy" : "tab")
+        }
+        if doll {
+            WardrobePreview(outfit: f.me?.wardrobe?.outfit ?? [:], cols: cols)
+        }
+        let sel = clamp(f.sel ?? 0, 0, max(0, n - 1))
+        let start = clamp(sel - floor(cap / 2), 0, max(0, n - cap))
+        Text(spans: tuiJoin((count(tabs) > 0 ? [[tuiS(farmTk.lj + tuiRule(farmTk.h, cols + 2) + farmTk.rj, e)]] : []) + (farmWindowHead(f) != "" ? [tuiMid([tuiS(" " + farmFitT(farmWindowHead(f), cols - 1), farmTui.faint)], cols, e, true)] : []) + [tuiMid([tuiS(start > 0 ? " ▲ " + str(start) : "", farmTui.dim)], cols, e, true)])).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+        for k in range(start, min(n, start + cap)) key rows[k].key {
+            VStack(spacing: 0, alignment: .leading) {
+                TuiRow(cols: cols, on: k == sel) {
+                    ZStack(alignment: .trailing) {
+                        Text(spans: [tuiSB(tuiRowMark(k == sel), farmTui.amber), ["text": rows[k].text, "color": tuiOnC(k == sel, rows[k].locked ? farmTui.faint : rows[k].c), "weight": k == sel ? "heavy" : "medium"]]).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).lineLimit(1).frame(width: cols * farmTui.cw, alignment: .leading)
+                        if (f.pop ?? ["", "", 0])[0] == rows[k].key {
+                            Text(f.pop[1]).font(size: farmTui.size, weight: .heavy).monospaced().color(startsWith(f.pop[1], "-") ? farmTui.coin : farmTui.seed).opacity(0)
+                                .keyframes(y: [2, -12], opacity: [1, 1, 0], times: [0, 0.6, 1], duration: 0.9, curve: "easeOut", restart: f.pop[2])
+                        }
+                    }
+                }.keyframes(x: (f.shake ?? ["", 0])[0] == rows[k].key ? [0, -5, 5, -4, 3, 0] : [0, 0], duration: 0.32, restart: (f.shake ?? ["", 0])[0] == rows[k].key ? f.shake[1] : 0)
+                    .cursor(rows[k].act != "" ? "pointingHand" : "arrow").pressOpacity(1).onTap { emit("farm", "row", k, nil) }.id("farm-row-" + rows[k].key)
+                if k == sel && rows[k].perk != "" && perks {
+                    Text(spans: tuiJoin(map(tuiWrap(rows[k].perk, cols - 3, 3), l => tuiMid([tuiS("   " + l, farmTui.dim)], cols, e, true)))).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+                }
+                if k == sel && !rows[k].locked && (rows[k].act == "buy" || rows[k].act == "sell") {
+                    FarmQty(f: f, r: rows[k], cols: cols)
+                }
+                if k == sel && rows[k].btns != nil {
+                    HStack(spacing: 0, alignment: .center) {
+                        Text(farmTk.wv).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(e).frame(width: 4 * farmTui.cw, alignment: .leading)
+                        for bt in rows[k].btns key bt[0] {
+                            Text("[ " + l10n(bt[0]) + " ]").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(bt[0] == "Farm.Friends.Remove" || bt[0] == "Farm.Friends.Decline" ? farmTui.dim : farmTui.inv).background(bt[0] == "Farm.Friends.Remove" || bt[0] == "Farm.Friends.Decline" ? farmTui.clear : farmTui.amber).hoverColor(bt[0] == "Farm.Friends.Remove" || bt[0] == "Farm.Friends.Decline" ? farmTui.hover : "#FFD98A").pressColor(farmTui.press).pressOpacity(1).margin(trailing: farmTui.cw)
+                                .cursor("pointingHand").onTap { emit("farm", bt[1], bt[2], nil) }.id("farm-btn-" + bt[0])
+                        }
+                        Spacer()
+                        Text(" " + farmTk.wv).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(e)
+                    }.frame(width: (cols + 4) * farmTui.cw)
+                }
+            }
+        }
+        Text(spans: tuiJoin([tuiMid([tuiS(start + cap < n ? " ▼ " + str(n - start - cap) : "", farmTui.dim)], cols, e, true)] + map(farmWindowFoot(f) != "" && foot ? tuiWrap(farmWindowFoot(f), cols - 1, 2) : [], l => tuiMid([tuiSB(" " + l, farmTui.amber)], cols, e, true)) + [tuiBottom(cols, e, true)])).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+    }.pressOpacity(1).onTap { emit("farm", "noop", nil, nil) }.onScroll { emit("farm", "winScroll", dy, precise) }.keyframes(opacity: [0, 1], scale: [0.97, 1], duration: 0.12, curve: "easeOut", restart: f.view + (f.tab ?? ""))
+}
+
+component FarmSeedPick(f, list) {
+    let sel = clamp(f.seedSel ?? 0, 0, count(list))
+    let cols = 26
+    let e = farmTui.edge
+    VStack(spacing: 0, alignment: .leading) {
+        Text(spans: tuiTop(cols, l10n("Farm.SeedPick.Title"), e, false, "", "")).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+        for k in range(count(list) + 1) key k < count(list) ? list[k].id : "+buy" {
+            HStack(spacing: 0, alignment: .center) {
+                Text(farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(e).frame(width: 2 * farmTui.cw, alignment: .leading)
+                Text(spans: k < count(list) ? [tuiSB(tuiRowMark(sel == k), farmTui.amber), tuiSB(padEnd(farmFitT(farmCropName(f, list[k].id), 17), 18), tuiOnC(sel == k, list[k].id == f.seed ? farmTui.amber : farmTui.ink)), tuiSB(padStart("×" + str(farmSeeds(f, list[k].id)), 7), tuiOnC(sel == k, farmTui.dim))] : [tuiSB(tuiRowMark(sel == k), farmTui.amber), tuiSB("+ " + l10n("Farm.SeedPick.Buy"), tuiOnC(sel == k, farmTui.seed))]).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).lineLimit(1).frame(width: cols * farmTui.cw, alignment: .leading).background(tuiOnBg(sel == k)).hoverColor(sel == k && tuiInv() ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press)
+                Text(" " + farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(e)
+            }.pressOpacity(1).cursor("pointingHand").onTap { emit("farm", k < count(list) ? "pick" : "seedShop", k < count(list) ? list[k].id : nil, nil) }.id(k < count(list) ? "farm-seed-" + list[k].id : "farm-seed-buy")
+        }
+        Text(spans: tuiJoin((count(list) == 0 ? [tuiMid([tuiS(" " + l10n("Farm.SeedPick.None"), farmTui.dim)], cols, e, false)] : []) + map(tuiWrap(l10n("Farm.SeedPick.Keys"), cols - 1, 2), l => tuiMid([tuiS(" " + l, farmTui.faint)], cols, e, false)) + [tuiBottom(cols, e, false)])).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+    }.background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55).pressOpacity(1).onTap { emit("farm", "noop", nil, nil) }.keyframes(opacity: [0, 1], y: [6, 0], duration: 0.12, curve: "easeOut", restart: f.seedPick)
+}
+
+func farmHoverSpans(f, pl, i, t) {
+    let stage = farmStageOf(pl, t)
+    let c = farmCrop(f, pl?.crop ?? "")
+    let cols = 28
+    let lines = [[tuiSB(pl == nil ? l10n("Farm.Card.Locked") : stage == "empty" ? l10n("Farm.Hover.Empty") : farmCropName(f, pl.crop), farmTui.ink)]]
+        + (pl != nil && farmMine(f) ? map(tuiWrap(farmSoilLine(f, pl, i), cols, 2), l => [tuiS(l, pl.soil == "red" ? farmTui.bad : farmTui.dim)]) : [])
+        + (pl != nil && pl.crop != nil ? [[tuiSB(stage == "withered" ? l10n("Farm.Card.Withered") : l10n("Farm.Stage." + stage), stage == "ripe" ? farmTui.amber : farmTui.dim)]] : [])
+        + (pl != nil && pl.crop != nil && stage != "withered" ? [tuiBarS(farmProgress(pl, t), 1, 18, stage == "ripe" ? farmTui.amber : farmTui.seed) + [tuiS(padStart(str(round(farmProgress(pl, t) * 100)) + "%", 6), farmTui.dim)], ] + map(tuiWrap(stage == "ripe" ? l10n("Farm.Card.Ready", str(pl.left ?? 0)) : l10n("Farm.Card.RipeIn", farmLeft((pl.ripeAt ?? t) - t), str(pl.left ?? 0)), cols, 2), l => [tuiS(l, farmTui.dim)]) + [] : [])
+        + (farmPlotHealth(pl, t) != nil && stage != "withered" ? [tuiBarS(farmPlotHealth(pl, t).hp, 1, 12, farmPlotHealth(pl, t).hp > 0.7 ? farmTui.seed : (farmPlotHealth(pl, t).hp > 0.4 ? farmTui.amber : farmTui.bad)) + [tuiS(padStart(str(round(farmPlotHealth(pl, t).hp * 100)) + "% hp", 8), farmTui.dim)]] + map(farmPlotHealth(pl, t).lines, l => [tuiSB(farmFitT(l[0], cols), l[1] == "bad" ? farmTui.bad : (l[1] == "warn" ? farmTui.amber : farmTui.dim))]) : [])
+        + (pl != nil && farmTroubles(pl) > 0 && stage != "withered" ? [(pl.dry ? [tuiSB("~ " + l10n("Farm.Hover.Dry") + "  ", farmTui.water)] : []) + ((pl.weeds ?? 0) > 0 ? [tuiSB("x " + l10n("Farm.Hover.Weeds", str(pl.weeds)) + "  ", farmTui.seed)] : []) + ((pl.bugs ?? 0) > 0 ? [tuiSB("ж " + l10n("Farm.Hover.Bugs", str(pl.bugs)), farmTui.bad)] : [])] : [])
+        + (pl == nil ? map(tuiWrap(farmMine(f) && i == count(farmShown(f)?.plots ?? []) ? l10n("Farm.Card.Buy", farmGrouped(farmPlotPrice(f, i)), str(farmPlotLevel(f, i))) : l10n(farmMine(f) ? "Farm.Hover.Locked" : "Farm.Hover.LockedVisit"), cols, 2), l => [tuiS(l, farmTui.dim)]) : map(range(count(tuiWrap(farmVerb(f, pl, t), cols - 4, 2))), j => [tuiSB(j == 0 ? padEnd(tuiToolMini[f.tool] ?? "[#]", 3) : "   ", farmTui.amber), tuiSB(" " + tuiWrap(farmVerb(f, pl, t), cols - 4, 2)[j], farmTui.amber)]))
+    return tuiBox(cols, "#" + str(i + 1), lines, farmTui.edge, false, "", "")
+}
+
+component FarmHover(f, pl, i, t, x, y) {
+    Text(spans: farmHoverSpans(f, pl, i, t)).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+        .offset(x: x, y: y).keyframes(opacity: [0, 1], y: [y + 4, y], duration: 0.14, restart: i)
+}
+
+component FarmBubble(f, id, t, at, pan, width, minY = 80) {
+    let info = farmBubbleInfo(f, id, t)
+    let cols = 28
+    let e = farmTui.edge
+    VStack(spacing: 0, alignment: .leading) {
+        Text(spans: tuiJoin([tuiTop(cols, farmFitT(info.title, cols - 6), e, false, "", "")] + map(tuiWrap(info.text, cols, 3), l => tuiMid([tuiS(l, farmTui.ink)], cols, e, false)) + map(info.need != "" ? tuiWrap(info.need, cols, 2) : [], l => tuiMid([tuiSB(l, farmTui.bad)], cols, e, false)))).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh)
+        if info.button != "" {
+            HStack(spacing: 0, alignment: .center) {
+                Text(farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(e).frame(width: 2 * farmTui.cw, alignment: .leading)
+                Text("[ " + info.button + " ]").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(info.need == "" || info.act != "expand" ? farmTui.inv : farmTui.ink).background(info.need == "" || info.act != "expand" ? farmTui.amber : farmTui.clear).hoverColor(info.need == "" || info.act != "expand" ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press).pressOpacity(1)
+                    .cursor("pointingHand").onTap { emit("farm", "bubbleAct", info.act, nil) }.id("farm-bubble-act")
+                Spacer()
+                Text(" " + farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(e)
+            }.frame(width: (cols + 4) * farmTui.cw)
+        }
+        Text(spans: tuiBottom(cols, e, false)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+    }.background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+        .offset(x: clamp(at[0] + pan[0] - 130, 8, width - 280), y: max(minY, at[1] + pan[1] - 190)).keyframes(opacity: [0, 1], scale: [0.96, 1], duration: 0.14, curve: "easeOut", restart: id)
+}
+
+func farmGuideSpans(f) {
+    let step = f.guideStep ?? 0
+    let cols = 38
+    let lines = reduce(range(3), [], (a, k) => a + map(range(count(tuiWrap(l10n("Farm.Guide." + str(k + 1)), cols - 4, 3))), j => [tuiSB(j > 0 ? "    " : (step > k ? "[x] " : "[" + str(k + 1) + "] "), step == k ? farmTui.amber : step > k ? farmTui.seed : farmTui.faint), tuiS(tuiWrap(l10n("Farm.Guide." + str(k + 1)), cols - 4, 3)[j], step == k ? farmTui.ink : farmTui.dim)]))
+    return tuiBox(cols, l10n("Farm.Guide.Title"), lines, farmTui.edge, false, l10n("Farm.Guide.Close") + " x", farmTui.ink)
+}
+
+component FarmGuide(f) {
+    Text(spans: farmGuideSpans(f)).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+}
+
+export func farmXpOf(me, levels) {
+    let lv = me?.level ?? 1
+    let exp = max(0, me?.exp ?? 0)
+    let base0 = levels[lv - 1] ?? 0
+    let base = base0 <= exp ? base0 : 0
+    let nx = me?.nextExp ?? (lv < count(levels) ? levels[lv] : -1)
+    return nx <= exp ? ["max": true, "cur": 1, "span": 1, "exp": exp] : ["max": false, "cur": exp - base, "span": max(1, nx - base), "exp": exp]
+}
+func farmXpNums(xp) = xp.max ? l10n("Farm.Panel.Max") + " " + farmGrouped(xp.exp) : farmGrouped(xp.cur) + "/" + farmGrouped(xp.span)
+func farmStatLines(f, me, mine, lv, xp, w, narrow) = [[tuiSB("[" + upper(substring(me?.name ?? "?", 0, 2)) + "] ", farmTui.seed), tuiSB(padEnd(farmFitT(me?.name ?? "", w - 12), w - 11), farmTui.ink), tuiSB(padStart(l10n("Farm.Lv", str(lv)), 6), farmTui.amber)], [tuiS("xp ", farmTui.faint)] + (narrow || w - 6 - count(farmXpNums(xp)) < 4 ? tuiBarS(xp.cur, xp.span, w - 5, xp.max ? farmTui.amber : farmTui.exp) : tuiBarS(xp.cur, xp.span, w - 6 - count(farmXpNums(xp)), xp.max ? farmTui.amber : farmTui.exp) + [tuiS(" " + farmXpNums(xp), farmTui.dim)])]
+func farmStatTag(f, mine, compact) = f.offline != "" ? (compact ? "OFF" : l10n("Farm.Practice")) : !mine ? join(filter([f.visit?.farm?.shielded == true ? l10n("Farm.Tag.Shielded") : "", f.visit?.farm?.resting == true || f.visit?.owner?.resting == true ? l10n("Farm.Tag.Resting") : ""], x => x != ""), " · ") : ""
+func farmHm(ms) = ceil(ms / 60000) >= 60 ? str(floor(ceil(ms / 60000) / 60)) + "h" + padStart(str(ceil(ms / 60000) % 60), 2, "0") : str(ceil(ms / 60000)) + "m"
+func farmDayNight(d, t) = farmPhase(d, t) >= d.nightFrom && farmPhase(d, t) < d.nightTo
+func farmDayMs(d, t) = max(60000, farmEdgeAt(d, t, farmDayNight(d, t) ? d.nightTo : d.nightFrom) - t)
+func farmDayLine(d, t, w) = d == nil ? "" : count(farmDayHint(d, t)) <= w ? farmDayHint(d, t) : count(l10n(farmDayNight(d, t) ? "Farm.Day.DayIn" : "Farm.Day.NightIn", farmHm(farmDayMs(d, t)))) <= w ? l10n(farmDayNight(d, t) ? "Farm.Day.DayIn" : "Farm.Day.NightIn", farmHm(farmDayMs(d, t))) : (farmDayNight(d, t) ? "-O- " : "-( ") + farmHm(farmDayMs(d, t))
+func farmSkyLine(wx, t, compact, w) {
+    let kind = l10n("Farm.Weather." + (wx.kind ?? "clear"))
+    let next = wx.next == nil || (wx.next.kind ?? "clear") == (wx.kind ?? "clear") ? "" : l10n("Farm.Weather." + (wx.next.kind ?? "clear"))
+    let full = next == "" || compact ? kind : kind + " → " + l10n("Farm.Weather.Next", next, farmLeft(max(60000, (wx.next?.at ?? t) - t)))
+    return count(full) <= w ? full : next != "" && !compact && count(kind + " → " + next) <= w ? kind + " → " + next : farmFitT(kind, w)
+}
+func farmChipTail(chip) = count(chip) > 4 && substring(chip, 3, 4) == " " ? substring(chip, 4, count(chip)) : chip
+func farmChipEnd(c, a, b) = endsWith(c, a) ? substring(c, 0, count(c) - count(a)) + b : c
+func farmChipShort(chip) = farmChipEnd(farmChipEnd(farmChipEnd(farmChipEnd(replace(replace(chip, " in ", " "), " через ", " "), " min", "m"), " h", "h"), " мин", "м"), " ч", "ч")
+func farmChipFit(chip, w) = count(chip) <= w ? chip : count(farmChipShort(chip)) <= w ? farmChipShort(chip) : count(farmChipTail(farmChipShort(chip))) <= w ? farmChipTail(farmChipShort(chip)) : farmFitT(farmChipTail(farmChipShort(chip)), w)
+func farmChipAfter(chip, phase) = phase != "" ? phase == "after" : startsWith(farmChipTail(chip), "after") || startsWith(farmChipTail(chip), "после")
+func farmWeatherLines(f, t, compact, w, chip, phase) {
+    let wx = farmWeatherOf(f, t)
+    let kind = wx.kind ?? "clear"
+    return chip != "" && !(farmChipAfter(chip, phase) && (kind == "rain" || kind == "storm")) ? [[tuiSB(farmChipFit(chip, w), farmChipAfter(chip, phase) ? farmTui.ink : farmTui.warn)], [tuiS(farmDayLine(wx.day, t, w), farmTui.dim)]] : [[tuiSB(tuiWeatherArt[kind] ?? "-O-", kind == "storm" ? farmTui.warn : kind == "rain" ? farmTui.water : farmTui.coin), tuiSB(" " + farmSkyLine(wx, t, compact, w - 4), farmTui.ink)], [tuiS(farmDayLine(wx.day, t, w), farmTui.dim)]]
+}
+func farmHudItems(f) = filter(["home", "board", "players", "quests", "build", "shop", "barn", "wardrobe", "forge", "inv", "market", "news", "share", "help"], k => (k != "forge" && k != "inv" || ftOn(f)) && (k != "market" || mkOn(f)) && (farmMine(f) ? k != "home" && k != "board" : !contains(["build", "wardrobe", "share", "forge", "inv"], k)))
+func farmMenuW(m, label, pad) = max(count(label), count(tuiMenuArt[m] ?? tuiIcons[m] ?? "?")) + pad
+func farmHudW1(width) = width < 760 ? 20 : (width >= 1250 ? 27 : 23)
+func farmHudW2(f) = max(10, count(farmGrouped(f.me?.coins ?? 0)) + 4)
+let farmMenuGroups = ["home": 0, "board": 0, "players": 1, "quests": 1, "build": 2, "shop": 2, "barn": 2, "wardrobe": 2, "forge": 2, "inv": 2, "market": 2, "top": 3, "news": 3, "share": 3, "help": 3]
+func farmMenuSeps(items) = map(range(count(items)), k => k > 0 && (farmMenuGroups[items[k][0]] ?? 0) != (farmMenuGroups[items[k - 1][0]] ?? 0))
+func farmMenuLw(items) = reduce(items, 4, (a, m) => max(a, count(m[1])))
+func farmDropRow(m, label, badge, on, lw) = [tuiSB(" " + tuiCenter(tuiMenuArt[m] ?? tuiIcons[m] ?? "?", 5) + "  ", tuiOnC(on, m == "home" ? farmTui.amber : farmTui.dim)), tuiSB(padEnd(label, lw), tuiOnC(on, farmTui.ink)), tuiSB(padStart(badge > 0 ? tuiBadge(badge) : "", 6) + " ", tuiOnC(on, farmTui.bad))]
+
+export func farmHudBottom(f, width, lead, trail) = 76
+func farmSideLabel(k, audio) = k == 0 ? "[+]" : k == 1 ? "[−]" : k == 2 ? "[↺]" : k == 3 ? "[↻]" : k == 4 ? "[⌂]" : k == 5 ? "[♫]" : (audio.sfx == false ? "◂ ×" : "◂))")
+func farmSideOff(k, audio) = (k == 5 && audio.music == false) || (k == 6 && audio.sfx == false)
+let farmSideIds = ["in", "out", "left", "right", "home", "music", "sfx"]
+let farmSideTips = ["ZoomIn", "ZoomOut", "RotateLeft", "RotateRight", "Recenter", "Music", "Sound"]
+
+component FarmMenu(f, menu, msel, badges) {
+    VStack(spacing: 0, alignment: .leading) {
+        Text(spans: tuiMenuJoin(menu, true, msel, badges)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+        HStack(spacing: 0, alignment: .top) {
+            for k in range(count(menu)) key menu[k][0] {
+                HStack(spacing: 0, alignment: .top) {
+                    Text(tuiCol(farmTk.v, 2)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+                    Text(spans: tuiMenuCellArt(menu[k][3], menu[k][0], menu[k][1], msel == k, menu[k][2])).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).frame(width: menu[k][2] * farmTui.cw, alignment: .leading).background(tuiOnBg(msel == k)).hoverColor(msel == k && tuiInv() ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press).pressOpacity(1)
+                        .cursor("pointingHand").tooltip(l10n("Farm.Tip." + menu[k][0])).id("farm-" + menu[k][0]).onTap { if menu[k][0] == "menu" { emit("farm", "menu", nil, nil) } else { emit("farm", "window", menu[k][0], nil) } }
+                }
+            }
+            Text(tuiCol(farmTk.v, 2)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+        }
+        Text(spans: tuiMenuJoin(menu, false, msel, [])).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+    }
+}
+
+component FarmMenuDrop(items, msel, badges, seps, lw) {
+    VStack(spacing: 0, alignment: .leading) {
+        Text(farmTk.tl + tuiRule(farmTk.h, lw + 15) + farmTk.tr).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+        for k in range(count(items)) key items[k][0] {
+            VStack(spacing: 0, alignment: .leading) {
+                if seps[k] {
+                    Text((farmTk.sel == "brk" ? "+" : "├") + tuiRule(farmTk.h, lw + 15) + (farmTk.sel == "brk" ? "+" : "┤")).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+                }
+                HStack(spacing: 0, alignment: .top) {
+                    Text(farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+                    Text(spans: farmDropRow(items[k][0], items[k][1], badges[k] ?? 0, k == msel, lw)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).frame(width: (lw + 15) * farmTui.cw, alignment: .leading).background(tuiOnBg(k == msel)).hoverColor(k == msel && tuiInv() ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press).pressOpacity(1)
+                        .cursor("pointingHand").tooltip(l10n("Farm.Tip." + items[k][0])).id(items[k][0] == "home" ? "farm-home" : "farm-open-" + items[k][0]).onTap { emit("farm", "menu", false, nil); emit("farm", items[k][0] == "home" ? "home" : "window", items[k][0], nil) }
+                    Text(farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+                }
+            }
+        }
+        Text(farmTk.bl + tuiRule(farmTk.h, lw + 15) + farmTk.br).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+    }.background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+}
+
+func farmHudCalm(f) = [...f, "sel": nil, "qty": nil, "qtyKey": nil, "pop": nil, "shake": nil, "seedSel": nil, "tab": nil, "mkt": nil, "inv": nil, "who": nil, "contacts": nil, "topBy": nil]
+func farmRowsCalm(f) = [...f, "sel": nil, "qty": nil, "qtyKey": nil, "pop": nil, "shake": nil, "seedSel": nil, "seedPick": nil, "hover": nil, "peek": nil, "bubble": nil, "menu": nil, "status": nil, "tone": nil, "statusAt": nil, "petSay": nil, "pos": nil, "n": nil, "gain": nil, "levelUpShown": nil, "guideStep": nil, "guideOff": nil, "zoom": nil, "zoomRaw": nil, "pan": nil, "panBase": nil, "walk": nil, "walking": nil, "walkSeq": nil, "route": nil, "mark": nil, "wp": nil, "queue": nil, "polling": nil, "syncedAt": nil]
+
+export component FarmScreen(p, f, now, width, height, top = 0, reduce = false, typed = "", lead = 0, trail = 0, contacts = [], proj = nil, eventChip = "", eventPhase = "", audio = [:]) {
+    let h = farmHudCalm(f)
+    let wf = farmRowsCalm(f.view == "players" && f.tab == "find" ? [...f, "contacts": contacts] : f)
+    let barTrail = (trail > 0 ? trail : 130) + 10
+    let compact = width < 900
+    let narrow = width < 760
+    let t = farmClock(h, floor(now / 60) * 60)
+    let farm = farmShown(h)
+    let me = h.me
+    let mine = farmMine(h)
+    let levels = h.catalog?.levels ?? [0, 100]
+    let lv = me?.level ?? 1
+    let xp = farmXpOf(me, levels)
+    let hovered = h.hover >= 0 ? farmPlot(farm, h.hover) : nil
+    let spot = proj != nil ? [proj.plots[max(0, h.hover)][0] - 40, proj.plots[max(0, h.hover)][1] + 30, 1] : farmPlotScreen(max(0, h.hover), width, height, h.zoom)
+    let pan = proj != nil ? [0, 0] : h.pan ?? [0, 0]
+    let seeds = sum(keys(me?.inventory?.seeds ?? [:]), k => me.inventory.seeds[k] ?? 0)
+    let cw = farmTui.cw
+    let maxc = max(16, floor((width - 90 - lead) / cw) - 4)
+    let menu = map(farmHudItems(h), k => [k, l10n("Farm.Button." + k)])
+    let msel = findIndex(menu, m => m[0] == h.view || (m[0] == "build" && h.build != nil))
+    let badges = map(menu, m => m[0] == "news" ? h.unread : (m[0] == "quests" ? farmQuestsLeft(h) : (m[0] == "players" ? count(h.friendsInfo?.incoming ?? []) : 0)))
+    let hudCols = floor((width - lead - 20 - (barTrail - 10)) / cw)
+    let w1 = farmHudW1(width)
+    let w2 = farmHudW2(h)
+    let mbw = farmMenuW("menu", l10n("Farm.Button.menu"), 2)
+    let topArt = h.rankExp != nil ? "#" + str(h.rankExp) : "#-"
+    let tbw = max(count(topArt), count(l10n("Farm.Button.top"))) + 2
+    let w3 = min(32, hudCols - (mbw + 2) - (tbw + 1) - (w1 + 3) - (w2 + 3) - 4)
+    let lw = farmMenuLw(menu)
+    let dropX = max(10 + lead, 10 + lead + ((w1 + 3) + (w2 + 3) + (w3 >= 12 ? w3 + 3 : 0) + tbw + 1 + mbw + 2 - (lw + 17)) * cw)
+    let tag = farmStatTag(h, mine, compact)
+    let tools = ["fert", "shovel", "seed", "water", "weed", "spray", "hand"]
+    let ti = indexOf(tools, h.tool)
+    let tavail = floor((width - lead - 96) / cw) - 1
+    let tw = clamp(reduce(tools, 0, (a, x) => max(a, count(l10n("Farm.ToolName." + x)))) + 2, 6, max(6, floor(tavail / 7) - 1))
+    let seedTail = " " + str(farmSeeds(h, h.seed)) + farmTk.drop
+    let pw = clamp(count(farmCropName(h, h.seed)) + count(seedTail) + 2, tw, max(tw, min(tw + 6, tavail - 6 * (tw + 1) - 2)))
+    let tws = map(range(7), k => k == 2 ? pw : tw)
+    let seedSub = farmFitT(farmCropName(h, h.seed), pw - count(seedTail)) + seedTail
+    let tags = map(tools, x => forgeTagSpans(h, x))
+    let gone = map(tools, x => x != "fert" && ftEmpty(h, x))
+    let fertN = (h.me?.inventory?.items ?? [:]).fertilizer ?? 0
+    let subs = map(range(7), k => k == 0 ? [tuiSB(fertN > 0 ? "x" + str(fertN) : "¥" + farmGrouped(farmItemOf(h, "fertilizer")?.price ?? 30), farmTui.seed)] : k != 2 ? tags[k] : (count(tags[2]) > 0 && tuiLen(tags[2]) + 1 + count(seedSub) <= pw ? tags[2] + [tuiS(farmTk.h, farmTui.edge), tuiSB(seedSub, farmTui.seed)] : [tuiSB(seedSub, farmTui.seed)]))
+    let hintLines = tuiNote(farmHint(h, farmClock(h, floor(now / 10) * 10)), farmTui.ink, maxc, "? ", "")
+    let statusLines = tuiNote(h.status, h.tone == "err" ? farmTui.bad : h.tone == "warn" ? farmTui.warn : h.tone == "fg" ? farmTui.ink : farmTui.dim, maxc, "> ", "")
+    let sugLines = map(farmSuggest(h, typed), sg => [tuiSB(padEnd(sg[0], 18), farmTui.amber), tuiS(farmFitT(sg[1], maxc - 18), farmTui.dim)]) + [[tuiS(l10n("Farm.Cmd.Tab"), farmTui.faint)]]
+    ZStack(alignment: .topLeading) {
+        if h.menu == true || contains(farmWindows, h.view) || h.seedPick == true || h.hover >= 0 && h.tool == "cursor" && proj == nil || h.bubble != nil && h.walking != true {
+            Rectangle().fill("#00000001").frame(width: max(1, width), height: max(1, height)).pressOpacity(1).onTap { emit("farm", "outside", nil, nil) }.id("farm-outside")
+        }
+        if h.bubble != nil && h.walking != true && me != nil {
+            FarmBubble(minY: 80, f: h, id: h.bubble, t: t, at: proj != nil ? (startsWith(h.bubble, "plot") ? proj.plots[parseInt(substring(h.bubble, 4, count(h.bubble))) ?? 0] : proj.spots[h.bubble]) ?? [width / 2, height / 2] : farmStageScreen(farmSpotAt(h.bubble)[0], farmSpotAt(h.bubble)[1], width, height, h.zoom), pan: pan, width: width).onScroll { }
+        }
+        VStack(spacing: 8, alignment: .leading) {
+            HStack(spacing: 0, alignment: .top) {
+                HStack(spacing: 0, alignment: .top) {
+                    Text(spans: tag == "" ? tuiPiece(true, farmStatLines(h, me, mine, lv, xp, w1, narrow), w1, "") : tuiPieceTag(true, farmStatLines(h, me, mine, lv, xp, w1, narrow), w1, tag, h.offline != "" ? farmTui.warn : farmTui.mate)).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).frame(width: (w1 + 3) * cw, alignment: .leading).tooltip(h.offline != "" ? h.offline + (h.offlineWhy != nil ? " · " + h.offlineWhy : "") : l10n("Farm.Tip.Exp"))
+                    Text(spans: tuiPiece(false, [[tuiSB("($)", farmTui.coin), tuiSB(padStart(farmGrouped(me?.coins ?? 0), w2 - 3), farmTui.coin)], [tuiSB(".:.", farmTui.seed), tuiSB(padStart(str(seeds), w2 - 3), farmTui.seed)]], w2, "")).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).frame(width: (w2 + 3) * cw, alignment: .leading).tooltip(l10n("Farm.Tip.Coins"))
+                    if w3 >= 12 {
+                        Text(spans: tuiPiece(false, farmWeatherLines(h, t, false, w3, eventChip, eventPhase), w3, "")).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).frame(width: (w3 + 3) * cw, alignment: .leading).tooltip(l10n("Farm.Weather.Tip." + (farmWeatherOf(h, t).kind ?? "clear")))
+                    }
+                    FarmMenu(f: h, menu: [["top", l10n("Farm.Button.top"), tbw, topArt], ["menu", l10n("Farm.Button.menu"), mbw, nil]], msel: h.menu == true ? 1 : (h.view == "top" ? 0 : -1), badges: [0, sum(badges, b => b ?? 0)])
+                }.background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55).onScroll { }
+                if h.gain != nil && (h.gain.exp != 0 || h.gain.coins != 0) && t - (h.gain.shown ?? 0) < 62200 {
+                    Text((h.gain.exp != 0 ? "+" + str(h.gain.exp) + "xp " : "") + (h.gain.coins != 0 ? (h.gain.coins > 0 ? "+¥" : "-¥") + str(abs(h.gain.coins)) : "")).font(size: farmTui.size, weight: .heavy).monospaced().color(farmTui.coin).padding(leading: 8, top: 16).opacity(0)
+                        .keyframes(y: [4, -10], opacity: [1, 1, 0], times: [0, 0.7, 1], duration: 1.8, curve: "easeOut", restart: h.gain.id)
+                }
+                Spacer()
+            }.padding(trailing: barTrail - 10)
+            if (h.guideStep ?? 0) < 3 && !h.guideOff && me != nil && (h.demo || (me?.stats?.harvested ?? 0) < 3) {
+                HStack(spacing: 0) {
+                    Spacer()
+                    FarmGuide(f: h).pressOpacity(1).cursor("pointingHand").onTap { emit("farm", "guide", "close", nil) }
+                }
+            }
+            Spacer()
+            VStack(spacing: 6, alignment: .leading) {
+                if count(farmSuggest(h, typed)) > 0 {
+                    Text(spans: tuiBox(tuiCols(sugLines, maxc), "", sugLines, farmTui.edge, false, "", "")).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+                }
+                if h.status != "" && h.status != l10n("Farm.Loading") && t - (h.statusAt ?? t) < 66200 {
+                    Text(spans: tuiBox(tuiCols(statusLines, maxc), "", statusLines, farmTui.edge, false, "", "")).font(size: farmTui.size, weight: .semibold).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55)
+                        .keyframes(opacity: [0, 1, 1, 0], y: [8, 0, 0, 0], times: [0, 0.06, 0.85, 1], duration: 6, curve: "easeOut", restart: h.status)
+                }
+                if h.build == nil {
+                Text(spans: tuiBox(tuiCols(hintLines, maxc), "", hintLines, farmTui.edge, false, "", "")).font(size: farmTui.size, weight: .semibold).monospaced().lineHeight(points: farmTui.lh).background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55).id("farm-hint")
+                }
+                if h.seedPick == true && h.build == nil {
+                    HStack(spacing: 0) { Rectangle().fill("#00000000").frame(width: 2 * tw * cw, height: 1); FarmSeedPick(f: f, list: farmOwnedSeeds(f)).onScroll { } }.id("farm-seedpick")
+                }
+                HStack(spacing: 10, alignment: .bottom) {
+                    if h.build == nil {
+                    VStack(spacing: 0, alignment: .leading) {
+                        Text(spans: tuiTrayEdge(tws, ti, true, subs)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+                        HStack(spacing: 0, alignment: .top) {
+                            for k in range(7) key tools[k] {
+                                HStack(spacing: 0, alignment: .top) {
+                                    Text(tuiCol(farmTk.v, 3)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(tuiEdgeC(ti == k || ti == k - 1))
+                                    Text(spans: tuiToolCell(gone[k] ? "empty" : tools[k], farmFitT(l10n("Farm.ToolName." + tools[k]), tws[k] - (farmTk.sel == "brk" ? 2 : 0)), ti == k, tws[k])).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).frame(width: tws[k] * cw, alignment: .leading).background(tuiOnBg(ti == k)).hoverColor(ti == k && tuiInv() ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press).pressOpacity(1).opacity(gone[k] ? 0.5 : 1)
+                                        .cursor("pointingHand").tooltip(gone[k] ? l10n("Farm.Forge.Empty") : l10n("Farm.Tip.Tool." + tools[k]) + ftPaceTip(h, tools[k])).id("farm-tool-" + tools[k]).onTap { emit("farm", gone[k] ? "forgeShop" : "tool", tools[k], nil) }
+                                }
+                            }
+                            Text(tuiCol(farmTk.v, 3)).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(tuiEdgeC(ti == 6))
+                        }
+                        Text(spans: tuiTrayEdge(tws, ti, false, [])).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+                    }.background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55).onScroll { }
+                    }
+                    Spacer()
+                }
+            }
+        }.padding(leading: 10 + lead, trailing: 10, top: 8, bottom: 8).frame(width: max(1, width), height: max(1, height), alignment: .topLeading)
+        if h.build == nil || width >= 900 {
+            VStack(spacing: 0, alignment: .leading) {
+                Spacer()
+                HStack(spacing: 0, alignment: .bottom) {
+                    Spacer()
+                    VStack(spacing: 0, alignment: .leading) {
+                        Text(farmTk.tl + tuiRule(farmTk.h, 5) + farmTk.tr).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+                        for k in range(7) key farmSideIds[k] {
+                            VStack(spacing: 0, alignment: .leading) {
+                                if k > 0 {
+                                    Text((farmTk.sel == "brk" ? "+" : "├") + tuiRule(farmTk.h, 5) + (farmTk.sel == "brk" ? "+" : "┤")).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+                                }
+                                HStack(spacing: 0, alignment: .top) {
+                                    Text(farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+                                    Text(spans: [tuiSB(" " + farmSideLabel(k, audio) + " ", farmSideOff(k, audio) ? farmTui.faint : farmTui.amber)]).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).frame(width: 5 * farmTui.cw, alignment: .leading).hoverColor(farmTui.hover).pressColor(farmTui.press).pressOpacity(1)
+                                        .cursor("pointingHand").tooltip(l10n("Farm.Tip." + farmSideTips[k])).id("farm-side-" + farmSideIds[k]).onTap { if k < 2 { emit("farm", "zoom", k == 0 ? 0.15 : -0.13, nil) } else if k < 4 { emit("cam3", "rot", k == 2 ? -30 : 30, true) } else if k == 4 { emit("farm", "recenter", nil, nil) } else { emit("farmAudioToggle", k == 5 ? "music" : "sfx") } }
+                                    Text(farmTk.v).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+                                }
+                            }
+                        }
+                        Text(farmTk.bl + tuiRule(farmTk.h, 5) + farmTk.br).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(farmTui.edge)
+                    }.background(farmTui.bg).shadow(color: "#000000", radius: 0, x: 4, y: 4, opacity: 0.55).onScroll { }
+                }
+            }.padding(trailing: 10, bottom: 8).frame(width: max(1, width), height: max(1, height), alignment: .topLeading)
+        }
+        if h.hover >= 0 && me != nil {
+            FarmHover(f: h, pl: hovered, i: h.hover, t: farmClock(h, now), x: clamp(spot[0] + pan[0] + 70 * spot[2], 8, width - 268), y: clamp(spot[1] + pan[1] - 120 * spot[2], 80, max(80, height - 310)))
+        }
+        if contains(farmWindows, h.view) {
+            HStack(spacing: 0) {
+                Spacer()
+                if h.view == "forge" {
+                    ForgeWindow(f: f, width: width).onScroll { }
+                } else if h.view == "inv" {
+                    InvWindow(f: f, width: width).onScroll { }
+                } else {
+                FarmWindow(p: p, f: f, rf: wf, t: t, width: width, avail: height - 72 - (width - 12 - floor(min(480, width - 40) / cw) * cw < lead + 20 + (6 * (tw + 1) + pw + 2) * cw ? 150 + (h.status != "" ? 45 : 0) : 95))
+                }
+            }.padding(trailing: 12, top: 72).frame(width: max(1, width), alignment: .topLeading)
+        }
+        if h.menu == true && me != nil {
+            VStack(spacing: 0, alignment: .leading) {
+                FarmMenuDrop(items: menu, msel: msel, badges: badges, seps: farmMenuSeps(menu), lw: lw)
+            }.onScroll { }.padding(leading: dropX, top: 72).keyframes(opacity: [0, 1], y: [-6, 0], duration: 0.12, curve: "easeOut")
+        }
+        if h.me == nil {
+            VStack(spacing: 6, alignment: .center) {
+                Text(join(farmLogo, "\n")).font(size: 11, weight: .bold).monospaced().lineHeight(points: 12).color(farmTui.amber)
+                    .keyframes(opacity: [0.4, 1, 0.4], duration: 1.6, repeat: !reduce)
+                Text("> " + (h.offline != "" ? h.offline : l10n("Farm.Loading"))).font(size: farmTui.size).monospaced().color(farmTui.dim)
+            }.frame(width: max(1, width), height: max(1, height)).background("#06090ED9")
+        }
+        if t - (h.levelUpShown ?? 0) < 62600 || ((farm?.fireworksUntil ?? 0) > t && !reduce) {
+            ZStack(alignment: .center) {
+                for k in range(24) key k {
+                    Text(["*", "+", ".", "o", "'", "x"][k % 6]).font(size: 18, weight: .heavy).monospaced().color(k % 3 == 0 ? farmTui.amber : k % 3 == 1 ? farmTui.exp : farmTui.seed).opacity(0)
+                        .keyframes(x: [0, cos(k * 0.2618) * (120 + k % 4 * 40)], y: [0, sin(k * 0.2618) * (80 + k % 4 * 30) + 30], opacity: [1, 1, 0], scale: [0.4, 1.4, 0.8], times: [0, 0.6, 1], duration: 1.4, delay: floor(k / 8) * 0.25, repeat: (farm?.fireworksUntil ?? 0) > t && !reduce, curve: "easeOut", restart: h.levelUps)
+                }
+                if t - (h.levelUpShown ?? 0) < 62600 {
+                Text(spans: tuiBox(count(l10n("Farm.LevelUpBig", str(me?.level ?? 1))), "", [[tuiSB(l10n("Farm.LevelUpBig", str(me?.level ?? 1)), farmTui.amber)]], farmTui.edgeOn, true, "", "")).font(size: 20, weight: .medium).monospaced().lineHeight(points: 23).background(farmTui.bg).opacity(0)
+                    .keyframes(scale: [0.3, 1.3, 1, 1], opacity: [0, 1, 1, 0], times: [0, 0.2, 0.8, 1], duration: 2.2, curve: "easeOut", restart: h.levelUps)
+                }
+            }.frame(width: max(1, width), height: max(1, height))
+        }
+    }.frame(width: max(1, width), height: max(1, height), alignment: .topLeading)
+}

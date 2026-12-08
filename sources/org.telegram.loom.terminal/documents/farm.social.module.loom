@@ -1,0 +1,59 @@
+import "./farm.core.module.loom"
+
+func farmSRow(key, text, c, act, a, perk, locked) = ["key": key, "text": text, "c": c, "act": act, "a": a, "perk": perk, "locked": locked]
+export let farmPeopleTabs = ["friends", "requests", "find", "all"]
+
+func farmSocialLine(c, t, tail) = farmFit(farmHandle(c), 18) + " " + padEnd("Lv " + str(c.level ?? 1), 6) + (c.ripe == true ? "ripe  " : "      ") + (c.resting == true ? "zZ " : "   ") + tail
+export func farmUserId(peerId) = last(split(peerId ?? "", ":")) ?? ""
+func farmHit(w, c) = contains(w?.hashes ?? [], substring(sha256((w?.salt ?? "") + ":" + farmUserId(c.peerId)), 0, w?.length ?? 10))
+func farmPlays(f, c) = f.who != nil && farmHit(f.who, c)
+export func farmAutoDue(f, r, state, grants) = state == 0 && r?.friendsAuto == true && contains(grants, "chats.read") && f.polling != true && !f.demo
+export func farmAutoIn(w, s, peers) = ["op": "auto", "session": s, "ids": slice(filter(unique(map(filter(peers, c => c.peer?.kind == "user" && farmHit(w, c)), c => parseInt(farmUserId(c.peerId)))), x => x != nil), 0, 200)]
+export func farmAutoDone(f, w, r) {
+    let n = r?.result?.friends ?? 0
+    let one = first(r?.friends ?? [], c => c.id == first(r?.events ?? [], e => e.kind == "contactFriend")?.actor)
+    let g = [...f, "who": w, "friends": r, "friendsInfo": [...(f.friendsInfo ?? [:]), "count": count(r?.friends ?? []), "incoming": r?.incoming ?? []]]
+    return ["farm": n > 0 ? [...g, "status": n == 1 && one != nil ? l10n("Farm.Friends.AutoOne", farmHandle(one)) : l10n("Farm.Friends.AutoMany", str(n)), "tone": "fg"] : g, "fx": n > 0 ? [["kind": "sound", "name": "radar-blip", "volume": 0.3, "pan": 0, "pitch": 1.5]] : []]
+}
+func farmKnown(f, uid) = any((f.friends?.friends ?? []) + (f.friends?.outgoing ?? []), x => str(x.id) == uid)
+export func farmContacts(f) = slice(filter(f.contacts ?? [], c => !farmKnown(f, farmUserId(c.peerId))), 0, 40)
+
+export func farmSocialRows(f, t) {
+    let tab = f.tab ?? "friends"
+    let ref = f.referral
+    let playing = filter(farmContacts(f), c => farmPlays(f, c))
+    let others = slice(filter(farmContacts(f), c => !farmPlays(f, c)), 0, 8)
+    return tab == "friends" ? map(f.friends?.friends ?? [], c => [...farmSRow(str(c.id), farmSocialLine(c, t, farmAgo(t - (c.lastSeen ?? t))), c.ripe == true ? "#F4EEE0" : "#BCAE98", "visit", str(c.id), "", false), "btns": [["Farm.Friends.Visit", "visit", str(c.id)], ["Farm.Friends.Remove", "social", "remove:" + str(c.id)]]]) :
+        tab == "requests" ? map(f.friends?.incoming ?? f.friendsInfo?.incoming ?? [], c => [...farmSRow("in" + str(c.id), farmSocialLine(c, t, l10n("Farm.Friends.Wants")), "#F4EEE0", "social", "accept:" + str(c.id), "", false), "btns": [["Farm.Friends.Accept", "social", "accept:" + str(c.id)], ["Farm.Friends.Decline", "social", "decline:" + str(c.id)]]]) + map(f.friends?.outgoing ?? [], c => farmSRow("out" + str(c.id), farmSocialLine(c, t, l10n("Farm.Friends.Sent")), "#BCAE98", "", nil, "", false)) :
+        tab == "find" ? [[...farmSRow("ref", l10n("Farm.Friends.Referral", str(ref?.qualified ?? 0), str(ref?.next?.at ?? 3), ref?.next?.item ?? "", str(ref?.reward?.coins ?? 0)), "#F2C46A", "", nil, l10n("Farm.Friends.RefNeeds", str(ref?.needs?.level ?? 5), str(ref?.needs?.activeDays ?? 3)), false)]] + map(playing, c => [...farmSRow("p" + c.peerId, farmFit(c.title ?? "?", 24) + " " + l10n("Farm.Friends.Plays"), "#8CD07A", "social", "add:" + farmUserId(c.peerId), "", false), "btns": [["Farm.Friends.Add", "social", "add:" + farmUserId(c.peerId)]]]) + [farmSRow("byname", l10n("Farm.Friends.ByName"), "#BCAE98", "", nil, "", false)] + map(others, c => [...farmSRow("i" + c.peerId, farmFit(c.title ?? "?", 24) + " " + l10n("Farm.Friends.NotYet"), "#BCAE98", "social", "invite:" + c.peerId, "", false), "btns": [["Farm.Friends.Invite", "social", "invite:" + c.peerId]]]) :
+        map(range(count(f.players)), k => farmSRow(str(f.players[k].id), farmSocialLine(f.players[k], t, farmAgo(t - (f.players[k].lastSeen ?? t))), f.players[k].ripe ? "#F4EEE0" : "#BCAE98", "visit", f.players[k].id, "", false))
+}
+
+export func farmSocial(f, a, now) {
+    let op = split(a ?? "", ":")[0]
+    let arg = substring(a ?? "", count(op) + 1, count(a ?? ""))
+    return op == "tab" ? ["farm": [...f, "tab": arg, "sel": 0], "fx": arg == "find" && f.who == nil ? [["kind": "call", "name": "who", "input": [:]]] : []] :
+        op == "invite" ? ["farm": f, "fx": [["kind": "invite", "peer": arg, "text": l10n("Farm.Friends.InviteText", f.referral?.link ?? "https://t.me/terminal_farm_game")]]] :
+        op == "add" && !startsWith(arg, "@") ? ["farm": [...f, "status": l10n("Farm.Friends.Adding"), "tone": "dim"], "fx": [["kind": "call", "name": "friends", "input": ["op": "add", "id": parseInt(arg) ?? arg]], ["kind": "haptic", "tap": "alignment"]]] :
+        op == "add" ? ["farm": [...f, "status": l10n("Farm.Friends.Adding"), "tone": "dim"], "fx": [["kind": "call", "name": "friends", "input": ["op": "add", "username": substring(arg, 1, count(arg))]]]] :
+        contains(["accept", "decline", "remove", "block"], op) ? ["farm": f, "fx": [["kind": "call", "name": "friends", "input": ["op": op, "id": parseInt(arg) ?? arg]]] + (op == "accept" ? [["kind": "haptic", "tap": "alignment"]] : [])] :
+        ["farm": f, "fx": []]
+}
+
+export func farmSocialReply(f, name, r) = name == "who" ? [...f, "who": r] : [...f, "friends": r, "friendsInfo": [...(f.friendsInfo ?? [:]), "count": count(r.friends ?? []), "incoming": r.incoming ?? []], "status": r.result?.text ?? f.status]
+
+export func farmQuestRows(f) {
+    let q = f.me?.quests
+    let d = f.me?.daily
+    return [farmSRow("streak", l10n("Farm.Quests.Streak", str(d?.streak ?? 0), str(d?.bestStreak ?? 0), str(d?.next?.coins ?? 0)), "#F2C46A", "", nil, "", false)] + map(q?.list ?? [], x => farmSRow(x.id, (x.done ? "[x] " : "[ ] ") + farmFit(x.text ?? x.kind, 27) + " " + farmHashBar(x.progress ?? 0, max(1, x.target ?? 1), 8) + " " + str(min(x.progress ?? 0, x.target ?? 0)) + "/" + str(x.target ?? 0) + "  +¥" + str(x.coins ?? 0), x.done ? "#8CD07A" : "#F4EEE0", "", nil, "", false)) + [farmSRow("bonus", l10n(q?.bonusPaid == true ? "Farm.Quests.BonusPaid" : "Farm.Quests.Bonus"), q?.bonusPaid == true ? "#8CD07A" : "#BCAE98", "", nil, "", false)] + farmAchRows(f)
+}
+export func farmQuestsLeft(f) = count(filter(f.me?.quests?.list ?? [], x => !x.done))
+export func farmSoilLine(f, pl, i) {
+    let soils = f.catalog?.soils ?? []
+    let k = max(0, findIndex(soils, s => s.id == (pl.soil ?? "plain")))
+    let nx = soils[k + 1]
+    return l10n("Farm.Soil." + (pl.soil ?? "plain")) + (nx == nil ? "" : " · " + l10n("Farm.Soil.Next", l10n("Farm.Soil." + nx.id), str(nx.level), str(nx.price), str(i + 1)))
+}
+func farmHashBar(n, total, w) = "[" + padEnd(padEnd("", clamp(round(n * w / max(1, total)), 0, w), "#"), w, "-") + "]"
+func farmStars(n) = padEnd(padEnd("", n, "*"), 3, "·")
+export func farmAchRows(f) = map(slice(sortBy(f.me?.achievements ?? [], a => 0 - (a.value ?? 0) / max(1, a.next ?? 1)), 0, 4), a => farmSRow("a" + a.id, farmStars(a.tier ?? 0) + " " + farmFit(l10n("Farm.Ach." + a.id), 16) + " " + str(a.value ?? 0) + (a.next != nil ? "/" + str(a.next) : ""), (a.tier ?? 0) > 0 ? "#F2C46A" : "#BCAE98", "", nil, "", false))

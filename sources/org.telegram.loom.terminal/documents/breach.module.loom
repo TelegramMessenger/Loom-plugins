@@ -1,0 +1,432 @@
+let breachInnerDots = [[-0.526, 0.851, 0, 0], [0.526, 0.851, 0, 0], [-0.526, -0.851, 0, 0], [0.526, -0.851, 0, 0], [0, -0.526, 0.851, 0], [0, 0.526, 0.851, 0], [0, -0.526, -0.851, 0], [0, 0.526, -0.851, 0], [0.851, 0, -0.526, 0], [0.851, 0, 0.526, 0], [-0.851, 0, -0.526, 0], [-0.851, 0, 0.526, 0], [0, 1, 0, 1], [-0.309, 0.809, 0.5, 1], [-0.309, 0.809, -0.5, 1], [-0.809, 0.5, -0.309, 1], [-0.809, 0.5, 0.309, 1], [0.309, 0.809, 0.5, 1], [0.309, 0.809, -0.5, 1], [0.809, 0.5, -0.309, 1], [0.809, 0.5, 0.309, 1], [0, -1, 0, 1], [-0.309, -0.809, 0.5, 1], [-0.309, -0.809, -0.5, 1], [-0.809, -0.5, -0.309, 1], [-0.809, -0.5, 0.309, 1], [0.309, -0.809, 0.5, 1], [0.309, -0.809, -0.5, 1], [0.809, -0.5, -0.309, 1], [0.809, -0.5, 0.309, 1], [0, 0, 1, 1], [0.5, -0.309, 0.809, 1], [-0.5, -0.309, 0.809, 1], [0.5, 0.309, 0.809, 1], [-0.5, 0.309, 0.809, 1], [0, 0, -1, 1], [0.5, -0.309, -0.809, 1], [-0.5, -0.309, -0.809, 1], [0.5, 0.309, -0.809, 1], [-0.5, 0.309, -0.809, 1], [1, 0, 0, 1], [-1, 0, 0, 1]]
+let breachShellDots = [[-0.526, 0.851, 0, 0], [0.526, 0.851, 0, 0], [-0.526, -0.851, 0, 0], [0.526, -0.851, 0, 0], [0, -0.526, 0.851, 0], [0, 0.526, 0.851, 0], [0, -0.526, -0.851, 0], [0, 0.526, -0.851, 0], [0.851, 0, -0.526, 0], [0.851, 0, 0.526, 0], [-0.851, 0, -0.526, 0], [-0.851, 0, 0.526, 0], [-0.809, 0.5, 0.309, 0], [-0.5, 0.309, 0.809, 0], [-0.309, 0.809, 0.5, 0], [0.309, 0.809, 0.5, 0], [0, 1, 0, 0], [0.309, 0.809, -0.5, 0], [-0.309, 0.809, -0.5, 0], [-0.5, 0.309, -0.809, 0], [-0.809, 0.5, -0.309, 0], [-1, 0, 0, 0], [0.5, 0.309, 0.809, 0], [0.809, 0.5, 0.309, 0], [-0.5, -0.309, 0.809, 0], [0, 0, 1, 0], [-0.809, -0.5, -0.309, 0], [-0.809, -0.5, 0.309, 0], [0, 0, -1, 0], [-0.5, -0.309, -0.809, 0], [0.809, 0.5, -0.309, 0], [0.5, 0.309, -0.809, 0], [0.809, -0.5, 0.309, 0], [0.5, -0.309, 0.809, 0], [0.309, -0.809, 0.5, 0], [-0.309, -0.809, 0.5, 0], [0, -1, 0, 0], [-0.309, -0.809, -0.5, 0], [0.309, -0.809, -0.5, 0], [0.5, -0.309, -0.809, 0], [0.809, -0.5, -0.309, 0], [1, 0, 0, 0], [-0.694, 0.702, 0.161, 1], [-0.434, 0.863, 0.26, 1], [-0.273, 0.962, 0, 1], [-0.434, 0.863, -0.26, 1], [-0.694, 0.702, -0.161, 1], [0.434, 0.863, 0.26, 1], [0.273, 0.962, 0, 1], [0.434, 0.863, -0.26, 1], [0.694, 0.702, 0.161, 1], [0.694, 0.702, -0.161, 1], [-0.694, -0.702, -0.161, 1], [-0.694, -0.702, 0.161, 1], [-0.434, -0.863, 0.26, 1], [-0.273, -0.962, 0, 1], [-0.434, -0.863, -0.26, 1], [0.694, -0.702, 0.161, 1], [0.434, -0.863, 0.26, 1], [0.273, -0.962, 0, 1], [0.434, -0.863, -0.26, 1], [0.694, -0.702, -0.161, 1], [-0.26, -0.434, 0.863, 1], [0, -0.273, 0.962, 1], [0.26, -0.434, 0.863, 1], [0.161, -0.694, 0.702, 1], [-0.161, -0.694, 0.702, 1], [-0.26, 0.434, 0.863, 1], [-0.161, 0.694, 0.702, 1], [0.161, 0.694, 0.702, 1], [0.26, 0.434, 0.863, 1], [0, 0.273, 0.962, 1], [0, -0.273, -0.962, 1], [-0.26, -0.434, -0.863, 1], [-0.161, -0.694, -0.702, 1], [0.161, -0.694, -0.702, 1], [0.26, -0.434, -0.863, 1], [0.161, 0.694, -0.702, 1], [-0.161, 0.694, -0.702, 1], [-0.26, 0.434, -0.863, 1], [0, 0.273, -0.962, 1], [0.26, 0.434, -0.863, 1], [0.863, 0.26, -0.434, 1], [0.702, 0.161, -0.694, 1], [0.702, -0.161, -0.694, 1], [0.863, -0.26, -0.434, 1], [0.962, 0, -0.273, 1], [0.702, 0.161, 0.694, 1], [0.863, 0.26, 0.434, 1], [0.863, -0.26, 0.434, 1], [0.702, -0.161, 0.694, 1], [0.962, 0, 0.273, 1], [-0.702, 0.161, -0.694, 1], [-0.863, 0.26, -0.434, 1], [-0.962, 0, -0.273, 1], [-0.863, -0.26, -0.434, 1], [-0.702, -0.161, -0.694, 1], [-0.863, 0.26, 0.434, 1], [-0.702, 0.161, 0.694, 1], [-0.962, 0, 0.273, 1], [-0.702, -0.161, 0.694, 1], [-0.863, -0.26, 0.434, 1], [-0.688, 0.425, 0.588, 1], [-0.588, 0.688, 0.425, 1], [-0.851, 0.526, 0, 1], [-0.951, 0.263, 0.162, 1], [-0.425, 0.588, 0.688, 1], [-0.526, 0, 0.851, 1], [-0.263, 0.162, 0.951, 1], [0, 0.851, 0.526, 1], [-0.162, 0.951, 0.263, 1], [0.162, 0.951, 0.263, 1], [0.425, 0.588, 0.688, 1], [0.588, 0.688, 0.425, 1], [0.162, 0.951, -0.263, 1], [-0.162, 0.951, -0.263, 1], [0, 0.851, -0.526, 1], [0.588, 0.688, -0.425, 1], [0.425, 0.588, -0.688, 1], [-0.425, 0.588, -0.688, 1], [-0.588, 0.688, -0.425, 1], [-0.688, 0.425, -0.588, 1], [-0.263, 0.162, -0.951, 1], [-0.526, 0, -0.851, 1], [-0.951, 0.263, -0.162, 1], [-0.951, -0.263, -0.162, 1], [-0.951, -0.263, 0.162, 1], [0.688, 0.425, 0.588, 1], [0.263, 0.162, 0.951, 1], [0.526, 0, 0.851, 1], [0.851, 0.526, 0, 1], [0.951, 0.263, 0.162, 1], [-0.263, -0.162, 0.951, 1], [-0.688, -0.425, 0.588, 1], [-0.425, -0.588, 0.688, 1], [0.263, -0.162, 0.951, 1], [-0.851, -0.526, 0, 1], [-0.688, -0.425, -0.588, 1], [-0.588, -0.688, -0.425, 1], [-0.588, -0.688, 0.425, 1], [-0.263, -0.162, -0.951, 1], [0.263, 0.162, -0.951, 1], [0.263, -0.162, -0.951, 1], [-0.425, -0.588, -0.688, 1], [0.688, 0.425, -0.588, 1], [0.951, 0.263, -0.162, 1], [0.526, 0, -0.851, 1], [0.688, -0.425, 0.588, 1], [0.588, -0.688, 0.425, 1], [0.851, -0.526, 0, 1], [0.951, -0.263, 0.162, 1], [0.425, -0.588, 0.688, 1], [0, -0.851, 0.526, 1], [0.162, -0.951, 0.263, 1], [-0.162, -0.951, 0.263, 1], [-0.162, -0.951, -0.263, 1], [0.162, -0.951, -0.263, 1], [0, -0.851, -0.526, 1], [0.425, -0.588, -0.688, 1], [0.588, -0.688, -0.425, 1], [0.688, -0.425, -0.588, 1], [0.951, -0.263, -0.162, 1]]
+let breachGrantedArt = [" ██   ███  ███ ████  ███  ███     ███ ███   ██  █   █ █████ ████ ███ ", "█  █ █    █    █    █    █       █    █  █ █  █ ██  █   █   █    █  █", "████ █    █    ███   ██   ██     █ ██ ███  ████ █ █ █   █   ███  █  █", "█  █ █    █    █       █    █    █  █ █ █  █  █ █  ██   █   █    █  █", "█  █  ███  ███ ████ ███  ███      ███ █  █ █  █ █   █   █   ████ ███ "]
+let breachTracedArt = ["█████ ███   ██   ███ ████     ███  ██  █   █ ███  █    ████ █████ ████", "  █   █  █ █  █ █    █       █    █  █ ██ ██ █  █ █    █      █   █   ", "  █   ███  ████ █    ███     █    █  █ █ █ █ ███  █    ███    █   ███ ", "  █   █ █  █  █ █    █       █    █  █ █   █ █    █    █      █   █   ", "  █   █  █ █  █  ███ ████     ███  ██  █   █ █    ████ ████   █   ████"]
+let breachTitleArt = ["███  ███  ████  ██   ███ █  █", "█  █ █  █ █    █  █ █    █  █", "███  ███  ███  ████ █    ████", "█  █ █ █  █    █  █ █    █  █", "███  █  █ ████ █  █  ███ █  █"]
+let breachDigitArt = [["███", "█ █", "█ █", "█ █", "███"], [" █ ", "██ ", " █ ", " █ ", "███"], ["███", "  █", "███", "█  ", "███"], ["███", "  █", "███", "  █", "███"], ["█ █", "█ █", "███", "  █", "  █"], ["███", "█  ", "███", "  █", "███"], ["███", "█  ", "███", "█ █", "███"], ["███", "  █", "  █", "  █", "  █"], ["███", "█ █", "███", "█ █", "███"], ["███", "█ █", "███", "  █", "███"]]
+
+let breachRamp = [".", ",", ":", "-", "=", "+", "*", "#", "%", "@"]
+let breachSparks = ["*", "+", ".", "#", "x", "*", "'", "`", "+", "o"]
+let breachNoise = "#%@&$*+=-:;!?/\\|<>01ABCDEF"
+let breachPenalty = 2
+let breachRest = 16.0
+let breachShellRadius = 1.5
+let breachNodeRadius = 1.72
+let breachSteps = [0, 0.06, 0.14, 0.26, 0.42, 0.6, 0.8, 1]
+
+let breachSpinStart = ["base": 20.0, "rate": 13.0, "pitch": 16.0, "vel": 0.0, "drag": false, "grab": 0.0, "grabPitch": 16.0, "prev": 0.0]
+let breachClockStart = ["ms": 0.0, "t": 0.0, "left": 30.0, "play": 0.0, "cam": [0, 3.2, 17], "goal": [0, 1.0, 7.4], "glow": 0.0, "shadeAt": -1.0, "beep": 10.0, "frozen": false]
+let breachShadeStart = ["dots": [], "tags": []]
+
+func breachNew(best, born, reduce) = ["phase": "intro", "level": 1, "nodes": [], "last": "", "input": "", "score": 0, "gain": 0, "combo": 0, "bestCombo": 0, "lastHit": -10.0, "strokes": 0, "misses": 0, "total": 30, "wrongs": 0, "hits": 0, "shakes": 0, "collapse": false, "shudder": -1.0, "summary": [:], "log": [], "seq": 0, "attempt": 0, "born": born, "explodeAt": -1.0, "grantAt": -1.0, "freezeAt": -1.0, "bursts": [], "best": best, "reduce": reduce]
+
+func breachNodeCount(n) = min(12, 5 + n)
+
+func breachDigits(n) = n <= 2 ? 4 : n <= 4 ? 6 : 8
+
+func breachRate(n, reduce) = reduce ? 5 : 8 + n * 5
+
+func breachTime(n) = round((breachNodeCount(n) * (1.7 + breachDigits(n) * 0.55) + 4) * max(0.62, 1 - (n - 1) * 0.05))
+
+func breachByte(b) = upper(padStart(hex(b), 2, "0"))
+
+func breachCode(seed, i, digits) = join(map(range(floor(digits / 2)), k => breachByte(k == 0 ? (random(seed, 256) + i * 37) % 256 : random(seed + i * 131 + k * 17, 256))), " ")
+
+func breachFib(i, n, twist) {
+    let y = (1 - 2 * (i + 0.5) / n) * 0.8
+    let r = sqrt(1 - y * y) ?? 0
+    let a = i * 2.39996 + twist
+    return [r * cos(a), y, r * sin(a)]
+}
+
+func breachNodes(n, seed, attempt) {
+    let k = breachNodeCount(n)
+    let twist = random(seed + 5) * 6.283
+    return map(range(k), i => ["id": attempt * 10000 + n * 100 + i, "code": breachCode(seed, i, breachDigits(n)), "dir": breachFib(i, k, twist)])
+}
+
+func breachTurn(v, yawDeg, pitchDeg) {
+    let w = yawDeg * 0.0174533
+    let p = pitchDeg * 0.0174533
+    let x1 = v[0] * cos(w) + v[2] * sin(w)
+    let z1 = v[2] * cos(w) - v[0] * sin(w)
+    return [x1, v[1] * cos(p) - z1 * sin(p), v[1] * sin(p) + z1 * cos(p)]
+}
+
+func breachScaled(v, s) = [v[0] * s, v[1] * s, v[2] * s]
+
+func breachToward(a, b, k) = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
+
+func breachGap(a, b) = abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2])
+
+func breachAngle(s, t) = s.base + s.rate * t
+
+func breachLum(w) = 0.62 * (w[2] + 1) / 2 + 0.38 * max(0, w[1] * 0.55 + w[2] * 0.72 - w[0] * 0.42)
+
+func breachShadeOf(v, a, pitch) = clamp(floor(breachLum(breachTurn(v, a, pitch)) * 10.5) + (v[3] == 0 ? 1 : 0), 0, 9)
+
+func breachShadeAt(g, s, t) {
+    let a = breachAngle(s, t)
+    return ["dots": map(breachShellDots, v => breachShadeOf(v, a, s.pitch)), "tags": map(g.nodes, n => [n.id, breachTurn(n.dir, a, s.pitch)[2]])]
+}
+
+func breachDepthOf(shade, id) = (first(filter(shade.tags ?? [], x => x[0] == id)) ?? [id, 0])[1]
+
+func breachBare(t) = replace(t, " ", "")
+
+func breachClean(t) = upper(join(regexFindAll(t, "[0-9a-fA-F]") ?? [], ""))
+
+func breachSpaced(d) = trim(join(map(range(count(d)), i => substring(d, i, i + 1) + (i % 2 == 1 ? " " : "")), ""))
+
+func breachShown(d) = count(d) == 0 ? 0 : count(d) + floor((count(d) - 1) / 2)
+
+func breachMatching(nodes, d) = d == "" ? [] : filter(nodes, x => startsWith(breachBare(x.code), d))
+
+func breachTwo(n) = padStart(str(n), 2, "0")
+
+func breachTraceText(s) = breachTwo(floor(max(0, s) / 60)) + ":" + breachTwo(floor(max(0, s)) % 60) + "." + str(floor(max(0, s) * 10) % 10)
+
+func breachGrouped(n) = n >= 1000 ? str(floor(n / 1000)) + " " + padStart(str(n % 1000), 3, "0") : str(n)
+
+func breachAccuracy(g) = g.strokes == 0 ? 100 : round(max(0, g.strokes - g.misses) * 100 / g.strokes)
+
+func breachBestOf(best, n) = n >= 1 && n <= count(best) ? best[n - 1] : 0
+
+func breachNoiseLine(seed, n) = join(map(range(n), i => substring(breachNoise, random(seed + i * 7, count(breachNoise)), random(seed + i * 7, count(breachNoise)) + 1)), "")
+
+func breachBar(f, n) = "[" + padEnd(padEnd("", round(n * clamp(f, 0, 1)), "█"), n, "░") + "]"
+
+func breachLog(g, kind, text) = [...g, "seq": g.seq + 1, "log": slice(g.log + [["id": g.seq + 1, "kind": kind, "text": text]], max(0, count(g.log) - 4), count(g.log) + 1)]
+
+func breachSound(name, volume, pan, pitch) = ["kind": "sound", "name": name, "volume": volume, "pan": pan, "pitch": pitch]
+
+func breachKeySound(n) = breachSound("breach-key", 0.45, 0, 0.94 + random(n) * 0.12)
+
+func breachFlight(t, v, drag) = v * (1 - pow(2.71828, 0 - drag * t)) / drag
+
+func breachSpark(seed, i, big, chars, lift) {
+    let k = seed * 97 + i * 13
+    let ang = random(k) * 6.2832
+    let speed = (big ? 240 : 140) + random(k + 1) * (big ? 460 : 240)
+    let vx = cos(ang) * speed
+    let vy = sin(ang) * speed * 0.8 - lift
+    let life = (big ? 1.5 : 1.15) + random(k + 2) * 0.35
+    return [
+        "id": i,
+        "ch": i < count(chars) ? chars[i] : breachSparks[random(k + 5, count(breachSparks))],
+        "size": i < count(chars) ? (big ? 24 : 21) : 12 + random(k + 7, big ? 12 : 9),
+        "hot": i % 3 == 0,
+        "life": life,
+        "xs": map(breachSteps, f => breachFlight(f * life, vx, 2.4) + (big ? cos(ang) * 30 : 0)),
+        "ys": map(breachSteps, f => breachFlight(f * life, vy, 2.4) + 380 * f * life * f * life + (big ? sin(ang) * 30 : 0)),
+        "rs": map(breachSteps, f => (random(k + 6) - 0.5) * 900 * f),
+        "os": [1, 1, 1, 1, 0.95, 0.75, 0.4, 0],
+        "delay": big ? random(k + 3) * 0.12 : 0
+    ]
+}
+
+func breachCodeChars(code) = filter(map(range(count(code)), i => substring(code, i, i + 1)), c => c != " ")
+
+func breachBurst(seed, t, p, big, chars) = ["id": seed, "p": p, "until": t + (big ? 2.1 : 1.6), "big": big, "parts": map(range(big ? 46 : 18), i => breachSpark(seed, i, big, chars, big ? 40 : 120))]
+
+func breachResult(game, spin, shade, clock, fx) = ["game": game, "spin": spin, "shade": shade, "clock": clock, "fx": fx]
+
+func breachLevel(g, s, c, n, attempt) {
+    let rate = breachRate(n, g.reduce)
+    let spin = [...s, "base": breachAngle(s, c.t) - rate * c.t, "rate": rate, "vel": 0]
+    let seed = floor(g.born) % 99991 * 13 + n * 7919 + attempt * 104729
+    let nodes = breachNodes(n, seed, attempt)
+    let total = breachTime(n)
+    let game = breachLog([...g, "phase": "play", "level": n, "attempt": attempt, "nodes": nodes, "last": "", "input": "", "gain": 0, "combo": 0, "bestCombo": 0, "lastHit": -10.0, "strokes": 0, "misses": 0, "total": total, "hits": 0, "collapse": false, "summary": [:], "explodeAt": -1.0, "grantAt": -1.0, "freezeAt": -1.0, "bursts": []], "sys", l10n("Breach.Log.Level", str(n), str(count(nodes)), str(total)))
+    let clock = [...c, "left": total, "play": 0, "beep": min(10, total), "frozen": false, "cam": g.reduce ? c.cam : [0, 3.4, 15], "goal": [0, 1.0, 7.4], "shadeAt": c.t]
+    return breachResult(game, spin, breachShadeAt(game, spin, c.t), clock, [breachSound("breach-connect", 0.7, 0, 1), ["kind": "clear"]])
+}
+
+func breachEnter(g, s, c, text) {
+    let t = lower(trim(text == "" ? g.input : text))
+    let quit = t == "/exit" || t == "exit" || t == "/quit" || t == "quit"
+    return quit ? breachResult(breachLog([...g, "input": ""], "sys", l10n("Breach.Log.Exit")), nil, nil, nil, [["kind": "exit"], ["kind": "clear"]])
+        : t == "/restart" ? breachLevel([...g, "score": 0], s, c, 1, g.attempt + 1)
+        : g.phase == "intro" ? breachLevel(g, s, c, 1, g.attempt)
+        : g.phase == "granted" ? breachLevel(g, s, c, g.level + 1, g.attempt)
+        : g.phase == "over" ? breachLevel(g, s, c, g.level, g.attempt + 1)
+        : breachResult([...g, "last": "", "input": ""], nil, nil, nil, [["kind": "clear"]])
+}
+
+func breachWrong(g, c, d) = breachResult(breachLog([...g, "strokes": g.strokes + 1, "misses": g.misses + 1, "combo": 0, "wrongs": g.wrongs + 1, "last": "", "input": ""], "err", l10n("Breach.Log.Denied", breachSpaced(d), str(breachPenalty))), nil, nil, [...c, "left": max(0, c.left - breachPenalty)], [breachKeySound(g.strokes), breachSound("breach-buzz", 0.8, 0, 1), ["kind": "clear"]])
+
+func breachHit(g, s, c, node) {
+    let w = breachTurn(node.dir, breachAngle(s, c.t), s.pitch)
+    let combo = c.play - g.lastHit < 3.5 ? g.combo + 1 : 1
+    let gain = 25 * breachDigits(g.level) * combo
+    let nodes = filter(g.nodes, x => x.id != node.id)
+    let done = count(nodes) == 0
+    let burst = breachBurst(floor(c.t * 1000) + g.hits, c.t, breachScaled(w, breachNodeRadius), false, breachCodeChars(node.code))
+    let next = [...g, "strokes": g.strokes + 1, "combo": combo, "lastHit": c.play, "bestCombo": max(g.bestCombo, combo), "gain": g.gain + gain, "nodes": nodes, "last": "", "input": "", "hits": g.hits + 1, "shakes": g.reduce ? g.shakes : g.shakes + 1, "shudder": c.t + 0.09, "bursts": g.reduce ? g.bursts : g.bursts + [burst], "phase": done ? "boom" : "play", "collapse": done, "explodeAt": done ? c.t + 0.75 : -1.0]
+    let logged = breachLog(next, "ok", l10n("Breach.Log.Breached", node.code, str(gain)) + (combo > 1 ? "  ×" + str(combo) : ""))
+    let game = done ? breachLog(logged, "sys", l10n("Breach.Log.Core")) : logged
+    let sounds = [breachKeySound(g.strokes), breachSound("breach-pop", 0.9, clamp(w[0] * 0.6, -0.8, 0.8), 0.9 + random(g.hits + g.strokes) * 0.2), ["kind": "clear"]]
+    return breachResult(game, done && !g.reduce ? [...s, "vel": s.vel + 520] : nil, nil, [...c, "glow": 1, "goal": done && !g.reduce ? [0, 0.5, 5.6] : c.goal], done ? sounds + [breachSound("breach-implode", 1, 0, 1)] : sounds)
+}
+
+func breachTyped(g, s, c, text) {
+    let d = breachClean(text)
+    let idle = startsWith(trim(text), "/") || g.phase != "play" || count(d) <= count(g.last)
+    let found = idle ? [] : breachMatching(g.nodes, d)
+    return idle ? breachResult([...g, "last": d, "input": text], nil, nil, nil, [])
+        : count(found) == 0 ? breachWrong(g, c, d)
+        : breachBare(found[0].code) == d ? breachHit(g, s, c, found[0])
+        : breachResult([...g, "last": d, "input": text, "strokes": g.strokes + 1], nil, nil, nil, [breachKeySound(g.strokes)])
+}
+
+func breachKey(g, s, c, name) = name == "return" || name == "enter" ? breachEnter(g, s, c, "")
+    : name == "delete" || name == "backspace" ? breachTyped(g, s, c, substring(g.input, 0, max(0, count(g.input) - 1)))
+    : count(name) == 1 ? breachTyped(g, s, c, g.input + name)
+    : breachResult(nil, nil, nil, nil, [])
+
+func breachExplode(g, t, left) {
+    let acc = breachAccuracy(g)
+    let bonus = round(left * 40 * acc / 100)
+    let gain = g.gain + bonus
+    let previous = breachBestOf(g.best, g.level)
+    let record = gain > previous
+    let best = record ? map(range(max(count(g.best), g.level)), i => i == g.level - 1 ? gain : breachBestOf(g.best, i + 1)) : g.best
+    let burst = breachBurst(floor(t * 1000) + 7, t, [0, 0, 0], true, ["A", "C", "C", "E", "S", "S"])
+    return [...g, "explodeAt": -1.0, "grantAt": t + 0.6, "score": g.score + gain, "best": best, "summary": ["time": left, "accuracy": acc, "combo": g.bestCombo, "gain": gain, "best": max(previous, gain), "record": record], "shakes": g.reduce ? g.shakes : g.shakes + 1, "bursts": g.reduce ? g.bursts : g.bursts + [burst]]
+}
+
+func breachTraced(g, t) = breachLog([...g, "phase": "over", "last": "", "input": "", "wrongs": g.wrongs + 1, "shakes": g.reduce ? g.shakes : g.shakes + 1, "freezeAt": t + 1.6], "err", l10n("Breach.Log.Traced"))
+
+func breachStep(g, s, c, ms) = c.frozen || ms <= c.ms ? breachResult(nil, nil, nil, ms < c.ms ? [...c, "ms": ms] : nil, []) : breachAdvance(g, s, [...c, "ms": ms], clamp((ms - c.ms) / 1000, 0, 0.1))
+
+func breachAdvance(g, s, c, dt) {
+    let t = c.t + dt
+    let dragVel = s.vel * 0.5 + ((breachAngle(s, t) - s.prev) / max(dt, 0.001) - s.rate) * 0.5
+    let spinning = !s.drag && abs(s.vel) > 1
+    let springing = !s.drag && abs(s.pitch - breachRest) > 0.05
+    let moved = s.drag ? [...s, "vel": dragVel, "prev": breachAngle(s, t)] : spinning || springing ? [...s, "base": s.base + s.vel * dt, "vel": spinning ? s.vel * max(0, 1 - 1.6 * dt) : 0, "pitch": springing ? s.pitch + (breachRest - s.pitch) * min(1, 1.1 * dt) : s.pitch] : nil
+    let sp = moved ?? s
+    let left = g.phase == "play" ? c.left - dt : c.left
+    let traced = g.phase == "play" && left <= 0
+    let beep = g.phase == "play" && !traced && left <= c.beep
+    let explode = g.phase == "boom" && g.explodeAt >= 0 && t >= g.explodeAt
+    let grant = g.phase == "boom" && g.grantAt >= 0 && t >= g.grantAt
+    let freeze = ((g.phase == "granted" || g.phase == "over") && g.freezeAt >= 0 && t >= g.freezeAt) || (g.phase == "intro" && t > 45)
+    let expired = count(g.bursts) > 0 && g.bursts[0].until < t
+    let changed = traced ? breachTraced(g, t) : explode ? breachExplode(g, t, left) : grant ? [...g, "phase": "granted", "grantAt": -1.0, "freezeAt": t + 2.2] : nil
+    let game = expired ? [...(changed ?? g), "bursts": filter((changed ?? g).bursts, x => x.until > t)] : changed
+    let spin = traced && !g.reduce ? [...sp, "vel": -380] : moved
+    let reshade = t - c.shadeAt > (abs(sp.vel) > 40 || sp.drag ? 0.04 : 0.11)
+    let goal = traced && !g.reduce ? [0, 2.0, 10] : explode && !g.reduce ? [0, 1.3, 9.2] : c.goal
+    let clock = [...c, "t": t, "left": traced ? 0 : max(0, left), "play": g.phase == "play" ? c.play + dt : c.play, "beep": beep ? left - (left > 5 ? 1 : left > 2.5 ? 0.5 : 0.25) : c.beep, "goal": goal, "cam": breachGap(c.cam, goal) > 0.002 ? breachToward(c.cam, goal, min(1, 2.2 * dt)) : c.cam, "glow": explode ? 2.6 : traced ? 1.6 : c.glow > 0.01 ? c.glow * max(0, 1 - 3.5 * dt) : 0, "shadeAt": reshade ? t : c.shadeAt, "frozen": freeze]
+    let fx = (beep ? [breachSound("breach-tick", 0.5, 0, 1 + max(0, 10 - left) * 0.07)] : []) + (traced ? [breachSound("breach-trace", 0.9, 0, 1), ["kind": "clear"]] : []) + (explode && game.summary.record == true ? [["kind": "remember", "key": "breach.best", "value": game.best]] : []) + (grant ? [breachSound("breach-chord", 0.85, 0, 1)] : [])
+    return breachResult(game, spin, reshade ? breachShadeAt(game ?? g, spin ?? sp, t) : nil, clock, fx)
+}
+
+func breachDragged(s, c, dx, dy, ended) {
+    let grab = s.drag ? s.grab : breachAngle(s, c.t)
+    let grabPitch = s.drag ? s.grabPitch : s.pitch
+    return [...s, "drag": !ended, "grab": grab, "grabPitch": grabPitch, "prev": s.drag ? s.prev : grab, "vel": s.drag ? s.vel : 0, "base": grab + dx * 0.45 - s.rate * c.t, "pitch": clamp(grabPitch + dy * 0.35, -60, 75)]
+}
+
+func breachGlyphRow(ch, r) = ch == ":" ? [" ", "█", " ", "█", " "][r] : ch == "." ? [" ", " ", " ", " ", "█"][r] : breachDigitArt[parseInt(ch) ?? 0][r]
+
+func breachBig(text) = join(map(range(5), r => join(map(range(count(text)), i => breachGlyphRow(substring(text, i, i + 1), r)), " ")), "\n")
+
+func breachTop(title, w) = "┌─ " + title + " " + padEnd("", max(0, w - 1 - count(title)), "─") + "┐"
+
+func breachBottom(w) = "└" + padEnd("", w + 2, "─") + "┘"
+
+func breachRow(text, w) = "│ " + padEnd(substring(text, 0, w), w) + " │"
+
+func breachBox(title, lines, w) = join([breachTop(title, w)] + map(lines, l => breachRow(l, w)) + [breachBottom(w)], "\n")
+
+func breachPair(label, value, w) = padEnd(label, w - count(value)) + value
+
+func breachHot(p) = p.hot ?? p.pac ?? p.warn
+
+func breachGlyphColor(p, s) = s >= 7 ? p.fg : s >= 4 ? p.bright : p.dim
+
+component BreachTag(p, code, typedNow, depth) {
+    let lit = clamp((depth + 0.35) / 0.75, 0, 1)
+    let on = typedNow != "" && startsWith(breachBare(code), typedNow)
+    let cut = on ? breachShown(typedNow) : 0
+    Text(spans: [["text": "[", "color": p.dim, "background": p.bg, "backgroundPadding": 0], ["text": substring(code, 0, cut), "color": p.bg, "background": p.bright, "backgroundPadding": 0], ["text": substring(code, cut), "color": on ? p.bright : p.fg, "background": p.bg, "backgroundPadding": 0], ["text": "]", "color": p.dim, "background": p.bg, "backgroundPadding": 0]]).font(size: 13, weight: .bold).monospaced().lineLimit(1)
+        .shadow(color: p.bright, radius: on ? 10 : 6, x: 0, y: 0, opacity: on ? 0.9 : 0.25)
+        .opacity(typedNow != "" && !on ? 0.4 : 0.3 + 0.7 * lit)
+}
+
+component BreachBurst(p, big, parts) {
+    ZStack(alignment: .center) {
+        for b in parts key b.id {
+            Text(b.ch).font(size: b.size, weight: .bold).monospaced().color(b.hot ? breachHot(p) : b.id % 2 == 0 ? p.bright : p.fg)
+                .opacity(0)
+                .keyframes(x: b.xs, y: b.ys, rotation: b.rs, opacity: b.os, times: breachSteps, duration: b.life, delay: b.delay, curve: "linear")
+        }
+        Text("@").font(size: big ? 54 : 28, weight: .heavy).monospaced().color(breachHot(p)).shadow(color: breachHot(p), radius: 14, x: 0, y: 0, opacity: 0.9)
+            .opacity(0).keyframes(scale: [0.3, 1.6, 2.4], opacity: [1, 0.8, 0], times: [0, 0.3, 1], duration: big ? 0.7 : 0.42, curve: "easeOut")
+        ZStack(alignment: .center) {
+            for i in range(big ? 18 : 12) key i {
+                Text(big ? "#" : "*").font(size: big ? 18 : 13, weight: .bold).monospaced().color(p.bright)
+                    .offset(x: cos(i * 6.2832 / (big ? 18 : 12)) * 40, y: sin(i * 6.2832 / (big ? 18 : 12)) * 40)
+            }
+        }.frame(width: 100, height: 100).opacity(0).keyframes(scale: [0.3, big ? 5.5 : 3], opacity: [1, 0], duration: big ? 0.8 : 0.5, curve: "easeOut")
+    }.frame(width: big ? 900 : 520, height: big ? 900 : 520)
+}
+
+component BreachCore(p, game, spin, shade, clock) {
+    let alarm = game.phase == "play" && clock.left < 10
+    let red = alarm || game.phase == "over"
+    let d = game.last
+    Scene3D(camera: .perspective(fov: 46, position: clock.cam, target: [0, 0.1, 0]), background: "#00000000", shadows: false, paused: clock.frozen) {
+        Group {
+            Group {
+                Group {
+                    for i in range(count(breachShellDots)) key i {
+                        let v = breachShellDots[i]
+                        let s = shade.dots[i] ?? 4
+                        Panel3D(.layers, depth: .front) {
+                            Text(breachRamp[s]).font(size: 12, weight: .bold).monospaced().color(game.phase == "over" ? (s >= 6 ? p.err : p.dim) : breachGlyphColor(p, s)).opacity(0.4 + s * 0.065)
+                        }.position([v[0], v[1], v[2]]).rotation([0 - spin.pitch, 0 - spin.base, 0]).spin([0, 0 - spin.rate, 0])
+                    }
+                }.scale(game.collapse ? 0.02 : clock.t < game.shudder ? breachShellRadius * 1.08 : breachShellRadius).animation(game.collapse ? 0.7 : 0.1)
+                for node in game.nodes key node.id {
+                    Panel3D(.layers, depth: .front) {
+                        BreachTag(p: p, code: node.code, typedNow: d, depth: breachDepthOf(shade, node.id))
+                    }.position(breachScaled(node.dir, breachNodeRadius)).rotation([0 - spin.pitch, 0 - spin.base, 0]).spin([0, 0 - spin.rate, 0])
+                }
+            }.rotation([0, spin.base, 0]).spin([0, spin.rate, 0])
+            Group {
+                Group {
+                    for i in range(count(breachInnerDots)) key i {
+                        Panel3D(.layers, depth: .front) {
+                            Text(breachInnerDots[i][3] == 0 ? "#" : "+").font(size: 12, weight: .bold).monospaced().color(red ? p.err : breachHot(p))
+                        }.position([breachInnerDots[i][0], breachInnerDots[i][1], breachInnerDots[i][2]]).rotation([0 - spin.pitch, 0, 0]).spin([0, 55, 0])
+                    }
+                }.scale(game.collapse ? 0.02 : 0.62).animation(0.6)
+            }.spin([0, -55, 0])
+            Panel3D(.layers, depth: .front) {
+                Text("@").font(size: 26, weight: .heavy).monospaced().color(red ? p.err : breachHot(p))
+                    .shadow(color: red ? p.err : breachHot(p), radius: 10 + clock.glow * 8, x: 0, y: 0, opacity: 0.9)
+            }.rotation([0 - spin.pitch, 0, 0]).scale(game.collapse ? 0.1 : 1 + clock.glow * 0.25).animation(0.3)
+        }.rotation([spin.pitch, 0, 0])
+        for r in range(2) key "ring" + str(r) {
+            Group {
+                Group {
+                    for k in range(36) key k {
+                        Panel3D(.layers, depth: .front) {
+                            Text(k % 9 == 0 ? "<>" : k % 3 == 0 ? "=" : "-").font(size: 11, weight: .bold).monospaced().color(k % 9 == 0 ? p.bright : p.dim)
+                        }.position([cos(k * 0.17453) * (2.3 + r * 0.35), 0, sin(k * 0.17453) * (2.3 + r * 0.35)]).rotation([0 - [72, -16][r], 0, 0]).spin([0, 0 - [11, -8][r], 0])
+                    }
+                }.spin([0, [11, -8][r], 0])
+            }.rotation([[72, -16][r], 0, 0]).scale(game.collapse ? 0.02 : 1).animation(0.8)
+        }
+        for f in game.bursts key "burst" + str(f.id) {
+            Panel3D(.layers, depth: .front) {
+                BreachBurst(p: p, big: f.big, parts: f.parts)
+            }.position(f.p)
+        }
+    }.fillWidth().fillHeight().id("breach-core")
+        .onDrag { emit("breachDrag", dx, dy, ended) }
+}
+
+component BreachCard(p, game, clock, width) {
+    let art = game.phase == "granted" ? breachGrantedArt : game.phase == "over" ? breachTracedArt : breachTitleArt
+    let artSize = clamp((width - 40) / (count(art[0]) * 0.61), 5, game.phase == "intro" ? 12 : 10)
+    let tone = game.phase == "over" ? p.err : p.bright
+    VStack(alignment: .leading, spacing: 10) {
+        Text(join(art, "\n")).font(size: artSize, weight: .bold).monospaced().lineHeight(points: artSize * 1.02).color(tone)
+            .shadow(color: tone, radius: 12, x: 0, y: 0, opacity: 0.55)
+            .keyframes(x: game.reduce ? [0, 0] : [-14, 9, -5, 3, 0], opacity: [0, 1, 0.25, 1, 1], times: [0, 0.2, 0.45, 0.7, 1], duration: 0.55)
+        if game.phase == "over" {
+            Text(join(map(range(2), j => breachNoiseLine(game.wrongs * 53 + j * 11, count(art[0]))), "\n")).font(size: artSize, weight: .bold).monospaced().color(p.err).opacity(0.5)
+                .keyframes(x: game.reduce ? [0, 0] : [0, -8, 6, -3, 0], opacity: [0.8, 0.1, 0.6, 0.2, 0.35], duration: 0.6, repeat: 3)
+        }
+        if game.phase == "intro" {
+            Text(breachBox(l10n("Breach.Intro.Title"), [l10n("Breach.Intro.Line1"), l10n("Breach.Intro.Line2", str(breachPenalty)), l10n("Breach.Intro.Line3"), "", l10n("Breach.Intro.Keys")], 50)).font(size: 12).monospaced().color(p.fg)
+        } else if game.phase == "granted" {
+            Text(breachBox(l10n("Breach.Granted.Session", str(game.level)), [breachPair(l10n("Breach.Granted.Time"), breachTraceText(game.summary.time ?? 0), 34), breachPair(l10n("Breach.Granted.Accuracy"), str(game.summary.accuracy ?? 100) + "%", 34), breachPair(l10n("Breach.Granted.Combo"), "×" + str(max(1, game.summary.combo ?? 1)), 34), breachPair(l10n("Breach.Granted.Gain"), "+" + breachGrouped(game.summary.gain ?? 0), 34), breachPair(l10n("Breach.Granted.Best", str(game.level)), (game.summary.record == true ? l10n("Breach.Granted.NewBest") + " " : "") + breachGrouped(game.summary.best ?? 0), 34), breachPair(l10n("Breach.Score"), breachGrouped(game.score), 34)], 34)).font(size: 12).monospaced().color(p.fg)
+                .keyframes(opacity: [0, 0, 1, 0.4, 1], times: [0, 0.35, 0.55, 0.75, 1], duration: 0.8)
+        } else {
+            Text(l10n("Breach.Over.Line")).font(size: 12).monospaced().color(p.fg)
+            Text(breachBox(l10n("Breach.Over.Box"), [breachPair(l10n("Breach.Score"), breachGrouped(game.score), 34), breachPair(l10n("Breach.Granted.Best", str(game.level)), breachGrouped(breachBestOf(game.best, game.level)), 34)], 34)).font(size: 12).monospaced().color(p.fg)
+        }
+        Text("> " + (game.phase == "intro" ? l10n("Breach.Intro.Start") : game.phase == "granted" ? l10n("Breach.Granted.Next", str(game.level + 1)) : l10n("Breach.Over.Retry", str(game.level))) + " _").font(size: 12, weight: .bold).monospaced().color(tone)
+            .keyframes(opacity: [1, 0.35, 1], duration: 1.4, repeat: game.reduce || clock.frozen ? 1 : 12)
+    }
+}
+
+component BreachScreen(p, game, spin, shade, clock, size, prompt = true) {
+    let alarm = game.phase == "play" && clock.left < 10
+    let red = alarm || game.phase == "over"
+    let w = max(1, size.width ?? 0)
+    let narrow = w < 560
+    ZStack(alignment: .topLeading) {
+        HStack(spacing: 0, alignment: .top) {
+            Text(join(map(range(14), i => breachNoiseLine(game.level * 977 + i * 41, 2) + "  " + upper(padStart(hex(4096 + i * 16 + game.level * 256), 4, "0")) + "  " + breachNoiseLine(game.level * 313 + i * 19, 8)), "\n")).font(size: 10).monospaced().lineHeight(points: 14).color(p.dim).opacity(narrow ? 0 : 0.14).lineLimit(14)
+            Spacer()
+            Text(join(map(range(14), i => breachNoiseLine(game.level * 571 + i * 23, 8) + "  " + upper(padStart(hex(61440 - i * 16 - game.level * 256), 4, "0"))), "\n")).font(size: 10).monospaced().lineHeight(points: 14).color(p.dim).opacity(narrow ? 0 : 0.14).lineLimit(14).textAlign(.trailing)
+        }.padding(h: 14).padding(top: 150).fillWidth().fillHeight()
+        ZStack(alignment: .center) {
+            BreachCore(p: p, game: game, spin: spin, shade: shade, clock: clock)
+        }.fillWidth().fillHeight()
+            .keyframes(x: game.shakes == 0 || game.reduce ? [0, 0] : [0, -10, 8, -6, 4, -2, 0], y: game.shakes == 0 || game.reduce ? [0, 0] : [0, 6, -7, 4, -3, 1, 0], duration: 0.34, restart: game.shakes)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12, alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l10n("Breach.Trace") + " ▸ L" + str(game.level) + (alarm ? "  !! ALERT !!" : "")).font(size: 11, weight: .bold).monospaced().color(red ? p.err : p.dim)
+                    Text(breachBig(breachTraceText(clock.left))).font(size: narrow ? 6 : 8, weight: .bold).monospaced().lineHeight(points: narrow ? 6.5 : 8.5).color(red ? p.err : p.fg).padding(v: 4)
+                        .shadow(color: red ? p.err : p.bright, radius: 8, x: 0, y: 0, opacity: red ? 0.6 : 0.2)
+                        .keyframes(opacity: alarm && !game.reduce ? [1, 0.55, 1] : [1, 1], duration: clock.left < 4 ? 0.5 : 1, repeat: alarm && !game.reduce ? true : 1)
+                    Text(breachBar(1 - clock.left / max(1, game.total), 22) + " " + padStart(str(round(clamp(1 - clock.left / max(1, game.total), 0, 1) * 100)), 3) + "%").font(size: 11).monospaced().color(red ? p.err : p.bright)
+                    if game.wrongs > 0 && game.phase == "play" {
+                        Text("  +" + str(breachPenalty) + ".0s TRACE").font(size: 11, weight: .bold).monospaced().color(p.err)
+                            .opacity(0).keyframes(y: [0, -14], opacity: [1, 0], duration: 0.9, curve: "easeOut", restart: game.wrongs)
+                    }
+                }
+                Spacer()
+                Text(breachBox(l10n("Breach.Firewall", str(game.level)), [breachPair(l10n("Breach.Nodes"), str(game.phase == "intro" ? 0 : breachNodeCount(game.level) - count(game.nodes)) + "/" + str(breachNodeCount(game.level)), 18), breachPair(l10n("Breach.Combo"), "×" + str(max(1, game.combo)), 18), breachPair(l10n("Breach.Score"), breachGrouped(game.phase == "play" || game.phase == "boom" ? game.score + game.gain : game.score), 18), breachPair(l10n("Breach.Best"), breachGrouped(breachBestOf(game.best, game.level)), 18)], 18)).font(size: 11).monospaced().color(game.combo > 1 ? p.bright : p.fg)
+            }.padding(h: 14, top: 8)
+            if game.combo > 1 && game.phase == "play" {
+                HStack(spacing: 0) {
+                    Spacer()
+                    Text(">> " + l10n("Breach.ComboPop", str(game.combo)) + " <<").font(size: 14, weight: .heavy).monospaced().color(p.bright)
+                        .shadow(color: p.bright, radius: 10, x: 0, y: 0, opacity: 0.7)
+                        .keyframes(scale: [0.6, 1.25, 1], opacity: [0, 1, 1], times: [0, 0.4, 1], duration: 0.3, restart: game.hits)
+                    Spacer()
+                }.padding(top: 6)
+            }
+            Spacer()
+            VStack(alignment: .leading, spacing: 2) {
+                for line in game.phase == "play" || game.phase == "boom" ? game.log : [] key line.id {
+                    Text((line.kind == "err" ? "[!] " : line.kind == "ok" ? "[+] " : "[*] ") + line.text).font(size: 11).monospaced().color(line.kind == "err" ? p.err : line.kind == "ok" ? p.bright : p.dim).lineLimit(1)
+                }
+                if prompt {
+                    HStack(spacing: 0) {
+                        Text("root@firewall:~# ").font(size: 13, weight: .bold).monospaced().color(red ? p.err : p.bright)
+                        Text(game.input).font(size: 13).monospaced().color(p.fg).lineLimit(1)
+                        Text("█").font(size: 13).monospaced().color(p.bright).keyframes(opacity: [1, 1, 0, 0], times: [0, 0.5, 0.5, 1], duration: 1.06, repeat: game.reduce || clock.frozen ? 1 : 40)
+                    }.padding(top: 4)
+                }
+            }.padding(leading: 14, bottom: 10)
+        }.fillWidth().fillHeight()
+        if game.wrongs > 0 {
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer()
+                for j in range(5) key j {
+                    Text(breachNoiseLine(game.wrongs * 131 + j * 17, 140)).font(size: 13, weight: .bold).monospaced().color(j % 2 == 0 ? p.err : p.fg).lineLimit(1)
+                        .padding(top: 10 + random(game.wrongs * 7 + j, 60))
+                        .opacity(0).keyframes(x: [0, -18, 12, -6, 0], opacity: [0.9, 0.2, 0.8, 0.3, 0], duration: game.phase == "over" ? 0.9 : 0.4, restart: game.wrongs)
+                }
+                Spacer()
+            }.fillWidth().fillHeight().clip()
+        }
+        if game.phase != "play" && game.phase != "boom" {
+            VStack(alignment: .center) {
+                Spacer()
+                BreachCard(p: p, game: game, clock: clock, width: w).padding(h: 16, v: 14).background(p.bg, opacity: 0.86)
+                Spacer()
+            }.fillWidth().fillHeight().padding(bottom: prompt ? 40 : 10).id("breach-card")
+        }
+    }.fillWidth().fillHeight().clip()
+}

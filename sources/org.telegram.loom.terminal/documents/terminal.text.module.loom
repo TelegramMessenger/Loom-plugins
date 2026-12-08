@@ -1,0 +1,134 @@
+import "./terminal.data.module.loom"
+
+export let version = "2.7.0"
+export let themeNames = ["telegram", "mac", "green", "amber", "cyan", "mono"]
+export let kindColors = ["cmd": "bright", "out": "fg", "sys": "dim", "err": "err", "chat": "fg", "hit": "fg", "ok": "fg", "head": "alt", "msg": "fg", "art": "bright"]
+export let aliases = ["open": "cd", "chats": "ls", "search": "grep", "close": "exit", "logout": "exit", "head": "cat"]
+export let bootSteps = ["banner", "version", "chats.read", "messages.read", "messages.compose", "ui.page", "profile.read", "chats", "privacy", "hint"]
+export let glyphs = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789:=*+<>"
+export let fileLabels = ["voice": "voice", "round": "video message", "video": "video", "audio": "audio", "gif": "gif", "sticker": "sticker"]
+export func two(n) = padStart(str(n), 2, "0")
+export func stamp(parts) = parts == nil ? "--:--" : two(parts.hour) + ":" + two(parts.minute)
+export func seconds(d) = d == nil ? "" : " " + str(floor(d / 60)) + ":" + two(d % 60)
+export func timed(label, media) = "[" + label + (label == "gif" || label == "sticker" ? "" : seconds(media.duration)) + "]"
+export func fileChip(label, media) = label == nil ? "[file " + (media.fileName ?? media.mimeType ?? "") + "]" : timed(label, media)
+export func chip(media) = media.kind == "photo" ? "[photo]" : fileChip(fileLabels[media.fileKind ?? "document"], media)
+export func chips(msg) = join(map(msg.media ?? [], m => chip(m)), " ")
+export func items(page) = page == nil || page == "__loading__" || page == "__idle__" ? [] : (page.items ?? [])
+export func chatName(chat) = chat.title ?? chat.peer.title ?? chat.peerId
+export func handle(chat) = chat.peer.username != nil ? "@" + chat.peer.username : ""
+export func kindTag(chat) = ["user": "usr", "bot": "bot", "group": "grp", "channel": "chn", "community": "com"][chat.peer.kind ?? "user"] ?? "---"
+export func flags(chat) = (chat.isPinned ? "p" : "-") + (chat.isMuted ? "m" : "-") + ((chat.unreadMentionCount ?? 0) > 0 ? "@" : "-")
+export func slug(t) = lower(replace(trim(t), " ", "-"))
+export func fit(t, w) = count(t) > w ? substring(t, 0, w - 1) + "…" : padEnd(t, w)
+export func bar(n, total, width) = total <= 0 ? padEnd("", width, "·") : padEnd(padEnd("", round(n * width / total), "█"), width, "░")
+export func level(n, peak) = min(7, floor(n * 8 / (peak + 1)))
+export func spark(n, peak) = n <= 0 || peak <= 0 ? "·" : substring("▁▂▃▄▅▆▇█", level(n, peak), level(n, peak) + 1)
+export func letters(q) = filter(map(range(count(q)), i => substring(q, i, i + 1)), c => regexMatches(c, "^[a-z0-9]$") == true)
+export func needleOf(q) = startsWith(q, "@") ? substring(q, 1) : q
+export func commandNames() = ["/help", "/man ", "/ls", "/cd ", "/pwd", "/cat ", "/tail ", "/grep ", "/top", "/stats", "/whoami", "/neofetch", "/history", "/clear", "/theme ", "/crt ", "/matrix", "/date", "/echo ", "/exit", "/reboot", "/open ", "/chats", "/search ", "/close", "/page", "/style ", "/play", "/radar", "/breach", "/farm", "/sound"]
+export func chatArgument(text) = startsWith(text, "/open ") ? "/open " : startsWith(text, "/cd ") ? "/cd " : startsWith(text, "/cat ") ? "/cat " : startsWith(text, "/tail -f ") ? "/tail -f " : ""
+export func sharedStart(a, b) = substring(a, 0, count(filter(range(min(count(a), count(b))), i => substring(a, 0, i + 1) == substring(b, 0, i + 1))))
+export func tail(list, n) = count(list) > n ? slice(list, count(list) - n, count(list)) : list
+export func seg(c, t) = ["text": t, "c": c]
+export func inverse(t) = ["text": t, "c": "bg", "bg": "bright"]
+export func paintSpan(s, p) = s.bg != nil ? ["text": s.text, "color": p[s.c ?? "fg"], "background": p[s.bg], "backgroundPadding": 0] : ["text": s.text, "color": p[s.c ?? "fg"]]
+export func paint(spans, p) = map(spans, s => paintSpan(s, p))
+export func rowOrder(r) = r.ts == nil ? 9000000000000000 : r.ts * 1000000 + 500000 + r.id % 500000
+export func row(kind, text) = ["kind": kind, "text": text, "spans": nil, "peerId": nil, "messageId": nil]
+export func linkRow(kind, spans, peerId, messageId) = ["kind": kind, "text": join(map(spans, s => s.text), ""), "spans": spans, "peerId": peerId, "messageId": messageId]
+export func spanRow(kind, spans) = linkRow(kind, spans, nil, nil)
+export func okRow(good, text) = spanRow("ok", [seg("dim", "["), seg(good ? "bright" : "warn", good ? "  OK  " : " SKIP "), seg("dim", "] "), seg("fg", text)])
+export func helpRows() = [spanRow("head", [seg("alt", l10n("Help.Intro"))])] + map(manual, m => spanRow("out", [seg("bright", "  " + padEnd(m.usage, 32)), seg("fg", l10n("Man." + m.cmd))])) + [row("sys", l10n("Help.Chat")), row("sys", l10n("Help.Aliases")), row("sys", l10n("Help.Keys"))]
+export func manEntry(bare) = first(filter(manual, m => m.cmd == (aliases[bare] ?? bare)))
+export func manPage(entry) = [spanRow("head", [seg("alt", "NAME")]), spanRow("out", [seg("bright", "    " + entry.cmd), seg("fg", " — " + l10n("Man." + entry.cmd))]), spanRow("head", [seg("alt", "SYNOPSIS")]), spanRow("out", [seg("fg", "    " + entry.usage)])]
+export func manRows(name) = manEntry(lower(trim(startsWith(name, "/") ? substring(name, 1) : name))) == nil ? [row("err", l10n("Man.None", trim(name)))] : manPage(manEntry(lower(trim(startsWith(name, "/") ? substring(name, 1) : name))))
+export func unreadCell(chat) = chat.unreadCount > 0 ? padStart(str(chat.unreadCount), 5) : "    ·"
+export func topLine(all, chat, total) = linkRow("chat", [
+    seg("dim", padStart(str(indexOf(all, chat) + 1), 5) + "  "),
+    seg("bright", padStart(str(chat.unreadCount), 6) + "  "),
+    seg("fg", padStart(str(round(chat.unreadCount * 100 / max(1, total))), 3) + "  "),
+    seg("bright", bar(chat.unreadCount, total, 20)),
+    seg("fg", "  " + chatName(chat))
+], chat.peerId, nil)
+export func account(p) = p == nil ? l10n("Neofetch.NoProfile") : (p.title ?? "") + (p.username != nil ? " @" + p.username : "")
+export func neofetchLine(facts, i) = spanRow("art", [seg("bright", i < count(logo) ? logo[i] : padEnd("", count(logo[0]))), seg("fg", "   ")] + (i < count(facts) ? facts[i] : []))
+export func neofetchTable(facts) = map(range(max(count(logo), count(facts))), i => neofetchLine(facts, i))
+export func hourCount(r, h, shift) = (first(filter(r.countsByHour ?? [], x => (x.hour + shift + 48) % 24 == h)) ?? ["count": 0]).count
+export func senderRow(s, peak) = spanRow("out", [seg("fg", "  " + fit(s.title ?? "?", 16) + " "), seg("bright", bar(s.count, peak, 24)), seg("fg", padStart(str(s.count), 6)), seg("dim", padStart(str(round((s.share ?? 0) * 100)), 5) + "%")])
+export func mediaKinds(media) = filter(["photo", "video", "file", "voice", "music", "link", "gif", "poll", "sticker"], k => (media[k] ?? 0) > 0)
+export func wordRows(words) = count(words) == 0 ? [] : [spanRow("out", [seg("dim", l10n("Stats.Words") + "  "), seg("fg", join(map(words, w => w.word + "×" + str(w.count)), "  "))])]
+export func mediaRows(media) = count(mediaKinds(media)) == 0 ? [] : [spanRow("out", [seg("dim", l10n("Stats.Media") + "  "), seg("warn", join(map(mediaKinds(media), k => k + " " + str(media[k])), " · "))])]
+export func dashCount(args) = first(map(filter(args, a => regexMatches(a, "^-[0-9]+$") == true), a => parseInt(substring(a, 1))))
+export func flagCount(args) = indexOf(args, "-n") >= 0 && indexOf(args, "-n") + 1 < count(args) ? parseInt(args[indexOf(args, "-n") + 1]) : nil
+export func tailCount(args) = flagCount(args) ?? dashCount(args) ?? 10
+export func isFlag(a) = a == "-n" || a == "-f" || regexMatches(a, "^-[0-9]+$") == true
+export func tailWords(args) = join(filter(map(range(count(args)), i => (i > 0 && args[i - 1] == "-n") || isFlag(args[i]) ? "" : args[i]), w => w != ""), " ")
+export func scanCount(h) = clamp(floor(h / 3), 1, 600)
+export func scanColors(n) = map(range(4 * n), j => j % 4 < 2 ? "#00000017" : "#00000000")
+export func scanStops(n, h) = map(range(4 * n), j => min(1, (floor(j / 4) * 3 + [0, 1, 1, 3][j % 4]) / h))
+export func glyphTier(k, length) = k == length - 1 ? "head" : k > length - 4 ? "bright" : k > length / 2 ? "fg" : "dim"
+export func columnText(col) = map(range(col.length), k => ["text": substring(glyphs, col.glyphs[k], col.glyphs[k] + 1) + (k == col.length - 1 ? "" : "\n"), "c": glyphTier(k, col.length)])
+export let fallLimit = 1.9
+export let fallCap = 90
+export let fallMost = 110
+export let pacSize = 52
+export let pacTall = 56
+export let pacFrames = [" .--.  \n/ o  \\ \n|    | \n\\    / \n '--'  ", " .--.  \n/ o _.'\n|  <   \n\\  '-. \n '--'  ", "  .--. \n /  o \\\n |    |\n \\    /\n  '--' ", "  .--. \n'._ o \\\n   >  |\n .-'  /\n  '--' "]
+export let crumbGlyphs = [".", "*", "'", ".", ","]
+export let pacEnters = 0.28
+export let pacPass = 0.4
+export let pacPasses = 3
+export func fallGravity(h) = clamp(max(h, 160) * 2.5, 1800, 3200)
+export func pacSpeed(w) = (w + pacSize * 2 + 8) / pacPass
+export func pacStart(w) = 0 - pacSize - 4 - pacSpeed(w) * pacEnters
+export func spared(id, pass) = pass < 2 && random(id * 31 + 7) < 0.4
+export func pacFrame(pass, step) = pacFrames[(pass % 2 == 1 ? 0 : 2) + step % 2]
+export func pieceId(id) = substring(id, 0, 1) == "g"
+export func lineHeightOf(art) = art ? 12 : 15
+export func advanceOf(art) = art ? 6.78 : 7.4
+export func spanInk(s) = s.bg != nil ? "bright" : (s.c ?? "fg")
+export func entryArt(e) = e.row != nil && e.row.kind == "art"
+export func pieceBody(w, from, to) = ["t": substring(w.t, from, to), "c": w.c, "x": 14 + (w.col + from) * advanceOf(w.art), "y": w.y, "w": (to - from) * advanceOf(w.art), "h": lineHeightOf(w.art), "size": w.art ? 11 : 12]
+export func runPieces(w, k) = filter(map(range(ceil(count(w.t) / k)), j => pieceBody(w, j * k, min(count(w.t), (j + 1) * k))), b => trim(b.t) != "")
+export func pieceSize(runs) = max(1, ceil(sum(map(runs, x => count(x.t))) / max(60, fallCap - count(runs))))
+export let commandWords = ["help", "man", "ls", "cd", "pwd", "cat", "tail", "grep", "top", "stats", "whoami", "neofetch", "history", "clear", "theme", "crt", "matrix", "date", "echo", "exit", "reboot", "page", "style", "sudo", "rm", "mv", "chmod", "kill", "play", "radar", "breach", "farm", "sound"]
+export let games = ["farm", "radar", "breach"]
+export let blastSeconds = 0.9
+export let radarKeys = ["u", "g", "c", "n", "tab", "return", "escape", "left", "right", "up", "down", "+", "-", "="]
+export func playRows() = [spanRow("head", [seg("alt", l10n("Play.Title"))])] + map(games, g => [...spanRow("game", [seg("bright", "  " + padEnd("/" + g, 10)), seg("fg", l10n("Play." + g))]), "game": g]) + [row("sys", l10n("Play.Keys"))]
+export func uniqueOr(names, prefix, fallback) = count(names) == 1 ? prefix + names[0] : fallback
+export func candidates(text) = startsWith(text, "/") && !contains(text, " ") ? filter(commandNames(), n => startsWith(n, text)) : []
+export func gameQuit(text) = contains(["q", "/q", "exit", "/exit", "quit", "/quit"], lower(trim(text)))
+export func peakOf(list) = reduce(list, 0, (a, x) => max(a, x.count))
+export func rank(title, user, bare, pattern) = user != "" && user == bare ? 0 : title == bare ? 1 : startsWith(title, bare) || (user != "" && startsWith(user, bare)) ? 2 : contains(title, " " + bare) ? 3 : contains(title, bare) || (user != "" && contains(user, bare)) ? 4 : pattern != "" && (regexMatches(title, pattern) == true || (user != "" && regexMatches(user, pattern) == true)) ? 5 : 99
+export func score(chat, bare, pattern) = rank(lower(chatName(chat)), lower(chat.peer.username ?? ""), bare, pattern)
+export func completeChat(prefix, found) = count(found) == 0 ? "" : prefix + (handle(found[0]) != "" ? handle(found[0]) : chatName(found[0]))
+export func commonPrefix(names) = reduce(names, first(names) ?? "", (a, n) => sharedStart(a, n))
+export func pieceStart(parts, i, size) = reduce(slice(parts, 0, i), 0, (a, x) => a + count(x)) + i * size
+export func pieceText(text, parts, i, size) = substring(text, pieceStart(parts, i, size), pieceStart(parts, i, size) + count(parts[i]))
+export func pieceSpans(text, parts, i, size) = i == count(parts) - 1 ? [seg("fg", pieceText(text, parts, i, size))] : [seg("fg", pieceText(text, parts, i, size)), inverse(substring(text, pieceStart(parts, i, size) + count(parts[i]), pieceStart(parts, i + 1, size)))]
+export func highlightParts(text, parts, size) = reduce(range(count(parts)), [], (a, i) => a + pieceSpans(text, parts, i, size))
+export func highlight(text, q) = q == "" || count(lower(text)) != count(text) ? [seg("fg", text)] : highlightParts(text, split(lower(text), lower(q)), count(q))
+export func sparkRows(hours) = [spanRow("head", [seg("dim", l10n("Stats.ByHour"))]), spanRow("out", [seg("bright", "  " + join(map(hours, h => spark(h.count, peakOf(hours)) + " "), ""))]), spanRow("out", [seg("dim", "  00    03    06    09    12    15    18    21")])]
+export func matrixColumns(run, width, height) = map(range(min(72, floor(max(320, width) / 14))), i => [
+    "id": run * 100 + i,
+    "x": i * 14,
+    "length": 8 + random(run * 977 + i * 31, 18),
+    "glyphs": map(range(26), k => random(run * 7919 + i * 131 + k * 17, count(glyphs))),
+    "start": random(run * 389 + i * 53, max(1, floor(height))),
+    "duration": 2.4 + random(run * 613 + i * 7) * 3.6,
+    "phase": random(run * 151 + i * 97)
+])
+export func newline(acc) = [...acc, "line": acc.line + 1, "col": 0]
+export func wrapFor(acc, n, cols) = acc.col > 0 && acc.col + n > cols ? newline(acc) : acc
+export func extendRun(acc, run, w) = [...acc, "col": acc.col + count(w), "out": slice(acc.out, 0, count(acc.out) - 1) + [[...run, "t": run.t + padEnd("", acc.col - run.col - count(run.t)) + w]]]
+export func putWord(acc, w, c) = count(acc.out) > 0 && last(acc.out).line == acc.line && last(acc.out).c == c ? extendRun(acc, last(acc.out), w) : [...acc, "col": acc.col + count(w), "out": acc.out + [["t": w, "c": c, "line": acc.line, "col": acc.col]]]
+export func addWord(acc, w, c, cols) = w == "" ? acc : putWord(wrapFor(acc, count(w), cols), w, c)
+export func addParts(acc, parts, c, cols) = reduce(range(count(parts)), acc, (a, i) => addWord(i > 0 ? [...a, "col": a.col + 1] : a, parts[i], c, cols))
+export func addParas(acc, paras, c, cols) = reduce(range(count(paras)), acc, (a, j) => addParts(j > 0 ? newline(a) : a, split(paras[j], " "), c, cols))
+export func addSpan(acc, s, cols) = addParas(acc, split(s.text ?? "", "\n"), spanInk(s), cols)
+export func layRow(spans, cols) = reduce(spans, ["line": 0, "col": 0, "out": []], (a, s) => addSpan(a, s, cols))
+export func stackLaid(acc, lay, art) = ["bottom": acc.bottom - (lay.line + 1) * lineHeightOf(art) - 2, "words": acc.words + map(lay.out, w => [...w, "art": art, "y": acc.bottom - (lay.line + 1 - w.line) * lineHeightOf(art)])]
+export func fallSplit(runs, k) = reduce(runs, [], (a, x) => a + runPieces(x, k))
+export func commandCompletion(text, names) = count(names) == 1 ? names[0] : count(names) > 1 ? commonPrefix(names) : text

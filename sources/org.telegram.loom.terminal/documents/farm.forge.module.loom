@@ -1,0 +1,188 @@
+import "./farm.core.module.loom"
+import "./farm.logic.module.loom"
+import "./farm.tui.module.loom"
+import "./farm.tools.module.loom"
+import "./farm.market.module.loom"
+import "./farm3d.tools.module.loom"
+
+export let forgeArts = [
+    "shovel": [" _T_ ", "  |  ", "__|__", "|   |", "\\___/"],
+    "seed": [" \\  / ", "  )(  ", " /  \\ ", "( .:. )", " `---' "],
+    "water": ["   ,--.    ", " .-'--'-.  ,", " |  ~~  |_//", " |      |   ", " '------'   "],
+    "weed": [" ___      ", "|___|\\    ", "      \\   ", "       \\  ", "        \\ "],
+    "spray": ["   __ ", " =[__]", "   || ", " .-''-.", " |____|"],
+    "hand": ["  .--.  ", " /    `.", "'      |", "       |", "      [=]"]
+]
+export let forgeAnvil = [".-=================-.", " `--.___     ___.--' ", "        |   |       ", "     ___|___|___    "]
+export let farm3dUi = true
+export let forgeLook = ["spade": [[0, 0, 45], 0.78, [0.37, 0, 0], 0.55], "kuwa": [[0, 0, 45], 0.84, [0.42, 0, -0.1], 0.49], "kama": [[0, 0, 45], 1.95, [0.06, 0, -0.1], 0.17], "joro": [[180, 0, 0], 2.3, [0.1, 0.11, 0], 0.12], "pouch": [[180, 0, 0], 3.1, [0, 0.07, 0], 0.14], "sprayer": [[180, 0, 0], 2.6, [0.05, 0.08, 0], 0.17]]
+export func forgeSub(a, b) = [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+export func forgeRgb(g) = f3GradeRgb[g ?? "ng"] ?? [154, 154, 154]
+export let forgeHammer = ".-.\n| |=====o\n'-'"
+export let forgeSpark = ["*", "+", ".", "'", "*", "x"]
+export let forgeHits = [6, 14, 22]
+export func forgeArt(k) = forgeArts[k] ?? forgeArts.hand
+export func forgeArtW(art) = reduce(art, 0, (a, l) => max(a, count(l)))
+export func forgeArtBlock(art, w) = map(art, l => padEnd(padStart(padEnd(l, forgeArtW(art)), floor((w + forgeArtW(art)) / 2)), w))
+export func forgeGlyphs(lines) = reduce(range(count(lines)), [], (a, li) => a + map(filter(range(count(lines[li])), ci => substring(lines[li], ci, ci + 1) != " "), ci => [substring(lines[li], ci, ci + 1), ci, li]))
+export func forgeWeight(e) = e >= 10 ? "heavy" : e >= 4 ? "bold" : "semibold"
+export func forgeAura(e) = e < 4 ? [] : map(range(min(16, 3 + round(1.6 * (e - 4)) + (e >= 7 ? 2 : 0) + (e >= 10 ? 3 : 0))), i => [(e >= 13 && i % 3 == 0 ? "*+" : e >= 10 ? "+'^~*" : e >= 7 ? "'^~+" : "'`")[i % (e >= 13 && i % 3 == 0 ? 2 : e >= 10 ? 5 : e >= 7 ? 4 : 2)], forgeHash(i, 5), forgeHash(i, 6), forgeHash(i, 7)])
+export func forgeTagOf(t) = t == nil ? "" : t.g == "ng" ? "NG" : ftTag(t.g, t.e)
+
+export func forgeKey(t, k) = t.uid ?? "eq:" + k
+export func forgeItems(f, k) = filter((ftOwn(f, k) != nil ? [[...ftOwn(f, k), "kind": k, "on": true, "key": forgeKey(ftOwn(f, k), k)]] : []) + map(sortBy(filter(f.me?.bag ?? [], t => t.kind == k), t => 0 - ftGi(f, t.g) * 100 - (t.e ?? 0)), t => [...t, "on": false, "key": forgeKey(t, k)]), t => t.g != "ng")
+export func forgeAll(f) = reduce(ftKinds(f), [], (a, k) => a + forgeItems(f, k))
+export func forgeTool(f) = f.forge?.tool ?? (contains(ftKinds(f), f.tool) ? f.tool : "hand")
+export func forgePhase(f) = f.forge?.phase ?? "idle"
+export func forgeBusy(f) = forgePhase(f) == "strike" || forgePhase(f) == "wait"
+export func forgePicked(f, k) = forgeBusy(f) && f.forge?.before?.kind == k ? f.forge.before : (first(forgeItems(f, k), t => t.key == f.forge?.uid) ?? (forgePhase(f) == "break" ? nil : first(forgeItems(f, k))))
+export func forgeStrip(f, k, busy) = !busy || f.forge?.before?.kind != k ? forgeItems(f, k) : any(forgeItems(f, k), t => t.key == f.forge.before.key) ? map(forgeItems(f, k), t => t.key == f.forge.before.key ? f.forge.before : t) : [f.forge.before] + forgeItems(f, k)
+export func forgeShown(f, k) = forgeBusy(f) && f.forge?.before?.on == true && f.forge.before.kind == k ? f.forge.before : ftOwn(f, k)
+export func forgeTagSpans(f, k) = !ftOn(f) || (forgeShown(f, k)?.g ?? "ng") == "ng" ? [] : [tuiSB(ftTag(forgeShown(f, k).g, forgeShown(f, k).e), ftColor(f, forgeShown(f, k).g))]
+export func farmForgeOpen(f, uid) = forgeBusy(f) || first(forgeAll(f), t => t.key == uid) == nil ? forgeOpen(f) : farmWindow([...f, "view": farmBack(f), "forge": [...(f.forge ?? [:]), "tool": first(forgeAll(f), t => t.key == uid).kind, "uid": uid, "phase": "idle"]], "forge")
+func forgeLater(w, ev, a, b) = ["kind": "later", "wait": w, "ev": ev, "a": a, "b": b]
+func forgeSet(f, kv) = farmOut([...f, "forge": [...(f.forge ?? [:]), ...kv, "phase": "idle"]], [farmSound("breach-key", 0.2, 1.5)])
+
+export func forgeEvent(f, kind, a, b, now) = kind == "window" ? forgeOpen(f) : startsWith(kind, "forgeMkt") || contains(forgeInvKinds, kind) ? forgeMore(f, kind, a, b) : kind == "forgeTool" ? (forgeBusy(f) || a == forgeTool(f) ? farmOut(f, []) : forgeSet(f, ["tool": a, "uid": nil])) : kind == "forgePick" ? (forgeBusy(f) ? farmOut(f, []) : forgeSet(f, ["uid": a])) : kind == "forgeHit" ? forgeHit(f, forgePicked(f, forgeTool(f))) : kind == "forgeStrike" ? farmOut(f, forgeBusy(f) && f.forge.seq == a ? [farmSound("farm-forge", 0.55, 0.94 + b * 0.05)] : []) : kind == "forgeReveal" ? (forgePhase(f) == "strike" && f.forge.seq == a ? (f.forge.res != nil ? forgeReveal(f) : farmOut([...f, "forge": [...f.forge, "phase": "wait"]], [])) : farmOut(f, [])) : kind == "forgeShop" ? farmWindow([...f, "view": farmBack(f), "tab": "tools"], "shop") : farmOut(f, [])
+func forgeOpen(f) = !ftOn(f) ? farmOut(farmSay(f, l10n("Farm.Forge.Soon"), "dim"), []) : farmWindow(forgeBusy(f) ? f : [...f, "forge": [...(f.forge ?? [:]), "tool": contains(ftKinds(f), f.tool) ? f.tool : forgeTool(f), "uid": nil, "phase": "idle"]], "forge")
+func forgeHit(f, it) = forgeBusy(f) || !ftCan(f, it) || (f.me?.coins ?? 0) < ftGrade(f, it?.g).scroll ? farmOut(f, [farmSound("breach-tick", 0.25, 0.7)]) : forgeHit1(f, it, (f.forge?.seq ?? 0) + 1, l10n("Farm.Forge.Busy", ftName(it.kind), ftTag(it.g, it.e)))
+func forgeHit1(f, it, seq, say) = farmOut(farmSay([...f, "forge": [...(f.forge ?? [:]), "tool": it.kind, "uid": it.key, "phase": "strike", "seq": seq, "before": it, "res": nil, "say": say]], say, "dim"), [farmAct(["action": "enchant", "tool": it.kind, "from": it.e, ...(it.uid != nil ? ["uid": it.uid] : [:])]), farmSound("breach-key", 0.3, 0.8), forgeLater(0.325, "forgeStrike", seq, 0), forgeLater(0.758, "forgeStrike", seq, 1), forgeLater(1.192, "forgeStrike", seq, 2), forgeLater(1.36, "forgeReveal", seq, 0)])
+func forgeReveal(f) = farmOut(farmSay([...f, "forge": [...f.forge, "phase": f.forge.res.kind == "enchanted" ? "success" : "break"]], ftEvLine(f, f.forge.res, ""), f.forge.res.kind == "enchanted" ? "fg" : "err"), [farmSound(f.forge.res.kind == "enchanted" ? "farm-enchant-success" : "farm-enchant-break", 0.6, 1), farmTap(f.forge.res.kind == "enchanted" ? "levelChange" : "generic")])
+export func forgeAfter(out, input, r) = r?.listings != nil ? ["farm": mkGot(out.farm, r), "fx": out.fx] : forgeAfter0(r?.errorCode != nil && r?.error != nil ? [...out, "farm": [...out.farm, "status": mkErr(r.errorCode, input?.action ?? "", out.farm.status)]] : out, input, r)
+func forgeAfter0(out, input, r) = contains(["marketBuy", "marketCancel", "marketList"], input?.action ?? "") ? forgeMktAfter(out, input.action, r?.error == nil && count(r?.events ?? []) > 0, r?.errorCode ?? "") : input?.action != "enchant" ? out : forgeAfter1(out, first(r?.events ?? [], e => e.kind == "enchanted" || e.kind == "toolBroke"), out.farm.forge ?? [:])
+func forgeAfter1(out, ev, fg) = ev == nil ? [...out, "farm": [...out.farm, "forge": [...fg, "phase": "idle", "res": nil]]] : fg.phase == "wait" ? forgeJoin(forgeReveal([...out.farm, "forge": [...fg, "res": ev]]), out.fx) : [...out, "farm": [...farmSay(out.farm, fg.say ?? out.farm.status, "dim"), "forge": [...fg, "res": ev]], "fx": filter(out.fx, x => x.kind != "sound")]
+func forgeJoin(rev, fx) = ["farm": rev.farm, "fx": filter(fx, x => x.kind != "sound") + rev.fx]
+
+export func forgeStatLine(f, s, it, can) = forgeStatLine1(s, ftVal(s[1], ftStatAt(s[1], ftGi(f, it.g), it.e)), can ? ftVal(s[1], ftStatAt(s[1], ftGi(f, it.g), it.e + 1)) : "")
+func forgeStatLine1(s, now, next) = [tuiS(padEnd(ftStatName(s[0]), 9), farmTui.dim), tuiSB(now, farmTui.ink)] + (next != "" && next != now ? [tuiS(" → ", farmTui.faint), tuiSB(next, farmTui.seed)] : [])
+func forgePaceLine(it, can) = forgeStatLine1(["pace", nil], ftPaceTxt(ftPaceOf(it)), can ? ftPaceTxt(ftPaceOf([...it, "e": (it.e ?? 0) + 1])) : "")
+func forgeChanceC(c) = c >= 100 ? farmTui.seed : c >= 50 ? farmTui.warn : farmTui.bad
+export func forgeRight(f, k, it, can) = [[tuiSB(upper(ftName(k)) + (it != nil && !it.on ? " · " + l10n("Farm.Tool.InBag") : ""), farmTui.ink)], [], []] + (it == nil ? [[]] : slice(map(ftStats(f, k), s => forgeStatLine(f, s, it, can)) + [forgePaceLine(it, can), [], [], []], 0, 3) + [[], can ? [tuiS(padEnd(l10n("Farm.Forge.Chance"), 9), farmTui.dim), tuiSB(str(ftChance(f, it.e)) + "%", forgeChanceC(ftChance(f, it.e))), tuiS(ftChance(f, it.e) >= 100 ? "  " + l10n("Farm.Forge.Safe", str(ftSafe(f))) : "", farmTui.faint)] : [], can ? [tuiS(padEnd(l10n("Farm.Forge.Scroll"), 9), farmTui.dim), tuiSB("¥" + farmGrouped(ftGrade(f, it.g).scroll), farmTui.coin)] : []])
+func forgeMsg(f, k, it, ph, res) = ph == "success" ? [tuiSB("✓ " + l10n("Farm.Forge.Ok"), farmTui.seed), tuiS("  " + ftName(k) + " ", farmTui.dim), tuiSB(ftTag(res.g, res.e), ftColor(f, res.g))] : ph == "break" ? [tuiSB("x_x " + l10n("Farm.Forge.Broke"), farmTui.bad), tuiS("  " + ftName(k) + " ", farmTui.dim), tuiSB(ftTag(res.g, res.from), ftColor(f, res.g))] : it == nil ? [] : it.g != "ng" && it.e >= ftMax(f) ? [tuiS(l10n("Farm.Forge.Max", str(ftMax(f))), farmTui.amber)] : ftCan(f, it) && (f.me?.coins ?? 0) < ftGrade(f, it.g).scroll ? [tuiS(l10n("Farm.Forge.Need", farmGrouped(ftGrade(f, it.g).scroll - (f.me?.coins ?? 0))), farmTui.bad)] : []
+func forgeBody(f, it, can, cols) = tuiJoin([[tuiS(farmTk.lj + tuiRule(farmTk.h, cols + 2) + farmTk.rj, farmTui.edge)]] + map(range(14), i => tuiMid(i >= 7 && i < 11 ? [tuiS(" " + forgeAnvil[i - 7], farmTui.soil)] : i == 12 && can && ftChance(f, it.e) < 100 ? [tuiSB("/!\\ ", farmTui.bad), tuiS(l10n("Farm.Forge.Warn"), farmTui.bad)] : [], cols, farmTui.edge, true)))
+func forgeCell(f, c, on) = [tuiSB(c.on ? "●" : " ", tuiOnC(on, farmTui.amber)), tuiSB((tuiToolMini[c.kind] ?? "?") + " ", tuiOnC(on, farmTui.dim)), tuiSB(forgeTagOf(c) + " ", tuiOnC(on, ftColor(f, c.g)))]
+func forgeEase(j, at) = 1 - (1 - min(1, max(0, j - at) / 5)) * (1 - min(1, max(0, j - at) / 5))
+func forgeSparkKeys(at, d, g) = map(range(25), j => j < at ? 0 : d * forgeEase(j, at) + g * min(1, (j - at) / 5) * min(1, (j - at) / 5))
+func forgeSparkOp(at) = map(range(25), j => j < at ? 0 : max(0, 1 - (j - at) / 5))
+func forgeFlash() = map(range(25), j => contains(forgeHits, j) ? 0.9 : contains(forgeHits, j - 1) ? 0.45 : contains(forgeHits, j - 2) ? 0.15 : 0)
+func forgeHash(i, s) = farmFrac(sin(i * 12.9898 + s * 78.233) * 43758.5453)
+export func forgeSparkX(i, ph) = ph == "success" ? cos(i * 0.349) * (50 + forgeHash(i, 1) * 50) : (i % 2 == 0 ? 1 : -1) * (8 + forgeHash(i, 2) * 26)
+export func forgeSparkY(i, ph) = ph == "success" ? sin(i * 0.349) * (34 + forgeHash(i, 3) * 30) - 10 : 0 - (10 + forgeHash(i, 4) * 22)
+export component ForgeWindow(f, width) {
+    let cols = floor(min(480, width - 40) / farmTui.cw) - 4
+    let cw = farmTui.cw
+    let lh = farmTui.lh
+    let kinds = ftKinds(f)
+    let k = forgeTool(f)
+    let ph = forgePhase(f)
+    let busy = ph == "strike" || ph == "wait"
+    let it = forgePicked(f, k)
+    let all = forgeStrip(f, k, busy)
+    let at = clamp(findIndex(all, t => t.key == it?.key) - 4, 0, max(0, count(all) - 5))
+    let res = f.forge?.res
+    let o = it ?? ["g": "ng", "e": 0]
+    let can = ftCan(f, it)
+    let gc = it == nil ? farmTui.faint : ftColor(f, it.g)
+    let art = it == nil || ph == "break" || farm3dUi ? [] : forgeArtBlock(forgeArt(k), 16)
+    let lost = ph == "break" ? forgeArtBlock(forgeArt(k), 16) : []
+    let seq = f.forge?.seq ?? 0
+    let short = can && (f.me?.coins ?? 0) < ftGrade(f, o.g).scroll
+    let off = !can || short || busy
+    let note = ph == "break" && it == nil ? l10n("Farm.Forge.Free") : it == nil && ftOwn(f, k) != nil ? l10n("Farm.Forge.Ng") : it == nil ? l10n("Farm.Forge.Empty") : ""
+    let label = note != "" ? join(tuiWrap(note, cols - 2, 2), "\n") : (o.e >= ftMax(f) ? "" : "[ " + l10n("Farm.Forge.Go", "¥" + farmGrouped(ftGrade(f, o.g).scroll)) + " ]")
+    TuiCard {
+        TuiHead(cols: cols, title: l10n("Farm.Window.forge") + (f.me?.gearScore != nil ? " · " + l10n("Farm.Forge.Gear", farmGrouped(f.me.gearScore)) : ""))
+        TuiTabs(cols: cols, tabs: kinds, labels: map(kinds, x => l10n("Farm.ToolName." + x)), cur: k, kind: "forgeTool")
+        ZStack(alignment: .topLeading) {
+            Text(spans: forgeBody(f, it, can, cols)).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: lh)
+            HStack(spacing: cw, alignment: .center) {
+                for c in slice(all, at, at + 5) key c.key {
+                    Text(spans: forgeCell(f, c, c.key == it?.key)).font(size: farmTui.size).monospaced().lineHeight(points: lh).background(tuiOnBg(c.key == it?.key)).hoverColor(c.key == it?.key && tuiInv() ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press).pressOpacity(1)
+                        .cursor("pointingHand").onTap { emit("farm", "forgePick", c.key, nil) }.id("farm-forge-" + c.key)
+                }
+            }.margin(leading: 2 * cw, top: lh)
+            if farm3dUi {
+                ForgeStand(part: ph == "break" || it == nil ? "" : (f3ToolPart[k] ?? ""), e: clamp(o.e, 0, 16), rgb: forgeRgb(o.g), cw: cw, lh: lh).margin(leading: floor(4.5 * cw), top: 3 * lh)
+            }
+            Text(join(map(forgeAnvil, l => " " + l), "\n")).font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: lh).color("#FFF3D6").margin(leading: 2 * cw, top: 8 * lh).opacity(0)
+                .keyframes(opacity: ph == "success" ? [0.9, 0.5, 0] : forgeFlash(), duration: ph == "success" ? 0.7 : 1.3, repeat: ph == "wait", restart: str(seq) + ph)
+            Text(spans: [["text": join(art, "\n"), "color": gc, "weight": forgeWeight(o.e)]]).font(size: farmTui.size).monospaced().lineHeight(points: lh).margin(leading: 2 * cw, top: 3 * lh)
+                .keyframes(y: busy ? map(range(13), j => j == 3 || j == 7 || j == 11 ? 2 : 0) : ph == "success" ? [0, -3, 0] : [-5, 0], opacity: busy ? map(range(13), j => 1) : ph == "success" ? [1, 1, 1] : [0, 1], scale: ph == "success" ? [1, 1.12, 1] : busy ? map(range(13), j => 1) : [1, 1], duration: busy ? 1.3 : ph == "success" ? 0.45 : 0.2, repeat: ph == "wait", curve: "easeOut", restart: (it?.key ?? k) + str(seq) + ph)
+            for a in ph == "break" || it == nil || farm3dUi ? [] : forgeAura(o.e) key a[1] {
+                Text(a[0]).font(size: farmTui.size, weight: .bold).monospaced().color(a[3] < 0.5 ? gc : "#FFF3D6").margin(leading: floor((3 + a[1] * 13) * cw), top: floor((3.2 + a[2] * 4.2) * lh)).opacity(0)
+                    .keyframes(y: [0, -10 - a[3] * 12], opacity: [0, 0.85, 0], duration: 1.4 + a[3] * 1.2, repeat: true, curve: "easeOut")
+            }
+            for g in forgeGlyphs(lost) key str(g[1]) + ":" + str(g[2]) {
+                Text(g[0]).font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: lh).color(ftColor(f, res?.g ?? "ng")).margin(leading: (2 + g[1]) * cw, top: (3 + g[2]) * lh).opacity(0)
+                    .keyframes(x: [0, (g[1] - 8) * 4 + (forgeHash(g[1] * 7 + g[2], seq) - 0.5) * 30, (g[1] - 8) * 7 + (forgeHash(g[1] * 7 + g[2], seq) - 0.5) * 60], y: [0, (g[2] - 3) * 5 - 14 - forgeHash(g[2] * 5 + g[1], seq) * 14, 50 + forgeHash(g[1] + g[2], seq) * 40], rotation: [0, (forgeHash(g[1], g[2]) - 0.5) * 300, (forgeHash(g[1], g[2]) - 0.5) * 720], opacity: [1, 1, 0], times: [0, 0.3, 1], duration: 1.15, curve: "easeOut")
+            }
+            if busy {
+                Text(forgeHammer).font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: lh).color(farmTui.dim).margin(leading: 15 * cw, top: 5 * lh).anchor(x: 1, y: 0.5)
+                    .keyframes(rotation: [38, 46, 28, 0, 10, 46, 28, 0, 10, 46, 28, 0, 22], y: [-6, -8, -4, 0, -2, -8, -4, 0, -2, -8, -4, 0, -4], duration: 1.3, repeat: ph == "wait", restart: seq)
+            }
+            for i in range(ph == "success" ? 18 : busy ? 18 : 0) key i {
+                Text(forgeSpark[i % 6]).font(size: ph == "success" ? 16 : 12, weight: .heavy).monospaced().color(i % 3 == 0 ? farmTui.amber : i % 3 == 1 ? gc : "#FFF3D6").margin(leading: ph == "success" ? 9 * cw : 16 * cw, top: ph == "success" ? 5 * lh : floor(7.6 * lh)).opacity(0)
+                    .keyframes(x: ph == "success" ? [0, forgeSparkX(i, ph) * 0.7, forgeSparkX(i, ph)] : forgeSparkKeys(forgeHits[i % 3], forgeSparkX(i, ph), 0), y: ph == "success" ? [0, forgeSparkY(i, ph) * 0.7, forgeSparkY(i, ph) + 14] : forgeSparkKeys(forgeHits[i % 3], forgeSparkY(i, ph), 12), opacity: ph == "success" ? [1, 1, 0] : forgeSparkOp(forgeHits[i % 3]), duration: ph == "success" ? 0.9 : 1.3, repeat: ph == "wait", curve: ph == "success" ? "easeOut" : "linear", restart: str(seq) + ph)
+            }
+            if ph == "success" {
+                Text("+" + str(res?.e ?? o.e)).font(size: 30, weight: .heavy).monospaced().color(gc).margin(leading: 14 * cw, top: floor(2.4 * lh))
+                    .keyframes(scale: [0.3, 1.25, 1], opacity: [0, 1, 1], times: [0, 0.6, 1], duration: 0.5, curve: "easeOut", restart: seq)
+            }
+            Text(it == nil ? "—" : it.g == "ng" ? ftGrade(f, it.g).name : "[" + upper(it.g) + "] +" + str(it.e)).font(size: 22, weight: .heavy).monospaced().color(gc).margin(leading: 26 * cw, top: floor(4.2 * lh))
+            Text(spans: tuiJoin(forgeRight(f, k, it, can))).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: lh).margin(leading: 26 * cw, top: 3 * lh)
+                .keyframes(opacity: [0.15, 1], duration: 0.45, curve: "easeOut", restart: (it?.key ?? k) + ph)
+            Text(spans: forgeMsg(f, k, it, ph, res)).font(size: farmTui.size, weight: .medium).monospaced().lineHeight(points: lh).lineLimit(1).margin(leading: 2 * cw, top: 12 * lh)
+                .keyframes(opacity: ph == "success" || ph == "break" ? [0, 0, 1] : [1, 1], duration: 0.6, restart: str(seq) + ph)
+            Text(label).font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: lh).color(note != "" ? farmTui.amber : off ? farmTui.faint : farmTui.inv).background(note != "" || off ? farmTui.clear : farmTui.amber).hoverColor(note == "" && off ? farmTui.clear : note != "" ? farmTui.hover : "#FFD98A").pressColor(farmTui.press).pressOpacity(1)
+                .margin(leading: note != "" ? 2 * cw : floor((cols + 4 - count(label)) / 2) * cw, top: (note == "" ? 14 : 13) * lh).cursor(note != "" || !off ? "pointingHand" : "arrow").onTap { emit("farm", note != "" ? "forgeShop" : "forgeHit", nil, nil) }.id("farm-forge-go")
+        }
+        TuiEnd(cols: cols)
+    }.pressOpacity(1).onTap { emit("farm", "noop", nil, nil) }.keyframes(opacity: [0, 1], scale: [0.97, 1], duration: 0.12, curve: "easeOut", restart: f.view)
+}
+
+export let forgeInvKinds = ["forgeFert", "forgeHov", "forgeEquip", "forgeOpenUid", "forgeSellUid", "forgePlant", "forgeBarn", "forgeTrash"]
+func forgeMore(f, kind, a, b) =
+    kind == "forgeHov" ? farmOut([...f, "inv": [...(f.inv ?? [:]), "hov": b == true ? a : (f.inv?.hov == a ? nil : f.inv?.hov)]], []) :
+    kind == "forgeFert" ? farmOut([...f, "tool": "fert", "view": farmBack(f), "seedPick": false], [farmSound("breach-key", 0.3, 1.2)]) :
+    kind == "forgeEquip" ? farmOut(f, [farmAct(["action": "equipTool", "uid": a]), farmSound("breach-key", 0.3, 1)]) :
+    kind == "forgeOpenUid" ? farmForgeOpen(f, a) :
+    kind == "forgeSellUid" ? farmWindow([...f, "view": farmBack(f), "tab": "sell", "mkt": [...(f.mkt ?? [:]), "sell": a, "price": nil]], "market") :
+    kind == "forgePlant" ? farmOut([...f, "seed": a, "tool": "seed", "view": farmBack(f), "seedPick": false], [farmSound("breach-key", 0.3, 1.1)]) :
+    kind == "forgeBarn" ? forgeBarn(farmWindow([...f, "view": farmBack(f)], "barn"), a) :
+    kind == "forgeTrash" ? (a == nil ? farmOut(f, [farmSound("breach-tick", 0.25, 0.7)]) : f.inv?.trash == a ? farmOut([...f, "inv": [...(f.inv ?? [:]), "trash": nil]], [farmAct(["action": "discardTool", "uid": a]), farmSound("breach-tick", 0.4, 0.6)]) : farmOut([...f, "inv": [...(f.inv ?? [:]), "trash": a]], [farmSound("breach-tick", 0.25, 1.2)])) :
+    kind == "forgeMkt" ? forgeMktQ(f, mkFilter(mkQ(f), a)) :
+    kind == "forgeMktBuy" ? farmOut(farmSay(f, l10n("Farm.Mkt.Buying"), "dim"), [farmAct(["action": "marketBuy", "id": a[0], "price": a[1]])]) :
+    kind == "forgeMktCancel" ? farmOut(f, [farmAct(["action": "marketCancel", "id": a])]) :
+    kind == "forgeMktPrice" ? farmOut(mkPriceOp(f, a), [farmSound("breach-key", 0.18, 1.4)]) :
+    kind == "forgeMktList" ? farmOut(farmSay(f, l10n("Farm.Mkt.Listing"), "dim"), [farmAct(["action": "marketList", "uid": a[0], "price": a[1]])]) :
+    farmOut(f, [])
+func forgeMktQ(f, q) = farmOut([...f, "mkt": [...(f.mkt ?? [:]), "q": q], "sel": 0], [mkCall(q), farmSound("breach-key", 0.18, 1.5)])
+func forgeBarn(out, id) = [...out, "farm": [...out.farm, "sel": max(0, findIndex(filter(keys(out.farm.me?.inventory?.barn ?? [:]), x => (out.farm.me.inventory.barn[x] ?? 0) > 0), x => x == id))]]
+func forgeMktAfter(out, action, ok, code) = [...out, "farm": ok && action == "marketList" ? [...out.farm, "tab": "mine", "sel": 0, "mkt": [...(out.farm.mkt ?? [:]), "sell": nil, "price": nil]] : out.farm, "fx": filter(out.fx, x => x.kind != "sound") + [farmSound(ok ? (action == "marketBuy" ? "farm-buy-tool" : "breach-key") : "breach-buzz", ok ? 0.5 : 0.3, ok ? 1 : 1.4)] + (ok || code == "SOLD" || code == "PRICE" ? [mkCall(mkQ(out.farm))] : [])]
+
+export component ToolModel3D(part, e, rgb, size, at, rest = false) {
+    let lk = forgeLook[part] ?? forgeLook.kama
+    let t = max(0, e - 3)
+    Group {
+        Group {
+            Model("farmer.glb").part("farmer_kit").meshes(hide: ["kit.*"], show: ["kit." + part]).position(forgeSub([0, 0, 0], lk[2])).material(.glyphs("#ffffff", alphabets: f3ToolGlyphs, alphabet: "|=", scale: 0.07 / (lk[1] * size), ink: 2.6, fill: 0.4, weight: "bold", inkFloor: 0.3)).hoverable(false)
+            Model("farmer.glb").part("farmer_kit").meshes(hide: ["kit.*"], show: ["kit." + part + ".tip"]).position(forgeSub([0, 0, 0], lk[2])).material(.glyphs(f3KitMix(f3TipRgb[part] ?? [168, 178, 188], rgb, f3Hue(e)), alphabet: e >= 13 ? "#*#*+" : (e >= 10 ? "#*=#+" : (e >= 7 ? "#=+#" : "=#+")), scale: 0.065 / (lk[1] * size), ink: e < 4 ? 2.5 : 2.4 + 0.06 * t + f3Jump(e, 0.1, 0.1, 0), fill: e < 4 ? 0.4 : min(0.95, 0.5 + 0.03 * t + f3Jump(e, 0.05, 0, 0)), weight: "bold", inkFloor: e < 4 ? 0.3 : min(1, 0.4 + 0.045 * t + f3Jump(e, 0.1, 0.1, 0)), live: ["rate": e >= 7 ? 0.15 + 0.08 * (e - 7) : 0, "motion": 1])).hoverable(false)
+            if e >= 4 {
+                Particles3D(count: 3 + round(1.6 * (e - 4)) + f3Jump(e, 2, 3, 3), at: forgeSub(f3TipAt[part] ?? [0, 0, 0], lk[2]), area: [0.45, 0.32, 0.45], velocity: [[-0.05, 0.02, -0.05], [0.05, 0.1 + 0.02 * t, 0.05]], wander: 0.12, life: [1.3, 2.4], glyphs: e >= 10 ? "+'^~*" : (e >= 7 ? "'^~+" : "'`"), color: [f3KitMix(rgb, [255, 255, 255], 0.25 + 0.04 * t), f3KitMix([0, 0, 0], rgb, 0.6)], size: [0.09 + 0.004 * t, 0.04], lit: false, seed: 23)
+            }
+            if e >= 13 {
+                Particles3D(count: 8 + 5 * (e - 13), at: forgeSub(f3TipAt[part] ?? [0, 0, 0], lk[2]), area: [0.6, 0.5, 0.6], velocity: [[-0.05, -0.02, -0.05], [0.05, 0.08, 0.05]], wander: 0.3, life: [1.6, 2.8], glyphs: "*+", color: [f3KitMix(rgb, [255, 255, 255], 0.55), f3KitMix(f3TipRgb[part] ?? [168, 178, 188], rgb, f3Hue(e))], size: [0.11, 0.04], lit: false, seed: 17)
+            }
+        }.rotation(lk[0]).scale(lk[1] * size)
+    }.position(rest ? [at[0], at[1] + lk[3] * lk[1] * size, at[2]] : at).spin([0, 30, 0])
+}
+
+export component ForgeStand(part, e, rgb, cw, lh) {
+    Scene3D(camera: .ortho(size: 1.3, position: [0, 0.6, 4], target: [0, 0.6, 0]), shadows: false) {
+        Light(.ambient, color: "#D8CCB4", intensity: 0.75)
+        Light(.directional, color: "#FFF1DC", intensity: 1.1, direction: [-0.45, -0.9, -0.6])
+        if part != "" {
+            ToolModel3D(part: part, e: e, rgb: rgb, size: 1.1, at: [0, 0.06, 0], rest: true)
+        }
+    }.frame(width: 18 * cw, height: 6 * lh)
+}

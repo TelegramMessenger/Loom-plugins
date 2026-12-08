@@ -1,0 +1,56 @@
+import "./farm.core.module.loom"
+
+let f3PepeEyes = ["eye": ["alphabet": "@", "ink": 1.0, "fill": 1.0, "weight": "bold"], "eyeWhite": ["alphabet": "o", "ink": 1.4, "fill": 0.9, "weight": "bold"]]
+let f3PepeLooks = [
+    "pepe": ["tier": 1, "tint": "#ffffff", "alphabet": "=+.:", "mats": [:], "ink": 1, "fill": 0, "glow": ""],
+    "pepe:gardener": ["tier": 2, "tint": "#7cf070", "alphabet": "=+.:", "mats": ["frogDark": ["alphabet": "~=", "ink": 1.6]], "ink": 1.05, "fill": 0.04, "glow": "#a8f070"],
+    "pepe:ronin": ["tier": 3, "tint": "#2c2c38", "alphabet": "#=", "mats": ["frogLight": ["alphabet": "=#", "ink": 1.6, "fill": 0.1], "frogDark": ["alphabet": "#", "ink": 0.8, "fill": 0.0, "inkFloor": 0], "lip": ["alphabet": "=", "ink": 2.4]], "ink": 0.9, "fill": -0.2, "glow": "#ff4a4a"],
+    "pepe:golden": ["tier": 4, "tint": "#fff27a", "alphabet": "*=+#", "mats": ["frog": ["alphabet": "*=+", "ink": 4.0, "fill": 0.7], "frogLight": ["alphabet": "*+", "ink": 4.0, "fill": 0.9], "frogDark": ["alphabet": "$=", "ink": 3.6, "fill": 0.5], "heart": ["alphabet": "*", "ink": 4.0, "fill": 0.8]], "ink": 1.4, "fill": 0.25, "glow": "#ffd24a"]
+]
+
+export func f3PepeLook(id) = f3PepeLooks[id ?? "pepe"] ?? f3PepeLooks.pepe
+export func f3PepeName(f, id) = farmTr("Farm.Pepe.Name." + (id ?? "pepe"), first(f.catalog?.items ?? [], it => it.id == (id ?? "pepe"))?.name ?? "Plush Pepe")
+export func f3PepeMat(lk, n, hov) = .glyphs(lk.tint, alphabets: [...f3PepeEyes, ...lk.mats], alphabet: lk.alphabet, scale: n > 0.5 ? 0.35 : 0.21, ink: min(4, (hov ? 3.4 : 2.9) * lk.ink), fill: min(1, 0.45 + 0.45 * (1 - n) + lk.fill), weight: "bold", inkFloor: 0.3, live: ["rate": 0, "motion": 1])
+
+let f3Straw = .glyphs("#f0cc78", alphabet: "/\\=", scale: 0.2, ink: 3.0, fill: 0.55, weight: "bold", inkFloor: 0.35)
+let f3Can = .glyphs("#7cc4f0", alphabet: "=#", scale: 0.18, ink: 3.0, fill: 0.6, weight: "bold", inkFloor: 0.35)
+let f3Band = .glyphs("#ff3a3a", alphabet: "=~", scale: 0.18, ink: 3.4, fill: 0.7, weight: "bold", inkFloor: 0.4)
+
+export component F3PepeKit(lk) {
+    if lk.tier == 2 {
+        Group {
+            Mesh(.cylinder).size([0.8, 0.035, 0.8]).position([0, 0, 0]).material(f3Straw).castShadow(false)
+            Mesh(.cylinder).size([0.56, 0.05, 0.56]).position([0, 0.04, 0]).material(f3Straw).castShadow(false)
+            Mesh(.cylinder).size([0.34, 0.05, 0.34]).position([0, 0.085, 0]).material(f3Straw).castShadow(false)
+            Mesh(.cylinder).size([0.12, 0.05, 0.12]).position([0, 0.125, 0]).material(f3Straw).castShadow(false)
+        }.position([0, 0.3, -0.02]).rotation([-6, 0, 0]).attach("head").hoverable(false)
+        Group {
+            Mesh(.box).size([0.13, 0.11, 0.1]).position([0, 0, 0]).material(f3Can).castShadow(false)
+            Mesh(.cylinder).size([0.03, 0.17, 0.03]).position([0.1, 0.03, 0]).rotation([0, 0, -55]).material(f3Can).castShadow(false)
+            Mesh(.box).size([0.09, 0.02, 0.02]).position([0, 0.075, 0]).material(f3Can).castShadow(false)
+        }.position([0.15, -0.06, 0.24]).attach("armR").hoverable(false)
+    }
+    if lk.tier == 3 {
+        Mesh(.cylinder).size([0.6, 0.045, 0.52]).position([0, 0.13, 0]).material(f3Band).castShadow(false).attach("head").hoverable(false)
+        Group {
+            Mesh(.box).size([0.04, 0.03, 0.2]).position([0.05, 0, 0]).rotation([0, 20, -10]).material(f3Band).castShadow(false)
+            Mesh(.box).size([0.04, 0.03, 0.17]).position([-0.04, -0.03, 0]).rotation([0, -15, 12]).material(f3Band).castShadow(false)
+        }.position([0, 0.1, -0.32]).attach("head").hoverable(false)
+    }
+}
+
+export component F3PepeGlow(lk) {
+    if lk.tier == 2 {
+        Particles3D(count: 5, at: [0, 0.75, 0], area: [0.8, 0.5, 0.8], velocity: [[-0.04, 0.02, -0.04], [0.04, 0.1, 0.04]], wander: 0.12, life: [1.3, 2.4], glyphs: "'`", color: ["#f4ffe8", "#60c040"], size: [0.13, 0.05], lit: false, seed: 53)
+    }
+    if lk.tier == 3 {
+        Particles3D(count: 12, at: [0, 0.75, 0], area: [0.9, 0.6, 0.9], velocity: [[-0.05, 0.02, -0.05], [0.05, 0.18, 0.05]], wander: 0.15, life: [1.3, 2.4], glyphs: "'^~+", color: ["#ffffff", "#ff3030"], size: [0.16, 0.06], lit: false, seed: 59)
+    }
+    if lk.tier == 4 {
+        Particles3D(count: 22, at: [0, 0.8, 0], area: [1.0, 0.8, 1.0], velocity: [[-0.06, 0.02, -0.06], [0.06, 0.34, 0.06]], wander: 0.14, life: [1.3, 2.4], glyphs: "+'^~*", color: ["#fff8d8", "#e0a010"], size: [0.17, 0.06], lit: false, seed: 61)
+        Group {
+            Particles3D(count: 10, at: [0.7, 0.7, 0.3], area: [0.3, 0.6, 0.3], velocity: [[-0.02, -0.02, -0.02], [0.02, 0.05, 0.02]], wander: 0.2, life: [1.6, 2.8], glyphs: "*+", color: ["#fff0b0", "#ffb020"], size: [0.16, 0.06], lit: false, seed: 67)
+            Particles3D(count: 10, at: [-0.7, 0.9, -0.3], area: [0.3, 0.6, 0.3], velocity: [[-0.02, -0.02, -0.02], [0.02, 0.05, 0.02]], wander: 0.2, life: [1.6, 2.8], glyphs: "*+", color: ["#fff0b0", "#ffb020"], size: [0.16, 0.06], lit: false, seed: 71)
+        }.spin([0, 75, 0])
+    }
+}

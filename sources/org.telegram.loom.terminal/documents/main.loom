@@ -773,6 +773,7 @@ on change(name) {
     if name == "radarNow" && radarOn { radarStepNow() }
     if name == "farmNow" && farmOn && farmDayDue(farm, farmNow) { emit("farmFx", farmDayTick(farm, farmNow)) }
     if name == "farmNow" && farmOn { emit("farmFx", [...farmSecond(farm.walking == true ? [...farm, "pos": farmPos] : farm, farmNow), "tick": true]) }
+    if name == "farmNow" && farmOn && farm.demo == true && farm.offline != l10n("Farm.Error.Denied") && farmNow - (farm.retryAt ?? farm.syncedAt ?? farmNow) >= 20 { farm = [...farm, "retryAt": farmNow]; emit("farmReconnect") }
     if name == "g3Ms" && screenMode == "farm" { let dt = g3pm < 0 || g3Ms < g3pm ? 0.033 : clamp((g3Ms - g3pm) / 1000, 0, 0.1); g3pm = g3Ms; g3t = g3d.time() ?? (g3t + dt); let nc = f3Frame(g3f, dt, g3t); if nc != g3f { g3f = nc }; if (g3.dDur ?? 0) > 0 && g3t > g3.dT0 + g3.dDur + 0.6 && g3.dKick != g3.dT0 { g3 = [...g3, "dKick": g3.dT0]; emit("g3leg", "d", g3.dseq) }; if g3.walking && (g3.legDur ?? 0) > 0 && g3t > g3.legT0 + g3.legDur + 0.6 && g3.fKick != g3.legT0 { g3 = [...g3, "fKick": g3.legT0]; emit("g3leg", "f", g3.wseq) } }
     if name == "farmBootK" && farmBooting { farmBootTick() }
     if name == "farmPos" && farmOn && count(farm.route ?? []) > 0 { emit("farmFx", farmRouteTick(farm, farmPos)) }
@@ -1012,6 +1013,16 @@ on farmCall(name, input) {
     }
 }
 
+on farmReconnect() {
+    if farm.demo != true || !granted("bot.call") { return }
+    try {
+        let r = await bot.call("hello", ["catalogVersion": 0])
+        if r?.me == nil || farm.demo != true { return }
+        let fresh = [...farm, "demo": false, "offline": "", "offlineWhy": nil, "retryAt": nil, "me": nil, "home": nil, "visit": nil, "session": nil, "catalog": nil, "view": "home"]
+        emit("farmFx", farmReply(fresh, "hello", ["catalogVersion": 0], r, farmNow))
+    } catch err { }
+}
+
 on farmAutoGo(s) {
     autoFr = 1
     try { let w = await bot.call("who", ["session": s]); let r = await bot.call("friends", farmAutoIn(w, s, items(autoPeers) + recent())); emit("farmFx", farmAutoDone(farm, w, r)) } catch err { }
@@ -1071,6 +1082,7 @@ exclusive on farmInvite(s) {
 exclusive on askFarm() {
     try {
         let allowed = await plugin.request("bot.call")
+        if allowed && farm.demo == true { farm = farmStart }
         if !allowed { farm = [...farm, "demo": true, "offline": l10n("Farm.Error.Denied")] }
     } catch err {
         farm = [...farm, "demo": true, "offline": l10n("Farm.Error.Denied")]

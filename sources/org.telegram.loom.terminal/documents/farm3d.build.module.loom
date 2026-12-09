@@ -5,14 +5,16 @@ import "./farm.tui.module.loom"
 
 export func f3TagW(top, on, name) = max(count(name) + 4, on ? count(top) + 4 : 0) * 6.2 + 6
 export component F3Tag(top, on, name, y, cy, cp, bright, k = 1) {
-    Panel3D(.layers, width: f3TagW(top, on, name) / 36.4 * k, depth: .front) {
-        VStack(spacing: 1, alignment: .center) {
-            if on {
-                Text(startsWith(top, "[") ? top : "( " + top + " )").font(size: 10, weight: .heavy).monospaced().color(top == "WOOF!" || startsWith(top, "[") ? farmTui.amber : farmTui.ink).lineLimit(1).padding(h: 2, v: 1).background("#0D0A06E6")
-            }
-            Text("[ " + name + " ]").font(size: 10, weight: .heavy).monospaced().color(bright ? farmTui.amber : farmTui.ink).lineLimit(1).padding(h: 2, v: 1).background("#0D0A06E6")
-        }.frame(width: f3TagW(top, on, name))
-    }.position([0, y, 0]).rotation([0 - cp, cy, 0])
+    for tw in [f3TagW(top, on, name)] key "tag\(tw)" {
+        Panel3D(.layers, width: tw / 36.4 * k, depth: .front) {
+            VStack(spacing: 1, alignment: .center) {
+                if on {
+                    Text(startsWith(top, "[") ? top : "( " + top + " )").font(size: 10, weight: .heavy).monospaced().color(top == "WOOF!" || startsWith(top, "[") ? farmTui.amber : farmTui.ink).lineLimit(1).padding(h: 2, v: 1).background("#0D0A06E6")
+                }
+                Text("[ " + name + " ]").font(size: 10, weight: .heavy).monospaced().color(bright ? farmTui.amber : farmTui.ink).lineLimit(1).padding(h: 2, v: 1).background("#0D0A06E6")
+            }.frame(width: tw)
+        }.position([0, y, 0]).rotation([0 - cp, cy, 0])
+    }
 }
 
 func f3LookCol(item, look) = look == "bad" ? "#ff7a64" : (look == "ghost" ? "#b8c8d2" : (look == "moving" ? "#7a8690" : f3Tint3(item)))

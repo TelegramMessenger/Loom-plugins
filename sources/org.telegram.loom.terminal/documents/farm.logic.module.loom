@@ -136,7 +136,7 @@ export func farmFertKey(f, name) {
 }
 func farmFertFx(e) = e.kind == "fertilized" && e.grade != nil && e.grade != "d"
 export func farmItemName(w) = w == "food" || w == "dogfood" ? "dogFood" : w == "fert" ? "fertilizer" : w
-export let farmCmds = ["plant", "water", "weed", "spray", "harvest", "steal", "clear", "fert", "buy", "sell", "shop", "forge", "inv", "market", "barn", "friends", "visit", "home", "top", "news", "board", "say", "feed", "expand", "prank", "help", "q"]
+export let farmCmds = ["plant", "water", "weed", "spray", "harvest", "steal", "clear", "fert", "buy", "sell", "shop", "forge", "inv", "market", "barn", "friends", "visit", "home", "top", "news", "board", "say", "chat", "feed", "expand", "prank", "help", "q"]
 export func farmSuggest(f, text) {
     let words = filter(split(lower(trim(text)), " "), w => w != "")
     let verb = first(words) ?? ""

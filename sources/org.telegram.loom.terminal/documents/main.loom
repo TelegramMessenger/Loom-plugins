@@ -27,6 +27,7 @@ import "./farm.core.module.loom"
 import "./farm.visit.module.loom"
 import "./farm.social.module.loom"
 import "./farm3d.social3d.module.loom"
+import "./farm.chat.module.loom"
 import "./terminal.data.module.loom"
 import "./terminal.text.module.loom"
 import "./terminal.view.module.loom"
@@ -125,6 +126,7 @@ state shot = false
 state shotUntil = 0
 state liveVis = -1 from time.frame(0.25, 0, farmOn && screenMode == "farm" && farm.me != nil && !farm.demo && granted("bot.call"))
 state liveSeen = -99
+state fchat = fcStart
 state farmPos = nil from p2d.position("farmer", 250)
 state g3 = f3Start
 state g3Ascii = true
@@ -513,6 +515,7 @@ func startBreach() {
 on exitGame() {
     radarOn = false
     if farmOn { emit("liveLeave") }
+    fchat = fcClose(fchat)
     farmOn = false
     breachOn = false
     screenMode = "terminal"
@@ -780,6 +783,7 @@ on change(name) {
     if name == "farmNow" && shot && farmNow > shotUntil { shot = false; farm = farmShareFallback(farm) }
     if name == "liveVis" { liveSeen = farmNow }
     if name == "farmNow" && farmOn && farmNow - liveSeen < 6 && screenMode == "farm" && !farm.demo && farmLiveDue(live, farm, farmNow * 1000) { emit("liveTick") }
+    if name == "farmNow" && farmOn && screenMode == "farm" && fcWorldDue(fchat, farm, farmNow * 1000) { emit("chatPoll") }
     if name == "farmPoll" && farmPoll > 0 && screenMode == "terminal" && farmPlayed && granted("bot.call") { emit("farmFx", farmPollFx(farm)) }
     if name == "chats" && radarOn && radarSince > 0 { emit("radarFx", radarSync(radar, chats, radarNow, reduce)) }
     if name == "bootStep" && booting { advanceBoot(bootStep + 1) }
@@ -999,6 +1003,9 @@ on tap3(id, x, z) {
 on farm(kind, a, b) {
     if g3away != nil && (contains(["tap", "tool", "window", "spot", "walk3", "buy", "close", "home", "visit", "row", "expand"], kind) || startsWith(kind, "b:")) { g3away = nil }
     if kind == "intro" { introOn = false; return }
+    if startsWith(kind, "fc:") { fchat = fcEvent(fchat, kind, a, b, farm); return }
+    if kind == "window" && a == "chat" { fchat = fcToggle(fchat, "world"); return }
+    if kind == "window" { fchat = fcClose(fchat) }
     if kind == "winScroll" && b == true { winAcc = winAcc * a < 0 ? a : winAcc + a; let k = winAcc > 0 ? floor(winAcc / 20) : 0 - floor((0 - winAcc) / 20); winAcc = winAcc - k * 20; for i in range(min(abs(k), 8)) { emit("farm", "winScroll", k, false) }; return }
     if startsWith(kind, "forge") || a == "forge" { emit("farmFx", forgeEvent(farm, kind, a, b, farmNow)); return }
     if kind == "window" && a == "build" { emit("farm", "b:toggle", nil, nil); return }
@@ -1038,8 +1045,45 @@ on farmAutoGo(s) {
 on liveTick() {
     if !farmLiveDue(live, farm, farmNow * 1000) { return }
     live = farmLiveBusy(live, farmNow * 1000)
-    try { live = farmLiveMerge(live, await bot.call("live", farmLiveBeat(farm, live, g3)), farm, farmClock(farm, farmNow)) } catch err { live = farmLiveFail(live, err) }
+    try { let r = await bot.call("live", fcLiveIn(farmLiveBeat(farm, live, g3), fchat, farm)); let t = farmClock(farm, farmNow); live = fcLiveSaid(farmLiveMerge(live, r, farm, t), fchat, r, farm, t); fchat = fcLiveGot(fchat, r, farm) } catch err { live = farmLiveFail(live, err) }
     farm = farmVisitSettle(farm)
+}
+
+on chatSay(room, raw) {
+    let text = trim(raw)
+    let t = farmClock(farm, farmNow)
+    let bad = text == "" ? "" : fcCheck(fchat, farm, text, t, granted("bot.call"))
+    if text == "" || bad != "" { fchat = bad == "" ? fcOpen(fchat, room) : fcNote(fcOpen(fchat, room), bad, "", "warn", t); if bad != "" && bad != "Farm.Chat.Offline" && granted("messages.compose") { plugin.setComposerText(text); line = text }; return }
+    fchat = fcSending(fchat, room, t)
+    try {
+        let r = await bot.call("chat", fcSayIn(farm, room, text))
+        fchat = fcSaid(fchat, room, farmLiveOwner(farm), r)
+        if room == "farm" { g3 = f3Say(f3At(g3, g3d.time()), fcBubble(text), 5); if !live.busy { live = [...live, "at": 0] } }
+    } catch err {
+        fchat = fcFailed(fchat, err, farmClock(farm, farmNow))
+        if fcKeepText(err) && line == "" && granted("messages.compose") { plugin.setComposerText(text); line = text }
+    }
+}
+
+on chatCmd(room, rest) {
+    if contains(farmWindows, farm.view) { emit("farm", "close", nil, nil) }
+    fchat = fcOpen(fchat, room)
+    if rest != "" { emit("chatSay", room, rest) }
+}
+
+on chatPoll() {
+    if !fcWorldDue(fchat, farm, farmNow * 1000) { return }
+    fchat = fcWorldBusy(fchat, farmNow * 1000)
+    try { let r = await bot.call("chat", fcReadIn(fchat, farm)); fchat = fcWorldGot(fchat, r) } catch err { fchat = fcWorldFail(fchat, err, farmClock(farm, farmNow)) }
+}
+
+on chatAct(kind, id) {
+    if farm.demo || !granted("bot.call") { return }
+    if kind == "report" { fchat = fcReported(fchat, id, farmClock(farm, farmNow)) }
+    try {
+        let r = await bot.call(kind == "report" ? "chat" : "admin", kind == "report" ? ["action": "report", "id": id, "session": farm.session ?? ""] : fcAdminIn(farm, kind, id))
+        if kind != "report" { fchat = fcAdminDone(fchat, kind, id, r, farmClock(farm, farmNow)) }
+    } catch err { fchat = fcFailed(fchat, err, farmClock(farm, farmNow)) }
 }
 
 on liveLeave() {
@@ -1150,6 +1194,8 @@ exclusive on askProfile() {
 on composerCommand(raw) {
     let text = screenMode == "farm" && startsWith(raw, "/") && !gameQuit(raw) && count(trim(raw)) > 1 ? substring(raw, 1, count(raw)) : raw
     if screenMode == "breach" && !gameQuit(text) && !startsWith(text, "/") { emit("breachFx", breachEnter(breachGame, breachSpin, breachClock, text)); plugin.setComposerText(""); return }
+    if screenMode == "farm" && !gameQuit(text) && fcVerb(text) != "" { emit("chatCmd", fcVerb(text), fcRest(text)); plugin.setComposerText(""); return }
+    if screenMode == "farm" && fcSendable(fchat, raw) && !gameQuit(trim(raw)) { emit("chatSay", fchat.win, trim(raw)); plugin.setComposerText(""); return }
     if inGame() && gameQuit(text) { emit("exitGame"); return }
     if screenMode == "farm" && text == "ascii" { g3Ascii = !g3Ascii; plugin.setComposerText(""); return }
     if screenMode == "farm" && farmMenuWord(text) != "" { emit("farm", farmMenuWord(text) == "build" ? "b:toggle" : "window", farmMenuWord(text), nil); plugin.setComposerText(""); return }
@@ -1173,6 +1219,8 @@ on composerKey(name, text) {
     if count(fall) > 0 { emit("stopFall") }
     if screenMode == "radar" && name == "escape" { radarKey(name) }
     else if screenMode == "breach" && name == "escape" { emit("exitGame") }
+    else if screenMode == "farm" && fcTakes(fchat, name, text) { fchat = fcKey(fchat, name, farm) }
+    else if screenMode == "farm" && name == "return" && text == "" && fchat.win == "" && fcCanOpen(farm, contains(farmWindows, farm.view)) { fchat = fcOpen(fchat, "farm") }
     else if screenMode == "farm" && farm.build != nil && text == "" && contains(f3BuildKeys, name) { emit("farm", "b:key", name, nil) }
     else if screenMode == "farm" && farmTakes(name, text) { emit("farm", "key", name, nil) }
     else if name == "up" { recall(1) }
@@ -1200,6 +1248,8 @@ on key(name, modifiers) {
         if farmBooting { farmBoot = [...farmBoot, "skip": true] }
         if screenMode == "radar" { radarKey(name) }
         else if screenMode == "breach" { breachKeyed(name) }
+        else if screenMode == "farm" && fcTakes(fchat, name, "") { fchat = fcKey(fchat, name, farm) }
+        else if screenMode == "farm" && name == "return" && fchat.win == "" && fcCanOpen(farm, contains(farmWindows, farm.view)) { fchat = fcOpen(fchat, "farm") }
         else if screenMode == "farm" && farm.build != nil && contains(f3BuildKeys, name) { emit("farm", "b:key", name, nil) }
         else if screenMode == "farm" && farmTakes(name, "") { emit("farm", "key", name, modifiers) }
         else if count(matrix) > 0 { emit("stopMatrix") }
@@ -1283,7 +1333,10 @@ ZStack(alignment: .topLeading) {
                 }.padding(top: farmHudBottom(farm, screen.width ?? 0, insets.leading ?? 0, insets.trailing ?? 0) + insets.top - 2).frame(width: max(1, screen.width ?? 0), alignment: .top).id("farm-away")
             }
             if screenMode == "farm" {
-                FarmSocialLayer(f: farm, live: live, shot: shot, t: farmClock(farm, farmNow), w: screen.width ?? 0, h: max(1, screen.height ?? 0), top: insets.top, hud: farmHudBottom(farm, screen.width ?? 0, insets.leading ?? 0, insets.trailing ?? 0), windows: contains(farmWindows, farm.view))
+                FarmSocialLayer(f: farm, live: live, shot: shot, t: farmClock(farm, farmNow), w: screen.width ?? 0, h: max(1, screen.height ?? 0), top: insets.top, hud: farmHudBottom(farm, screen.width ?? 0, insets.leading ?? 0, insets.trailing ?? 0), windows: contains(farmWindows, farm.view) || fchat.win != "")
+            }
+            if screenMode == "farm" && !shot && fchat.win != "" {
+                FarmChat(c: fchat, f: farm, people: live.visitors ?? [], typed: line, t: farmClock(farm, farmNow), w: screen.width ?? 0, h: max(1, screen.height ?? 0), top: insets.top, hud: farmHudBottom(farm, screen.width ?? 0, insets.leading ?? 0, insets.trailing ?? 0), online: granted("bot.call"))
             }
             if screenMode == "farm" && !shot && farm.build != nil {
                 ZStack(alignment: .topLeading) {

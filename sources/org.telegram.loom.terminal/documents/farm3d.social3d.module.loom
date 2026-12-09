@@ -22,12 +22,15 @@ func f3GhostLabel(v) = v.host == true ? f3HostName(v, true) : farmFitT(v.name ??
 func f3GhostWas(live, v) = first(live.vprev ?? [], o => o.id == v.id)
 func f3GhostHead(from, to, acting) = acting ? 180 : (abs(to[0] - from[0]) + abs(to[1] - from[1]) > 0.3 ? atan2(to[0] - from[0], to[1] - from[1]) * 57.29578 : 0)
 
+func f3GhostChat(live, v, t) = last(filter(live.said ?? [], s => s.from == v.id && t < s.until))
+
 export func f3Ghost(live, v, t) {
     let a = f3GhostAct(live, v, t)
+    let ch = f3GhostChat(live, v, t)
     let at = a != nil && count(a.plots ?? []) > 0 ? f3GhostBed(a.plots[0]) : f3GhostSpot(v)
     let was = f3GhostWas(live, v)
     let clip = a != nil ? (f3GhostClips[a.kind] ?? ["idle", true]) : ["idle", true]
-    return ["id": v.id, "x": at[0], "z": at[1], "h": f3GhostHead(was == nil ? at : f3GhostSpot(was), at, a != nil && count(a.plots ?? []) > 0), "clip": clip[0], "loop": clip[1], "say": f3GhostSay(a), "sayUntil": a != nil ? (a.at ?? 0) + 4200 : 0, "label": f3GhostLabel(v), "wear": farmWearList(v.outfit), "ink": v.host == true ? f3GhostHostInk : f3GhostInk, "seq": a?.id ?? 0, "host": v.host == true]
+    return ["id": v.id, "x": at[0], "z": at[1], "h": f3GhostHead(was == nil ? at : f3GhostSpot(was), at, a != nil && count(a.plots ?? []) > 0), "clip": clip[0], "loop": clip[1], "say": ch != nil ? ch.text : f3GhostSay(a), "sayUntil": ch != nil ? ch.until : (a != nil ? (a.at ?? 0) + 4200 : 0), "label": f3GhostLabel(v), "wear": farmWearList(v.outfit), "ink": v.host == true ? f3GhostHostInk : f3GhostInk, "seq": a?.id ?? 0, "host": v.host == true]
 }
 
 export func f3Ghosts(live, t) = map(slice(filter(live.visitors ?? [], v => v.id != nil), 0, 4), v => f3Ghost(live, v, t))

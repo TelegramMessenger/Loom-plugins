@@ -202,11 +202,11 @@ func farmWeatherLines(f, t, compact, w, chip, phase) {
     let kind = wx.kind ?? "clear"
     return chip != "" && !(farmChipAfter(chip, phase) && (kind == "rain" || kind == "storm")) ? [[tuiSB(farmChipFit(chip, w), farmChipAfter(chip, phase) ? farmTui.ink : farmTui.warn)], [tuiS(farmDayLine(wx.day, t, w), farmTui.dim)]] : [[tuiSB(tuiWeatherArt[kind] ?? "-O-", kind == "storm" ? farmTui.warn : kind == "rain" ? farmTui.water : farmTui.coin), tuiSB(" " + farmSkyLine(wx, t, compact, w - 4), farmTui.ink)], [tuiS(farmDayLine(wx.day, t, w), farmTui.dim)]]
 }
-func farmHudItems(f) = filter(["home", "board", "players", "quests", "build", "shop", "barn", "wardrobe", "forge", "inv", "market", "news", "share", "help"], k => (k != "forge" && k != "inv" || ftOn(f)) && (k != "market" || mkOn(f)) && (farmMine(f) ? k != "home" && k != "board" : !contains(["build", "wardrobe", "share", "forge", "inv"], k)))
+func farmHudItems(f) = filter(["home", "board", "players", "chat", "quests", "build", "shop", "barn", "wardrobe", "forge", "inv", "market", "news", "share", "help"], k => (k != "forge" && k != "inv" || ftOn(f)) && (k != "market" || mkOn(f)) && (farmMine(f) ? k != "home" && k != "board" : !contains(["build", "wardrobe", "share", "forge", "inv"], k)))
 func farmMenuW(m, label, pad) = max(count(label), count(tuiMenuArt[m] ?? tuiIcons[m] ?? "?")) + pad
 func farmHudW1(width) = width < 760 ? 20 : (width >= 1250 ? 27 : 23)
 func farmHudW2(f) = max(10, count(farmGrouped(f.me?.coins ?? 0)) + 4)
-let farmMenuGroups = ["home": 0, "board": 0, "players": 1, "quests": 1, "build": 2, "shop": 2, "barn": 2, "wardrobe": 2, "forge": 2, "inv": 2, "market": 2, "top": 3, "news": 3, "share": 3, "help": 3]
+let farmMenuGroups = ["home": 0, "board": 0, "players": 1, "chat": 1, "quests": 1, "build": 2, "shop": 2, "barn": 2, "wardrobe": 2, "forge": 2, "inv": 2, "market": 2, "top": 3, "news": 3, "share": 3, "help": 3]
 func farmMenuSeps(items) = map(range(count(items)), k => k > 0 && (farmMenuGroups[items[k][0]] ?? 0) != (farmMenuGroups[items[k - 1][0]] ?? 0))
 func farmMenuLw(items) = reduce(items, 4, (a, m) => max(a, count(m[1])))
 func farmDropRow(m, label, badge, on, lw) = [tuiSB(" " + tuiCenter(tuiMenuArt[m] ?? tuiIcons[m] ?? "?", 5) + "  ", tuiOnC(on, m == "home" ? farmTui.amber : farmTui.dim)), tuiSB(padEnd(label, lw), tuiOnC(on, farmTui.ink)), tuiSB(padStart(badge > 0 ? tuiBadge(badge) : "", 6) + " ", tuiOnC(on, farmTui.bad))]

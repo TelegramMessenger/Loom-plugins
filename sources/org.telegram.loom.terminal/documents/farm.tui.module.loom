@@ -10,7 +10,7 @@ export let farmTk = farmTuiSkins[farmTuiPick]
 
 export let tuiToolArt = ["empty": ["||||", "\\__/"], "fert": ["\\v/", "[F]"], "cursor": [".-.", "( o )"], "shovel": ["|", "\\_/"], "seed": ["\\|/", "_|_"], "water": ["~~~", "' ' '"], "weed": ["x x", "\\|/\\|/"], "spray": ["ж", "ж  ж"], "hand": ["oOo", "\\___/"]]
 export let tuiToolInk = ["empty": "#7E6C4E", "fert": "#C9A06A", "cursor": "#F4E6C4", "shovel": "#D8A878", "seed": "#9AD67E", "water": "#7EC8F0", "weed": "#B8D878", "spray": "#FF8A70", "hand": "#FFD45E"]
-export let tuiMenuArt = ["players": ":) :)", "quests": "[✓]", "shop": "[$]", "barn": "/#\\", "top": "#1", "news": "(!)", "help": "(?)", "home": "<--", "board": "[=]", "build": "T[#]", "forge": "_T_", "inv": "[::]", "market": "<$>", "menu": "[≡]"]
+export let tuiMenuArt = ["players": ":) :)", "quests": "[✓]", "shop": "[$]", "barn": "/#\\", "top": "#1", "news": "(!)", "help": "(?)", "home": "<--", "board": "[=]", "chat": "(..)", "build": "T[#]", "forge": "_T_", "inv": "[::]", "market": "<$>", "menu": "[≡]"]
 export let tuiWeatherArt = ["clear": "-O-", "breeze": "~ ~", "windy": "~~~", "rain": "'''", "storm": "/!\\", "fog": "==="]
 
 export func tuiS(t, c) = ["text": t, "color": c]

@@ -1,0 +1,150 @@
+import "./farm.core.module.loom"
+import "./farm.tui.module.loom"
+import "./farm.visit.module.loom"
+
+export let fcMax = 140
+export let fcKeep = 50
+export let fcGap = 3000
+export let fcBubbleMs = 5000
+export let fcOthersInk = "#B8D0E0"
+export let fcStart = ["win": "", "sel": -1, "acc": 0, "note": nil, "sentAt": 0, "farm": ["owner": nil, "lines": [], "seen": 0, "unread": 0], "world": ["lines": [], "seen": 0, "at": 0, "busy": false, "poll": 4000, "loaded": false, "off": false]]
+
+func fcRoomOf(c, room) = room == "world" ? c.world : c.farm
+export func fcFarmLines(c, f) = c.farm.owner != nil && str(c.farm.owner) == str(farmLiveOwner(f)) ? c.farm.lines : []
+export func fcLines(c, f) = c.win == "world" ? c.world.lines : fcFarmLines(c, f)
+func fcMerge(old, lines) = fcLast(sortBy(old + filter(lines, l => l.id != nil && !any(old, o => o.id == l.id)), l => l.id))
+func fcLast(all) = slice(all, max(0, count(all) - fcKeep), count(all))
+func fcTop(lines, seen) = reduce(lines, seen, (m, l) => max(m, l.id ?? 0))
+func fcNews(lines, seen) = count(filter(lines, l => (l.id ?? 0) > seen && l.mine != true))
+
+export func fcCanOpen(f, windowOpen) = f.me != nil && !windowOpen && f.build == nil && f.seedPick != true && f.fertPick != true && f.menu != true && f.bubble == nil && f.shareCard != true && f.raidResult == nil
+export func fcOpen(c, room) = [...c, "win": room, "sel": -1, "acc": 0, "world": room == "world" ? [...c.world, "at": 0] : c.world, "farm": room == "farm" ? [...c.farm, "unread": 0] : c.farm]
+export func fcToggle(c, room) = c.win == room ? [...c, "win": "", "sel": -1] : fcOpen(c, room)
+export func fcClose(c) = c.win == "" ? c : [...c, "win": "", "sel": -1]
+export func fcNote(c, key, arg, tone, t) = [...c, "note": ["text": l10n(key, arg), "tone": tone, "at": t]]
+
+export func fcLiveIn(inp, c, f) = [...inp, "chat": c.farm.owner != nil && str(c.farm.owner) == str(farmLiveOwner(f)) ? c.farm.seen : 0]
+export func fcLiveGot(c, r, f) = r?.chat == nil || str(r.owner) != str(farmLiveOwner(f)) ? c : fcFarmAdd(c, r.owner, r.chat)
+func fcFarmAdd(c, owner, lines) {
+    let same = c.farm.owner != nil && str(c.farm.owner) == str(owner)
+    let old = same ? c.farm.lines : []
+    let seen = same ? c.farm.seen : 0
+    let unread = c.win == "farm" ? 0 : (same ? c.farm.unread ?? 0 : 0) + (same ? fcNews(lines, seen) : 0)
+    return [...c, "farm": ["owner": owner, "lines": fcMerge(old, lines), "seen": fcTop(lines, seen), "unread": unread]]
+}
+export func fcBubble(text) = farmFitT(text, 34)
+func fcFresh(c0, r, f, t) = r?.chat == nil || str(r.owner) != str(farmLiveOwner(f)) ? [] : filter(r.chat, l => l.mine != true && (l.id ?? 0) > (c0.farm.owner != nil && str(c0.farm.owner) == str(r.owner) ? c0.farm.seen : 0) && (l.at ?? 0) > t - 8000)
+export func fcLiveSaid(live, c0, r, f, t) {
+    let fresh = fcFresh(c0, r, f, t)
+    let kept = filter(live.said ?? [], s => s.until > t && !any(fresh, l => l.from == s.from))
+    let said = kept + map(fresh, l => ["from": l.from, "text": fcBubble(l.text ?? ""), "until": max(l.at ?? t, t) + fcBubbleMs])
+    let toasts = map(fresh, l => ["text": farmFitT(l.name ?? "?", 12) + ": " + (l.text ?? ""), "c": l.host == true ? farmTui.amber : fcOthersInk, "at": t, "key": "chat" + str(l.id)])
+    let all = (live.toasts ?? []) + toasts
+    return count(fresh) == 0 && count(said) == count(live.said ?? []) ? live : [...live, "said": said, "toasts": slice(all, max(0, count(all) - 4), count(all))]
+}
+
+export func fcWorldDue(c, f, nowMs) = c.win == "world" && (!c.world.busy || nowMs - (c.world.at ?? 0) > 20000) && f.me != nil && !f.demo && (f.session ?? "") != "" && nowMs - (c.world.at ?? 0) >= (c.world.poll ?? 4000)
+export func fcWorldBusy(c, nowMs) = [...c, "world": [...c.world, "busy": true, "at": nowMs]]
+export func fcReadIn(c, f) = ["action": "read", "room": "world", "since": c.world.seen ?? 0, "session": f.session ?? ""]
+export func fcWorldGot(c, r) = [...c, "world": [...c.world, "busy": false, "loaded": true, "off": false, "poll": clamp(r?.poll ?? 4000, 3000, 10000), "lines": fcMerge(c.world.lines, r?.lines ?? []), "seen": fcTop(r?.lines ?? [], c.world.seen ?? 0)]]
+export func fcWorldFail(c, err, t) = fcWorldFail1([...c, "world": [...c.world, "busy": false, "loaded": true, "off": fcCode(err) == "DISABLED" || fcCode(err) == "MAINTENANCE", "poll": fcCode(err) == "DISABLED" || fcCode(err) == "MAINTENANCE" ? 60000 : clamp((c.world.poll ?? 4000) * 2, 8000, 30000)]], err, t)
+func fcWorldFail1(c, err, t) = fcCode(err) == "DISABLED" ? fcNote(c, "Farm.Chat.Off", "", "warn", t) : c
+
+export func fcCode(err) = err?.parameters?.code ?? (err?.type ?? "")
+export func fcSayIn(f, room, text) = room == "farm" ? ["action": "say", "room": "farm", "owner": farmLiveOwner(f), "text": text, "session": f.session ?? ""] : ["action": "say", "room": "world", "text": text, "session": f.session ?? ""]
+export func fcCheck(c, f, text, t, online) = !online || f.demo || f.me == nil ? "Farm.Chat.Offline" : count(text) > fcMax ? "Farm.Chat.Err.long" : t - (c.sentAt ?? 0) < fcGap ? "Farm.Chat.Err.rate" : ""
+export func fcSending(c, room, t) = [...c, "win": room, "sel": -1, "note": nil, "sentAt": t]
+export func fcSaid(c, room, owner, r) = room == "world" ? [...c, "world": [...c.world, "lines": fcMerge(c.world.lines, r?.line == nil ? [] : [r.line])]] : (c.farm.owner != nil && str(c.farm.owner) == str(owner) ? [...c, "farm": [...c.farm, "lines": fcMerge(c.farm.lines, r?.line == nil ? [] : [r.line])]] : [...c, "farm": ["owner": owner, "lines": r?.line == nil ? [] : [r.line], "seen": 0, "unread": 0]])
+func fcErrKey(err) = fcCode(err) == "BAD_TEXT" ? "Farm.Chat.Err." + (err?.parameters?.reason ?? "long") : fcCode(err) == "LIMIT" ? (err?.parameters?.reason == "day" ? "Farm.Chat.Err.day" : "Farm.Chat.Err.rate") : contains(["NOT_HERE", "MUTED", "DISABLED", "NOT_FOUND", "MAINTENANCE"], fcCode(err)) ? "Farm.Chat.Err." + fcCode(err) : "Farm.Chat.Err.other"
+export func fcFailed(c, err, t) = [...c, "sentAt": 0, "note": ["text": l10n(fcErrKey(err), str(max(1, ceil((err?.parameters?.retryAfter ?? 60) / 60)))), "tone": "warn", "at": t]]
+export func fcKeepText(err) = !(fcCode(err) == "BAD_TEXT" && err?.parameters?.reason == "repeat")
+
+export func fcReported(c, id, t) = fcNote([...c, "sel": -1, "world": [...c.world, "lines": filter(c.world.lines, l => l.id != id)], "farm": [...c.farm, "lines": filter(c.farm.lines, l => l.id != id)]], "Farm.Chat.Reported", "", "fg", t)
+export func fcAdminIn(f, kind, id) = ["cmd": kind == "del" ? "chatdel" : "mute", "args": kind == "del" ? str(id) : "#" + str(id), "session": f.session ?? ""]
+export func fcAdminDone(c, kind, id, r, t) = [...(kind == "del" ? [...c, "world": [...c.world, "lines": filter(c.world.lines, l => l.id != id)], "farm": [...c.farm, "lines": filter(c.farm.lines, l => l.id != id)]] : c), "sel": -1, "note": ["text": farmFitT(r?.text ?? "", 80), "tone": "fg", "at": t]]
+
+export func fcVerb(text) = fcVerb1(split(trim(text), " "), trim(text))
+func fcVerb1(words, text) = lower(words[0] ?? "") == "chat" ? "world" : (lower(words[0] ?? "") == "say" && !startsWith(words[1] ?? "", "@") ? "farm" : "")
+export func fcRest(text) = trim(substring(trim(text), count(split(trim(text), " ")[0] ?? ""), count(trim(text))))
+export func fcSendable(c, raw) = c.win != "" && trim(raw) != "" && !startsWith(trim(raw), "/")
+export func fcTakes(c, name, text) = c.win != "" && (name == "escape" || (text == "" && contains(["up", "down", "left", "right", "pageUp", "pageDown"], name)))
+
+func fcStep(c, n, k) = [...c, "sel": clamp((c.sel ?? -1) + k, -1, max(-1, n - 1))]
+export func fcKey(c, name, f) = name == "escape" ? fcClose(c) : name == "left" || name == "right" ? fcOpen(c, c.win == "farm" ? "world" : "farm") : fcStep(c, count(fcLines(c, f)), name == "up" ? 1 : (name == "down" ? -1 : (name == "pageUp" ? 5 : -5)))
+export func fcEvent(c, kind, a, b, f) = kind == "fc:close" ? fcClose(c) : kind == "fc:tab" ? fcOpen(c, a) : kind == "fc:pick" ? [...c, "sel": c.sel == count(fcLines(c, f)) - 1 - a ? -1 : count(fcLines(c, f)) - 1 - a] : kind == "fc:scroll" ? fcScroll(c, count(fcLines(c, f)), a, b) : c
+func fcScroll(c, n, dy, precise) = precise ? fcScroll1([...c, "acc": (c.acc ?? 0) * dy < 0 ? dy : (c.acc ?? 0) + dy], n) : fcStep(c, n, dy > 0 ? 1 : (dy < 0 ? -1 : 0))
+func fcScroll1(c, n) = abs(c.acc) < 24 ? c : fcStep([...c, "acc": c.acc - (c.acc > 0 ? 24 : -24)], n, c.acc > 0 ? 1 : -1)
+
+func fcInk(l) = l.mine == true ? farmTui.seed : (l.host == true ? farmTui.amber : fcOthersInk)
+func fcName(l) = farmFitT(l.name ?? "?", 14)
+func fcLineRows(l, i, cols, on) {
+    let nm = fcName(l) + " "
+    let wrap = tuiWrap(l.text ?? "", max(10, cols - count(nm) - 1), 5)
+    return map(range(count(wrap)), k => ["k": str(l.id) + "." + str(k), "li": i, "on": on, "spans": [tuiSB(k == 0 ? nm : padEnd("", count(nm)), tuiOnC(on, fcInk(l))), tuiS(wrap[k], tuiOnC(on, farmTui.ink))]])
+}
+func fcBtns(l, admin) = (l.mine == true ? [] : [["Farm.Chat.Report", "report"]]) + (admin ? [["Farm.Chat.Del", "del"], ["Farm.Chat.Mute", "mute"]] : [])
+func fcDetail(l, i, t, admin) = ["k": "d" + str(l.id), "li": i, "on": false, "id": l.id, "btns": fcBtns(l, admin), "spans": [tuiS("  " + l10n("Farm.Lv", str(l.level ?? 1)) + " · " + farmAgo(max(0, t - (l.at ?? t))) + "  ", farmTui.dim)]]
+export func fcRows(c, f, cols, t) {
+    let ls = fcLines(c, f)
+    let n = count(ls)
+    let si = c.sel < 0 || n == 0 ? -1 : n - 1 - min(c.sel, n - 1)
+    return reduce(range(n), [], (a, i) => a + fcLineRows(ls[i], i, cols, i == si) + (i == si ? [fcDetail(ls[i], i, t, f.me?.admin == true)] : []))
+}
+export func fcView(rows, c, cap) {
+    let n = count(rows)
+    let s = findIndex(rows, r => r.on == true)
+    let end = c.sel < 0 || s < 0 ? n : (s >= n - cap ? n : s + cap)
+    return ["start": max(0, end - cap), "end": end, "rows": slice(rows, max(0, end - cap), end)]
+}
+export func fcCols(w) = clamp(floor(min(440, w * 0.42) / farmTui.cw) - 4, 30, 51)
+export func fcTopY(f, top, hud) = top + hud + (f.view == "visit" && f.visit != nil ? 66 : 4)
+export func fcCap(h, top, hud, f, note) = clamp(floor((h - fcTopY(f, top, hud) - 250) / farmTui.lh) - 8 - (note ? 1 : 0), 3, 14)
+func fcPeople(f, people) = filter(people, v => str(v.id) != str(f.me?.id))
+export func fcInfo(c, f, people, online) = !online || f.demo ? l10n("Farm.Chat.Offline") : c.win == "world" ? (c.world.off ? l10n("Farm.Chat.Off") : l10n("Farm.Chat.WorldInfo")) : count(fcPeople(f, people)) == 0 ? l10n("Farm.Chat.Alone") : l10n("Farm.Chat.Here", join(map(slice(fcPeople(f, people), 0, 4), v => farmFitT(v.name ?? "?", 14)), ", ") + (count(fcPeople(f, people)) > 4 ? " +" + str(count(fcPeople(f, people)) - 4) : ""))
+export func fcEmpty(c) = c.win == "world" ? (c.world.loaded ? "Farm.Chat.WorldEmpty" : "Farm.Loading") : "Farm.Chat.FarmEmpty"
+func fcTail(t, n) = count(t) <= n ? t : "…" + substring(t, count(t) - n + 1, count(t))
+export func fcInput(typed, cols) = typed == "" ? [tuiSB("> ", farmTui.amber), tuiS(farmFitT(l10n("Farm.Chat.Hint"), cols - 3), farmTui.faint)] : [tuiSB("> ", farmTui.amber), tuiS(fcTail(typed, cols - 12), startsWith(typed, "/") ? farmTui.dim : farmTui.ink), tuiSB("_", farmTui.amber), tuiS(padStart(str(count(typed)) + "/" + str(fcMax), max(1, cols - 3 - count(fcTail(typed, cols - 12)))), count(typed) > fcMax ? farmTui.bad : farmTui.faint)]
+export func fcTabLabel(c, room) = l10n("Farm.Chat.Tab." + room) + (room == "farm" && (c.farm.unread ?? 0) > 0 && c.win != "farm" ? " " + tuiBadge(c.farm.unread) : "")
+export func fcNoteOn(c, t) = c.note != nil && t - (c.note.at ?? 0) < 6000
+
+export component FarmChat(c, f, people, typed, t, w, h, top, hud, online) {
+    let cols = fcCols(w)
+    let note = fcNoteOn(c, t)
+    let cap = fcCap(h, top, hud, f, note)
+    let rows = fcRows(c, f, cols, t)
+    let v = fcView(rows, c, cap)
+    let e = farmTui.edge
+    HStack(spacing: 0, alignment: .top) {
+        TuiCard {
+            TuiHead(cols: cols, title: l10n("Farm.Chat.Title"), close: "fc:close", closeId: "farm-chat-close")
+            TuiTabs(cols: cols, tabs: ["farm", "world"], labels: [fcTabLabel(c, "farm"), fcTabLabel(c, "world")], cur: c.win, kind: "fc:tab")
+            Text(spans: tuiJoin([[tuiS(farmTk.lj + tuiRule(farmTk.h, cols + 2) + farmTk.rj, e)], tuiMid([tuiS(farmFitT(fcInfo(c, f, people, online), cols), farmTui.dim)], cols, e, true), tuiMid([tuiS(v.start > 0 ? " ▲ " + l10n("Farm.Chat.More") : "", farmTui.faint)], cols, e, true)])).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+            if count(rows) == 0 {
+                Text(spans: tuiJoin([tuiMid([tuiS(" " + farmFitT(l10n(fcEmpty(c)), cols - 1), farmTui.faint)], cols, e, true)] + map(range(max(0, cap - 1)), i => tuiMid([], cols, e, true)))).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+            }
+            if count(rows) > 0 && count(v.rows) < cap {
+                Text(spans: tuiJoin(map(range(cap - count(v.rows)), i => tuiMid([], cols, e, true)))).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+            }
+            for r in v.rows key r.k {
+                if r.btns != nil {
+                    HStack(spacing: 0, alignment: .center) {
+                        Text(farmTk.wv).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(e).frame(width: 2 * farmTui.cw, alignment: .leading)
+                        Text(spans: r.spans).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).lineLimit(1).margin(trailing: farmTui.cw)
+                        for bt in r.btns key bt[1] {
+                            Text("[ " + l10n(bt[0]) + " ]").font(size: farmTui.size, weight: .heavy).monospaced().lineHeight(points: farmTui.lh).color(bt[1] == "report" ? farmTui.inv : farmTui.bad).background(bt[1] == "report" ? farmTui.amber : farmTui.clear).hoverColor(bt[1] == "report" ? "#FFD98A" : farmTui.hover).pressColor(farmTui.press).pressOpacity(1).margin(trailing: farmTui.cw)
+                                .cursor("pointingHand").onTap { emit("chatAct", bt[1], r.id) }.id("farm-chat-" + bt[1])
+                        }
+                        Spacer()
+                        Text(" " + farmTk.wv).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh).color(e)
+                    }.frame(width: (cols + 4) * farmTui.cw)
+                } else {
+                    TuiRow(cols: cols, on: r.on) {
+                        Text(spans: r.spans).font(size: farmTui.size, weight: r.on ? .heavy : .medium).monospaced().lineHeight(points: farmTui.lh).lineLimit(1).frame(width: cols * farmTui.cw, alignment: .leading)
+                    }.cursor("pointingHand").pressOpacity(1).onTap { emit("farm", "fc:pick", r.li, nil) }.id("farm-chat-row-" + r.k)
+                }
+            }
+            Text(spans: tuiJoin([[tuiS(farmTk.lj + tuiRule(farmTk.h, cols + 2) + farmTk.rj, e)]] + (note ? [tuiMid([tuiS(farmFitT(c.note.text, cols), c.note.tone == "warn" ? farmTui.warn : farmTui.seed)], cols, e, true)] : []) + [tuiMid(fcInput(typed, cols), cols, e, true), tuiMid([tuiS(farmFitT(l10n("Farm.Chat.Keys"), cols), farmTui.faint)], cols, e, true)] + [tuiBottom(cols, e, true)])).font(size: farmTui.size).monospaced().lineHeight(points: farmTui.lh)
+        }.onTap { emit("farm", "fc:noop", nil, nil) }.onScroll { emit("farm", "fc:scroll", dy, precise) }
+        Spacer()
+    }.margin(leading: 10, top: fcTopY(f, top, hud)).frame(width: max(1, w - 22)).id("farm-chat")
+}

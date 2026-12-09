@@ -982,8 +982,7 @@ on tap3d(id, x, y, z) {
 on hover3d(id, x, y, z) {
     if screenMode != "farm" || farm.g3 != true { return }
     if farm.build != nil { if g3hov != "" { g3hov = "" }; if (id ?? "") != "" { let q = f3GroundPt(f3Eye(g3f), [x, y, z]); g3ga = f3Base(farm.build.sel ?? "") == "tarp" ? f3BedSnap(q) : [f3Snap(q[0]), f3Snap(q[1])] }; g3gh = id ?? ""; return }
-    let hid = f3CrowHov(g3cw, id ?? "")
-    let h = f3HovBed(hid) >= 0 || f3HovSpotL(hid, g3lay) != "" ? hid : ""
+    let h = f3HovPick(f3CrowHov(g3cw, id ?? ""), g3lay, f3Eye(g3f), [x, y, z])
     if h == g3hov { return }
     g3hov = h
     emit("farm", "peek", f3HovSpotL(h, g3lay), f3HovBed(h))

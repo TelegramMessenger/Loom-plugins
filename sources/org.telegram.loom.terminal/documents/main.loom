@@ -774,7 +774,7 @@ on change(name) {
     if name == "farmNow" && farmOn && farmDayDue(farm, farmNow) { emit("farmFx", farmDayTick(farm, farmNow)) }
     if name == "farmNow" && farmOn { emit("farmFx", [...farmSecond(farm.walking == true ? [...farm, "pos": farmPos] : farm, farmNow), "tick": true]) }
     if name == "farmNow" && farmOn && farm.demo == true && farm.offline != l10n("Farm.Error.Denied") && farmNow - (farm.retryAt ?? farm.syncedAt ?? farmNow) >= 20 { farm = [...farm, "retryAt": farmNow]; emit("farmReconnect") }
-    if name == "g3Ms" && screenMode == "farm" { let dt = g3pm < 0 || g3Ms < g3pm ? 0.033 : clamp((g3Ms - g3pm) / 1000, 0, 0.1); g3pm = g3Ms; g3t = g3d.time() ?? (g3t + dt); let nc = f3Frame(g3f, dt, g3t); if nc != g3f { g3f = nc }; if (g3.dDur ?? 0) > 0 && g3t > g3.dT0 + g3.dDur + 0.6 && g3.dKick != g3.dT0 { g3 = [...g3, "dKick": g3.dT0]; emit("g3leg", "d", g3.dseq) }; if g3.walking && (g3.legDur ?? 0) > 0 && g3t > g3.legT0 + g3.legDur + 0.6 && g3.fKick != g3.legT0 { g3 = [...g3, "fKick": g3.legT0]; emit("g3leg", "f", g3.wseq) } }
+    if name == "g3Ms" && screenMode == "farm" { let dt = g3pm < 0 || g3Ms < g3pm ? 0.033 : clamp((g3Ms - g3pm) / 1000, 0, 0.1); g3pm = g3Ms; g3t = g3d.time() ?? (g3t + dt); let nc = f3Frame(g3f, dt, g3t); if nc != g3f { g3f = nc }; g3Unstick(g3t) }
     if name == "farmBootK" && farmBooting { farmBootTick() }
     if name == "farmPos" && farmOn && count(farm.route ?? []) > 0 { emit("farmFx", farmRouteTick(farm, farmPos)) }
     if name == "farmNow" && shot && farmNow > shotUntil { shot = false; farm = farmShareFallback(farm) }
@@ -867,8 +867,14 @@ on mount(game) {
     emit("mountGame", game)
 }
 
+func g3Unstick(T) {
+    if f3Unstick(g3, T, "d") { g3 = [...g3, "dKick": T]; emit("g3leg", "d", g3.dseq) }
+    if f3Unstick(g3, T, "f") { g3 = [...g3, "fKick": T]; emit("g3leg", "f", g3.wseq) }
+}
+
 func g3Tick() {
     if farm.g3 != true { return }
+    g3Unstick(g3d.time() ?? g3.clock)
     g3 = f3Idle(g3, farmNow, f3DogAwake(farm, farmClock(farm, farmNow)), contains(farmMine(farm) ? (farm.me?.pets ?? []) : (farm.visit?.pets ?? []), "pepe"), farmNightOf(farm, farmWeatherOf(farm, farmClock(farm, farmNow)), farmClock(farm, farmNow)), g3d.time())
     crowTick()
     let ex = farmEventFx(farm, farmClock(farm, farmNow))

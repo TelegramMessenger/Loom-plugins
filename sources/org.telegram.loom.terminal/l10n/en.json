@@ -555,7 +555,7 @@
 "Farm.Build.Unavailable":"Building needs the farm update. Try again soon",
 "Farm.Build.Visiting":"You can build only on your own farm",
 "Farm.Build.Why.OUT_OF_BOUNDS":"Too far: keep it on the flat land",
-"Farm.Build.Why.BLOCKED":"Not on the beds, the house, the pond or the road",
+"Farm.Build.Why.BLOCKED":"Not on the beds, the house or the pond",
 "Farm.Build.Why.OVERLAP":"It overlaps %1$@",
 "Farm.Build.Why.BRIDGE_SPAN":"A bridge must span the pond",
 "Farm.Build.Why.BAD_ROT":"It can't turn that way",

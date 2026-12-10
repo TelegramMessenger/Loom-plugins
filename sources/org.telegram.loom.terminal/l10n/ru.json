@@ -555,7 +555,7 @@
 "Farm.Build.Unavailable":"Стройке нужно обновление фермы. Попробуйте чуть позже",
 "Farm.Build.Visiting":"Строить можно только на своей ферме",
 "Farm.Build.Why.OUT_OF_BOUNDS":"Слишком далеко: ставьте на ровной земле",
-"Farm.Build.Why.BLOCKED":"Не на грядки, дом, пруд или дорогу",
+"Farm.Build.Why.BLOCKED":"Не на грядки, дом или пруд",
 "Farm.Build.Why.OVERLAP":"Мешает: %1$@",
 "Farm.Build.Why.BRIDGE_SPAN":"Мост должен перекрывать пруд",
 "Farm.Build.Why.BAD_ROT":"Так повернуть нельзя",

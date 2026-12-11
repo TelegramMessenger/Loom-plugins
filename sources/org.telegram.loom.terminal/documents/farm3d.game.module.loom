@@ -83,8 +83,7 @@ export func f3RingArt(s) = s == 0 ? " .-=~~~~=-.\n(          )\n '-=____=-' " : 
 export func f3BedArt(s, k) = s == 0 ? (k % 2 == 0 ? "+--          --+\n|              |\n\n|              |\n+--          --+" : " +-          -+\n                \n\n                \n +-          -+") : (s == 1 ? "[==          ==]\n\n\n\n[==          ==]" : ".-~~--~~--~~--~.\n:              :\n:              :\n:              :\n'-~~--~~--~~--~'")
 export func f3Through(e, p) = abs(p[1] - e[1]) < 0.001 ? [p[0], p[2]] : [e[0] + (p[0] - e[0]) * (0.3 - e[1]) / (p[1] - e[1]), e[2] + (p[2] - e[2]) * (0.3 - e[1]) / (p[1] - e[1])]
 export func f3TapThrough(c, id, x, y, z) = id != "farmer" && id != "f3tool" && id != "" ? [id, x, z] : f3TapGround(f3Through(f3Eye(c), [x, y, z]))
-export func f3HovPick(hid, lay, eye, p) = f3HovBed(hid) < 0 && f3HovSpotL(hid, lay) != "" ? hid : (f3OnPlant(f3HovBed(hid), p) ? hid : (f3BedAt(f3Through(eye, p)) != nil ? "bed\(f3BedAt(f3Through(eye, p)))" : ""))
-func f3OnPlant(i, p) = i >= 0 && p[1] > 0.45 && abs(p[0] - f3BedX(i)) < 1.0 && abs(p[2] - f3BedZ(i)) < 0.7
+export func f3HovPick(hid, lay) = f3HovBed(hid) >= 0 || f3HovSpotL(hid, lay) != "" ? hid : ""
 func f3TapGround(q) = [f3BedAt(q) != nil ? "bed\(f3BedAt(q))" : "", q[0], q[1]]
 export func f3TreeKind(o) = replace(o.model, ".glb", "")
 export func f3TreePart(o, p) = f3TreeKind(o) + "." + ["a", "b", "c"][floor(f3Hash(o.x * 3.1 + o.z * 1.7) * 3) % 3] + "." + p
@@ -280,13 +279,13 @@ export component Farm3D(g, c, ft, beds, f, t, width, height, reduce = false, asc
                 let b = beds[i] ?? f3NoBed
                 Model("bed.glb").material(.glyphs("#ffffff", alphabet: b.dry ? "/\\_ :" : ":;=+", scale: 0.75, ink: sel == "bed\(i)" ? 3.6 : 2.6, fill: 0.3)).position([f3BedX(i), 0, f3BedZ(i)]).play("pick", loop: false, time: b.soil).speed(0).ascii(.standard, exposure: hov == "bed\(i)" ? 1.2 : 0.8).id("bed\(i)")
                 if b.part != "" {
-                    Model("crops.glb").id("bed\(i)").position([f3BedX(i), 0.24, f3BedZ(i)]).scale(1.15).part(b.part).rotation([(1 - b.hp) * 16 + (b.dry ? 9 : 0), 0, 0]).sway(push: ["farmer", "dog"], amount: b.dry ? 1.2 : 0.7).material(.glyphs(b.over ? "#e2bc8c" : "#ffffff", alphabets: cgN, alphabet: b.rot > 0 ? "%,.%" : "o@0Q#", scale: n > 0.5 ? 0.42 : 0.252, ink: (3 - 1.7 * n) * (0.55 + 0.45 * b.hp), fill: f3DayFill(0.5 * (0.6 + 0.4 * b.hp), n), live: ["rate": 0, "motion": 0.6, "wind": 0.3, "light": 0.4])).ascii(.hero, detail: 2).id("bed\(i)")
+                    Model("crops.glb").hoverable(false).position([f3BedX(i), 0.24, f3BedZ(i)]).scale(1.15).part(b.part).rotation([(1 - b.hp) * 16 + (b.dry ? 9 : 0), 0, 0]).sway(push: ["farmer", "dog"], amount: b.dry ? 1.2 : 0.7).material(.glyphs(b.over ? "#e2bc8c" : "#ffffff", alphabets: cgN, alphabet: b.rot > 0 ? "%,.%" : "o@0Q#", scale: n > 0.5 ? 0.42 : 0.252, ink: (3 - 1.7 * n) * (0.55 + 0.45 * b.hp), fill: f3DayFill(0.5 * (0.6 + 0.4 * b.hp), n), live: ["rate": 0, "motion": 0.6, "wind": 0.3, "light": 0.4])).ascii(.hero, detail: 2).id("bed\(i)")
                 }
                 if b.over {
                     Particles3D(count: 10, at: [f3BedX(i), 0.95, f3BedZ(i)], area: [1.5, 0.5, 1.1], wander: 0.9, life: 2.5, glyphs: "~", color: ["#2c2418", "#5a4a30"], size: [0.09, 0.07], seed: 90 + i)
                 }
                 if b.petals {
-                    Model("crops.glb").id("bed\(i)").position([f3BedX(i), 0.24, f3BedZ(i)]).scale(1.15).part("crop.sakura.petals").material(.glyphs("#ffffff", alphabets: cgN, alphabet: "o*.", scale: n > 0.5 ? 0.42 : 0.252, ink: 2.8 - 1.5 * n, fill: 0.45 + 0.45 * (1 - n), live: ["rate": 0, "motion": 0.6, "wind": 0.3, "light": 0.4])).spin([0, 20, 0]).castShadow(false).ascii(.hero, detail: 2).id("bed\(i)")
+                    Model("crops.glb").hoverable(false).position([f3BedX(i), 0.24, f3BedZ(i)]).scale(1.15).part("crop.sakura.petals").material(.glyphs("#ffffff", alphabets: cgN, alphabet: "o*.", scale: n > 0.5 ? 0.42 : 0.252, ink: 2.8 - 1.5 * n, fill: 0.45 + 0.45 * (1 - n), live: ["rate": 0, "motion": 0.6, "wind": 0.3, "light": 0.4])).spin([0, 20, 0]).castShadow(false).ascii(.hero, detail: 2).id("bed\(i)")
                 }
                 Mesh(.box).size([2.3, 0.04, 1.7]).position([f3BedX(i), 0.02, f3BedZ(i)]).material(.glyphs(b.sale ? "#8ad070" : "#ffd27a", alphabet: "+-", scale: 0.8, ink: 3)).castShadow(false).visible(b.sale || g.work == i && (g.walking || g.clipUntil > clock)).ascii(.standard).id("bed\(i)")
                 Mesh(.sphere).size([2.6, 1.0, 2.0]).position([f3BedX(i), 0.6, f3BedZ(i)]).material(.glyphs(f3Tint([200, 196, 210], [90, 96, 130], n), alphabet: "~ . ", scale: 1.2, ink: 2)).castShadow(false).receiveShadow(false).visible(b.fog).id("bed\(i)")

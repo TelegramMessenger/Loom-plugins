@@ -277,7 +277,7 @@ export component Farm3D(g, c, ft, beds, f, t, width, height, reduce = false, asc
             }
             for i in range(18) key i {
                 let b = beds[i] ?? f3NoBed
-                Model("bed.glb").material(.glyphs("#ffffff", alphabet: b.dry ? "/\\_ :" : ":;=+", scale: 0.75, ink: sel == "bed\(i)" ? 3.6 : 2.6, fill: 0.3)).position([f3BedX(i), 0, f3BedZ(i)]).play("pick", loop: false, time: b.soil).speed(0).ascii(.standard, exposure: hov == "bed\(i)" ? 1.2 : 0.8).id("bed\(i)")
+                Model("bed.glb").material(.glyphs("#ffffff", alphabet: b.dry ? "/\\_ :" : ":;=+", scale: 0.75, ink: sel == "bed\(i)" ? 3.6 : 2.6, fill: 0.3)).position([f3BedX(i), 0, f3BedZ(i)]).meshes(hide: f3SoilMeshes, show: [f3SoilMeshes[min(4, max(0, floor(b.soil)))]]).ascii(.standard, exposure: hov == "bed\(i)" ? 1.2 : 0.8).id("bed\(i)")
                 if b.part != "" {
                     Model("crops.glb").hoverable(false).position([f3BedX(i), 0.24, f3BedZ(i)]).scale(1.15).part(b.part).rotation([(1 - b.hp) * 16 + (b.dry ? 9 : 0), 0, 0]).sway(push: ["farmer", "dog"], amount: b.dry ? 1.2 : 0.7).material(.glyphs(b.over ? "#e2bc8c" : "#ffffff", alphabets: cgN, alphabet: b.rot > 0 ? "%,.%" : "o@0Q#", scale: n > 0.5 ? 0.42 : 0.252, ink: (3 - 1.7 * n) * (0.55 + 0.45 * b.hp), fill: f3DayFill(0.5 * (0.6 + 0.4 * b.hp), n), live: ["rate": 0, "motion": 0.6, "wind": 0.3, "light": 0.4])).ascii(.hero, detail: 2).id("bed\(i)")
                 }

@@ -2,7 +2,7 @@
   "format": 1,
   "id": "org.telegram.loom.terminal",
   "name": "Terminal",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "author": "Telegram",
   "minimumEngineVersion": "1.8.0",
   "bot": {
@@ -123,7 +123,7 @@
     "assets/radar-lock.m4a": "894c60d99595491dc6bbf880128aeb69bdc00eecefc664c3e38bcccfe4670063",
     "assets/radar-ping.m4a": "d619374fd6b79e2d5bf475bb4ff94441613ae0490737076e736eb2e13ca78b93",
     "assets/bamboo.glb": "58c473ae0376f95ab5b57f22057a2d0a3f8258c4fd24deefb35f5af7c4d1cd59",
-    "assets/bed.glb": "30f4913017dcf5b08a21ba89378f31c358b67b8509eefdb0fb8121b5da686e70",
+    "assets/bed.glb": "b2d0866c92423bb539b6ac6be5c2b985bc2db1dc2221684c7f6e30357323ee77",
     "assets/crops.glb": "bbd7c4d443c2867a0bd281cd099498ca5270d14022172c969132aca08eaeaba3",
     "assets/dog.glb": "68f4bbd4592b659cde9c6a2ee9bf96da1fb14b4922f244cac274bbb317f4163d",
     "assets/farm-harvest.m4a": "771970361a3e1880d0c74367f3a4f211ed2c4ae1a034a25440af60ceede8ac70",

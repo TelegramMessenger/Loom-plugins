@@ -4,6 +4,7 @@ export let f3StagePick = ["seed": 0, "sprout": 1, "leaf": 2, "bush": 2, "flower"
 export let f3RipePick = ["carrot": 5, "radish": 5, "corn": 6, "tomato": 7, "ghostpepper": 7, "berrybox": 7, "strawberry": 7, "sakura": 8, "rose": 8, "rainlily": 8, "moonflower": 8, "skullflower": 8,
     "peach": 9, "goldenapple": 9, "starfruit": 9, "dragonfruit": 9, "potato": 10, "agaric": 11, "madpumpkin": 12, "pumpkin": 12, "watermelon": 12, "stormmelon": 12, "eggplant": 13, "sunflower": 14, "grapes": 15]
 export func f3CropPick(p) = f3StagePick[p.stage] ?? (f3RipePick[p.crop ?? ""] ?? 7)
+export let f3SoilMeshes = ["soil_plain", "soil_wet", "soil_red", "soil_black", "soil_locked"]
 export func f3SoilPick(p, owned) = !owned ? 4 : (p.soil == "red" ? 2 : (p.soil == "black" ? 3 : (p.dry == true ? 0 : 1)))
 export func f3BedX(i) = (i % 6 - 2.5) * 2.55
 export func f3BedZ(i) = 1.4 + (floor(i / 6) - 1) * 2.05

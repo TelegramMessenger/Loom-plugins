@@ -1,0 +1,811 @@
+import telegram
+import plugin
+import time
+
+state context = [:]
+state grants = [] from plugin.grants()
+state includePrivate = false
+state scopeMode = "joined"
+state selectedPeer = ""
+state selectedTitle = ""
+state selectedKind = ""
+state menuOpen = false
+state saved0 = "" from plugin.recall("off0", "")
+state saved1 = "" from plugin.recall("off1", "")
+state saved2 = "" from plugin.recall("off2", "")
+state saved3 = "" from plugin.recall("off3", "")
+state saved4 = "" from plugin.recall("off4", "")
+state ignored = []
+state sourcesDirty = false
+state sourceTab = 0
+state sourceFilterQuery = ""
+state mediaMode = 0
+state viewMode = 0
+state fileMode = 0
+state fileQuery = ""
+state submittedQuery = ""
+state requestEpoch = 0
+state initialStarted = false
+state waitingPrivate = false
+state groupPageCursor = nil
+state channelPageCursor = nil
+state privatePageCursor = nil
+state groupList = []
+state channelList = []
+state privateList = []
+state groupPages = 0
+state channelPages = 0
+state privatePages = 0
+state metaTimedOut = false
+state groupMeta = "__loading__" from telegram.chats.filtered(contains(grants, "chats.read") ? "groups" : nil, nil, 100, groupPageCursor)
+state channelMeta = "__loading__" from telegram.chats.filtered(contains(grants, "chats.read") ? "channels" : nil, nil, 100, channelPageCursor)
+state privateMeta = "__inactive__" from telegram.chats.filtered(includePrivate && contains(grants, "chats.read") ? "users" : nil, nil, 100, privatePageCursor)
+state browsePeer = nil
+state browseFilter = "files"
+state browseCursor = nil
+state browseCount = 100
+state browsePage = "__inactive__" from telegram.messages.media(browsePeer, browseFilter, browseCount, browseCursor)
+state askQuery = nil
+state askFilter = nil
+state askPeer = nil
+state askCount = 100
+state askCursor = nil
+state askDate = nil
+state askScope = nil
+state askError = ""
+state searchPage = "__inactive__" from telegram.search.messages(askQuery, askFilter, askPeer, askCount, askCursor, nil, nil, askDate, askScope, nil)
+state drainDate = nil
+state drainTurn = 0
+state shown = []
+state kept = []
+state currentMode = 0
+state currentFile = 0
+state refreshing = false
+state draining = false
+state drainIds = []
+state drainIndex = 0
+state drainCursor = nil
+state drainSkip = []
+state drainLast = []
+state drainTries = 0
+state watching = false
+state pageNumber = 1
+state marks = []
+state busy = false
+state searched = false
+state errorText = ""
+state pageNote = ""
+state openError = ""
+state nextFailed = false
+state batchIndex = 0
+state savedBatch = 0 from plugin.recall("batch", 0)
+state batchGoal = 0
+state chaining = false
+state chainLeft = 0
+state viewport = ["width": 360, "height": 480]
+
+func canRead() = contains(grants, "chats.read") && contains(grants, "messages.read")
+func wide() = viewport.width >= 720
+func categoryOf(c) = c.kind == "channel" ? "channels" : c.kind == "group" || c.kind == "community" || c.forum ? "groups" : c.kind == "user" ? "private" : ""
+func chatRow(c) = ["id": c.peerId ?? c.id ?? c.peer.id ?? "", "title": c.peer.title ?? c.title ?? "Unnamed source", "forum": c.isForum ?? c.peer.isForum ?? false, "kind": c.peer.kind ?? c.kind ?? ""]
+func validChat(c) = startsWith(c.id, "peer:") && c.title != "" && categoryOf(c) != ""
+func fromMeta(page, kind) = filter(map(page.items ?? [], c => chatRow(c)), c => validChat(c) && categoryOf(c) == kind)
+func groups() = groupList
+func channels() = channelList
+func privates() = includePrivate ? privateList : []
+func joinSources(a,b) {
+    let ids = map(a, y => y.id)
+    return a + filter(b, x => !contains(ids, x.id))
+}
+func sources() = groups() + channels() + privates()
+func sourceById(id) = first(filter(sources(), c => c.id == id))
+// ponytail: 10 pages of 100 per type, raise if an account has more than 1000 groups or channels
+func morePages(page, pages) = page.nextCursor != nil && pages < 10
+func metadataSettled() = groupMeta != "__loading__" && channelMeta != "__loading__" && (metaTimedOut || (!morePages(groupMeta,groupPages) && !morePages(channelMeta,channelPages)))
+func metaReady() = metadataSettled() && (groupMeta.items != nil || channelMeta.items != nil)
+func metadataPartial() = groupMeta == nil || channelMeta == nil || groupMeta.status == "suspended" || channelMeta.status == "suspended" || groupMeta.nextCursor != nil || channelMeta.nextCursor != nil || (includePrivate && (privateMeta == nil || privateMeta.status == "suspended" || privateMeta.nextCursor != nil))
+func savedPart(from) = join(map(slice(ignored, min(from,count(ignored)), min(from+30,count(ignored))), id => substring(id,5)), ",")
+func isOn(id) = !contains(ignored, id)
+func anyOn(list) = count(ignored) == 0 ? count(list) > 0 : first(filter(list, c => isOn(c.id))) != nil
+func tabSources() = sourceTab == 1 ? groups() : sourceTab == 2 ? channels() : sources()
+func sourceOptions() = trim(sourceFilterQuery) == "" ? tabSources() : filter(tabSources(), c => contains(lower(c.title),lower(trim(sourceFilterQuery))))
+func sourceTypeLabel(c) = c.forum ? "Forum" : categoryOf(c) == "groups" ? "Group" : categoryOf(c) == "channels" ? "Channel" : "Private chat"
+func scopeTitle() = scopeMode == "source" ? "Only: " + selectedTitle : count(ignored) == 0 ? "All sources" : "Sources: " + str(count(ignored)) + " off"
+
+func mediaFilter() = mediaMode == 1 ? "photos" : mediaMode == 2 ? "videos" : "files"
+func mediaLabel() = mediaMode == 1 ? "Photos" : mediaMode == 2 ? "Videos" : "Files"
+func mediaUnit() = mediaMode == 1 ? "photos" : mediaMode == 2 ? "videos" : "documents"
+func isDocument(f) = f.kind == "file" && (f.fileKind == "document" || (f.fileKind == nil && f.fileName != nil))
+func isPhoto(f) = f.kind == "photo"
+func isVideo(f) = f.kind == "file" && f.fileKind == "video"
+func attachments(m) = filter(m.media ?? [], f => mediaMode == 1 ? isPhoto(f) : mediaMode == 2 ? isVideo(f) : isDocument(f))
+func attachmentMessage(m) = m.id != nil && m.peerId != nil && count(attachments(m)) > 0
+func isEpub(f) = lower(f.mimeType ?? "") == "application/epub+zip" || endsWith(lower(f.fileName ?? ""), ".epub")
+func lineAt(s, i) = count(split(s ?? "", "\n")) > i ? trim(split(s ?? "", "\n")[i]) : ""
+func stripPrefix(s, prefix) = startsWith(s, prefix) ? trim(replace(s, prefix, "")) : ""
+func hasBookCaption(s) = startsWith(lineAt(s, 0), "📖 STT ") && contains(lineAt(s, 0), " · ")
+func captionTitle(s) = join(slice(split(lineAt(s, 0), " · "), 1, count(split(lineAt(s, 0), " · "))), " · ")
+func chaptersOf(s) = stripPrefix(lineAt(s, 3), "📚 Số chương:")
+// Telegram stops an add-on whose state grows too big, so a row keeps only what is drawn.
+func item(m) {
+    let f = attachments(m)[0]
+    let caption = m.text ?? ""
+    let name = f.fileName ?? (mediaMode == 1 ? "Photo" : mediaMode == 2 ? "Video" : "Untitled document")
+    let first = lineAt(caption,0)
+    let book = mediaMode == 0 && hasBookCaption(caption)
+    let title = book && captionTitle(caption) != "" ? captionTitle(caption) : mediaMode != 0 && first != "" ? first : name
+    let meta = book ? (chaptersOf(caption) != "" ? chaptersOf(caption)+" chapters" : "") : f.duration != nil ? formatDuration(f.duration) ?? "" : ""
+    return ["id":m.id,"peerId":m.peerId,"title":substring(title,0,min(120,count(title))),"meta":substring(meta,0,min(120,count(meta))),"format":mediaMode == 1 ? "PHOTO" : mediaMode == 2 ? "VIDEO" : isEpub(f) ? "EPUB" : count(split(name,"."))>1 ? upper(last(split(name,"."))) : "FILE","timestamp":m.timestamp ?? 0]
+}
+func sourceName(r) = sourceById(r.peerId).title ?? selectedTitle
+func visibleOf(list) = filter(list,r => (scopeMode == "source" || isOn(r.peerId)) && (mediaMode != 0 || fileMode == 0 || r.format == "EPUB"))
+func dateOf(r) = r.timestamp > 0 ? formatDate(r.timestamp,"medium") ?? "" : ""
+func originOf(r) = join(filter([sourceName(r),dateOf(r)],s => s != "")," · ")
+func iconOf(r) = r.format=="PHOTO" ? "photo" : r.format=="VIDEO" ? "video" : r.format=="EPUB" ? "book.closed" : "doc.text"
+func rawPage(p) = count(p.messages ?? []) > count(p.items ?? []) ? p.messages ?? [] : p.items ?? []
+func wantsGroups() = scopeMode == "joined" && anyOn(groups())
+func wantsChannels() = scopeMode == "joined" && anyOn(channels())
+func wantsPrivate() = scopeMode == "joined" && includePrivate && anyOn(privates())
+func batchSize() = [100, 200, 500, 1000][batchIndex] ?? 100
+func working() = busy || chaining
+func perRead(q) = q == "" ? 100 : 50
+func readsFor(q) = batchSize()*2/perRead(q)+12
+// Telegram gives about 100 messages per read, so one load chains reads until the chosen size is on screen.
+func pageRows() = refreshing ? 0 : count(shown)
+func wantsMore() = chainLeft > 0 && pageRows() < batchGoal && !nextFailed && errorText == "" && hasNext()
+func drainTargets() = scopeMode == "source" ? [selectedPeer] : map(filter(sources(), c => isOn(c.id)), c => c.id)
+// ponytail: rows kept for other tabs, a longer list makes the EPUB filter fail
+func maxKept() = 4000
+func hasNext() = draining ? drainIndex < count(drainIds) : scopeMode != "source" && searched && errorText == "" && count(drainTargets()) > 0
+func keptRows(list) = sum(map(list, k => count(k.shown)))
+func lanes() = scopeMode == "source" ? [] : filter(["groups","channels","private"], k => k == "groups" ? wantsGroups() : k == "channels" ? wantsChannels() : wantsPrivate())
+func sameSearch() = searched && errorText == "" && trim(fileQuery) == submittedQuery
+
+func collectSources(name) {
+    if name == "groupMeta" && groupMeta.items != nil {
+        groupList = groupPageCursor == nil ? fromMeta(groupMeta,"groups") : joinSources(groupList,fromMeta(groupMeta,"groups"))
+        if morePages(groupMeta,groupPages) && groupMeta.nextCursor != groupPageCursor { groupPages = groupPages + 1; groupPageCursor = groupMeta.nextCursor } else if groupMeta.nextCursor != nil { groupPages = 10 }
+    }
+    if name == "channelMeta" && channelMeta.items != nil {
+        channelList = channelPageCursor == nil ? fromMeta(channelMeta,"channels") : joinSources(channelList,fromMeta(channelMeta,"channels"))
+        if morePages(channelMeta,channelPages) && channelMeta.nextCursor != channelPageCursor { channelPages = channelPages + 1; channelPageCursor = channelMeta.nextCursor } else if channelMeta.nextCursor != nil { channelPages = 10 }
+    }
+    if name == "privateMeta" && includePrivate && privateMeta.items != nil {
+        privateList = privatePageCursor == nil ? fromMeta(privateMeta,"private") : joinSources(privateList,fromMeta(privateMeta,"private"))
+        if morePages(privateMeta,privatePages) && privateMeta.nextCursor != privatePageCursor { privatePages = privatePages + 1; privatePageCursor = privateMeta.nextCursor } else if privateMeta.nextCursor != nil { privatePages = 10 }
+    }
+}
+
+// Never leave the user on a spinner because one page of the source list is slow.
+on appear() {
+    await time.sleep(8000)
+    if !initialStarted {
+        metaTimedOut = true
+        if canRead() && metaReady() { initialStarted = true; emit("searchFiles") }
+    }
+}
+
+on change(name) {
+    if name == "browsePage" && draining && busy && submittedQuery == "" && browsePage != nil && browsePage != "__loading__" && browsePage != "__inactive__" { acceptDrain(browsePage) }
+    collectSources(name)
+    if name == "savedBatch" { batchIndex = savedBatch ?? 0 }
+    if startsWith(name,"saved") && name != "savedBatch" && !sourcesDirty { ignored = map(filter(split(join([saved0,saved1,saved2,saved3,saved4],","),","), x => x != ""), x => "peer:" + x) }
+    if (name == "groupMeta" || name == "channelMeta" || name == "grants") && canRead() && metaReady() && !initialStarted {
+        initialStarted = true
+        emit("searchFiles")
+    }
+    if name == "privateMeta" && includePrivate && waitingPrivate && privateMeta != "__loading__" && !morePages(privateMeta,privatePages) {
+        waitingPrivate = false
+        emit("searchFiles")
+    }
+}
+
+// The old rows stay on screen until the first new ones arrive.
+func resetLoad() {
+    refreshing = count(shown) > 0
+    requestEpoch = requestEpoch + 1
+    busy = false
+    draining = false
+    drainIds = []
+    drainIndex = 0
+    drainCursor = nil
+    drainLast = []
+    pageNumber = 1
+    marks = []
+    drainDate = nil
+    drainSkip = []
+    searched = false
+    errorText = ""
+    pageNote = ""
+    openError = ""
+    nextFailed = false
+    chaining = false
+}
+
+func resetResults() {
+    shown = []
+    resetLoad()
+}
+
+func showTicked() {
+    scopeMode = "joined"
+    selectedPeer = ""
+    selectedTitle = ""
+    selectedKind = ""
+    sourcesDirty = true
+    shown = visibleOf(shown)
+}
+
+func toggleSource(id) {
+    ignored = isOn(id) ? ignored + [id] : filter(ignored, x => x != id)
+    showTicked()
+}
+
+func toggleListed() {
+    let ids = map(sourceOptions(), c => c.id)
+    let anyOff = first(filter(ids, id => !isOn(id))) != nil
+    let kept = filter(ignored, x => !contains(ids, x))
+    ignored = anyOff ? kept : kept + ids
+    showTicked()
+}
+
+func closeSources() {
+    menuOpen = false
+    sourceFilterQuery = ""
+    if sourcesDirty {
+        sourcesDirty = false
+        resetLoad()
+        emit("searchFiles")
+    }
+}
+
+func chooseSource(id) {
+    let s = sourceById(id)
+    if s == nil || (categoryOf(s) == "private" && !includePrivate) { return }
+    resetLoad()
+    sourcesDirty = false
+    scopeMode = "source"
+    selectedPeer = s.id
+    selectedTitle = s.title
+    selectedKind = categoryOf(s)
+    sourceFilterQuery = ""
+    menuOpen = false
+    emit("searchFiles")
+}
+
+func togglePrivate() {
+    resetResults()
+    includePrivate = !includePrivate
+    scopeMode = "joined"
+    selectedPeer = ""
+    selectedTitle = ""
+    selectedKind = ""
+    if includePrivate {
+        waitingPrivate = true
+        privateList = []
+        privatePages = 0
+        privatePageCursor = nil
+        privateMeta = "__loading__"
+    } else {
+        waitingPrivate = false
+        emit("searchFiles")
+    }
+}
+
+// What a kept list depends on: change any of it and the list is read again.
+func listKey(mode, file, query) = join([str(mode), scopeMode, selectedPeer, str(includePrivate), query, mode == 0 ? str(file) : "", join(ignored, ",")], "|")
+
+// Files, Photos, Videos and the EPUB filter each keep their list and place while the page is open.
+func changeList() {
+    let same = currentMode == mediaMode
+    let key = listKey(mediaMode, fileMode, trim(fileQuery))
+    let old = ["key":listKey(currentMode, currentFile, submittedQuery),"shown":shown,"draining":draining,"drainIds":drainIds,"drainIndex":drainIndex,"drainCursor":drainCursor,"drainDate":drainDate,"drainLast":drainLast,"drainSkip":drainSkip,"pageNumber":pageNumber,"marks":marks,"searched":searched,"submittedQuery":submittedQuery,"errorText":errorText,"pageNote":pageNote]
+    let others = filter(kept, k => k.key != old.key && k.key != key)
+    let back = first(filter(kept, k => k.key == key))
+    let narrowed = same && fileMode == 1 && back == nil
+    let size = count(shown) + (back != nil ? count(back.shown) : narrowed ? count(shown) : 0)
+    kept = !searched || refreshing ? others : size + keptRows(others) <= maxKept() ? others + [old] : size <= maxKept() ? [old] : []
+    currentMode = mediaMode
+    currentFile = fileMode
+    if narrowed { shown = visibleOf(shown); return }
+    if back != nil {
+        resetResults()
+        shown = back.shown
+        draining = back.draining
+        drainIds = back.drainIds
+        drainIndex = back.drainIndex
+        drainCursor = back.drainCursor
+        drainDate = back.drainDate
+        drainLast = back.drainLast
+        drainSkip = back.drainSkip
+        pageNumber = back.pageNumber
+        marks = back.marks
+        searched = back.searched
+        submittedQuery = back.submittedQuery
+        errorText = back.errorText
+        pageNote = back.pageNote
+        return
+    }
+    if !same { shown = [] }
+    emit("searchFiles")
+}
+
+// Awaited searches seem to add up in memory: Telegram turned the add-on off twice during long text searches.
+// A source keeps only its newest answer, so every search goes through searchPage.
+async func readSearch(q, f, peer, cursor, date, scope, epoch) {
+    var tries = 0
+    askError = ""
+    searchPage = "__loading__"
+    askQuery = q
+    askFilter = f
+    askPeer = peer
+    askCursor = cursor
+    askDate = date
+    askScope = scope
+    askCount = askCount == perRead(q) ? perRead(q)-1 : perRead(q)
+    for tick in range(250) {
+        await time.sleep(100)
+        if epoch != requestEpoch { return nil }
+        if askError != "" {
+            if !isRateLimit(askError) || tries >= 5 { return nil }
+            tries = tries+1
+            pageNote = "Telegram asked us to slow down. Loading goes on in a few seconds."
+            await time.sleep(5000)
+            if epoch != requestEpoch { return nil }
+            askError = ""
+            searchPage = "__loading__"
+            askCount = askCount == perRead(q) ? perRead(q)-1 : perRead(q)
+        } else if searchPage != nil && searchPage != "__loading__" && searchPage != "__inactive__" { return searchPage }
+    }
+    return nil
+}
+
+async func readLane(kind, epoch, q, f) {
+    let result = await readSearch(q,f,nil,nil,nil,kind,epoch)
+    if result == nil || result.status == "suspended" { return ["failed":true,"rows":[]] }
+    let listed = map(filter(kind=="groups" ? groupList : kind=="channels" ? channelList : privateList, c => isOn(c.id)), c => c.id)
+    return ["failed":false,"rows":map(filter(rawPage(result),m => attachmentMessage(m) && contains(listed,m.peerId)),m => item(m))]
+}
+
+func finishRead() {
+    chaining = wantsMore()
+    if chaining { emit("autoNext") }
+    else if refreshing {
+        refreshing = false
+        if pageNumber > 1 && !hasNext() { pageNumber = pageNumber-1; pageNote = "That was the last page." } else { shown = [] }
+    }
+}
+
+// Page 1 starts with the newest posts of all sources. A lane that fails loses nothing: every source is read in turn later.
+async func loadNewest(epoch, q, f) {
+    var collected = []
+    var failed = false
+    for kind in lanes() {
+        let result = await readLane(kind,epoch,q,f)
+        if epoch != requestEpoch { return }
+        if result.failed { failed = true }
+        collected = collected + result.rows
+    }
+    let rows = slice(visibleOf(reverse(sortBy(collected,r=>r.timestamp))),0,min(batchSize(),count(visibleOf(collected))))
+    searched = true
+    busy = false
+    drainSkip = map(rows, r => r.id)
+    pageNote = failed ? "The newest posts could not be read, so this page is not in date order." : metadataPartial() ? "The source list is incomplete, so some chats may be missing." : ""
+    if count(rows) > 0 { shown = rows; refreshing = false }
+    finishRead()
+}
+
+func acceptDrain(result) {
+    let incoming = rawPage(result)
+    if count(incoming)>0 && incoming[0].peerId != drainIds[drainIndex] { return }
+    let unseen = filter(incoming,m => !contains(drainLast,m.id))
+    let rows = visibleOf(map(filter(unseen,m => attachmentMessage(m) && !contains(drainSkip,m.id)),m => item(m)))
+    if count(rows) > 0 { shown = refreshing ? rows : shown+rows; refreshing = false }
+    if count(incoming) > 0 && !contains(drainLast,last(incoming).id) && result.nextCursor != nil && result.nextCursor != (submittedQuery == "" ? drainCursor : "") {
+        let end = last(incoming).timestamp ?? 0
+        drainCursor = result.nextCursor
+        // A text search repeats its first page, so ask for older messages instead.
+        drainDate = end+1
+        drainLast = map(filter(incoming,m => (m.timestamp ?? 0) == end),m => m.id)
+    } else {
+        drainIndex = drainIndex+1
+        drainCursor = nil
+        drainDate = nil
+        drainLast = []
+    }
+    drainTries = 0
+    drainTurn = drainTurn+1
+    searched = true
+    pageNote = ""
+    busy = false
+    finishRead()
+}
+
+func isRateLimit(text) = contains(replace(lower(text),"_",""),"ratelimit")
+func slowDown() {
+    drainTries = drainTries+1
+    drainTurn = drainTurn+1
+    pageNote = "Telegram asked us to slow down. Loading goes on in a few seconds."
+}
+
+func failDrain(reason) {
+    if refreshing { shown = []; refreshing = false }
+    chaining = false
+    drainTurn = drainTurn+1
+    busy = false
+    searched = true
+    drainTries = 0
+    if count(shown)==0 { errorText="Telegram could not load this source. "+reason } else { pageNote="Telegram could not load more results. "+reason; nextFailed=true }
+}
+
+on readError(src,reason) {
+    if searchPage=="__loading__" && contains(str(src),"search") { askError=str(reason) }
+    if draining && busy && submittedQuery=="" && contains(str(src),"media") {
+        if isRateLimit(str(reason)) && drainTries<6 { slowDown(); emit("drainAgain",requestEpoch) } else { failDrain(str(reason)) }
+    }
+}
+// One watcher for the whole load. One per page piled up sleeping handlers until the page froze.
+on drainWatch() {
+    let turn = drainTurn
+    await time.sleep(6000)
+    if !draining || !working() { watching = false; return }
+    if drainTurn==turn {
+        if drainTries<4 { drainTries = drainTries+1; chaining = true; busy = false; await fetchGallery(true) } else { failDrain("No answer."); watching = false; return }
+    }
+    emit("drainWatch")
+}
+on drainAgain(epoch) {
+    await time.sleep(5000)
+    if epoch==requestEpoch { busy=false; await fetchGallery(true) }
+}
+
+async func fetchGallery(next) {
+    if !canRead() || busy || !metaReady() || waitingPrivate { return }
+    if next && !hasNext() { return }
+    let epoch=requestEpoch
+    let f=mediaFilter()
+    busy=true
+    errorText=""
+    openError=""
+    nextFailed=false
+    pageNote=""
+    if !next {
+        submittedQuery=trim(fileQuery)
+        draining=false
+        drainIds=[]
+        drainIndex=0
+        drainCursor=nil
+        drainLast=[]
+        drainSkip=[]
+        searched=false
+    }
+    if scopeMode == "source" || next {
+        // Telegram's search across chats ends at about 200 results, so read each ticked source in turn after that.
+        if !draining {
+            draining=true
+            drainIds=drainTargets()
+            drainIndex=0
+            drainCursor=nil
+            drainDate=nil
+        }
+        if drainIndex>=count(drainIds) { busy=false; return }
+        let from=drainIds[drainIndex]
+        await time.sleep(250)
+        if epoch!=requestEpoch { return }
+        if submittedQuery=="" {
+            // Another count makes Telegram read again even when nothing else changed. Never pass an empty chat with a cursor.
+            browsePage="__loading__"
+            browseFilter=f
+            browseCursor=drainCursor
+            browseCount=browseCount==100 ? 99 : 100
+            browsePeer=from
+            if !watching { watching=true; emit("drainWatch") }
+            return
+        }
+        let result=await readSearch(submittedQuery,f,from,nil,drainDate,"everywhere",epoch)
+        if epoch==requestEpoch { if result==nil || result.status=="suspended" { failDrain("No answer.") } else { acceptDrain(result) } }
+        return
+    }
+    await loadNewest(epoch,submittedQuery,f)
+}
+
+async func openResult(id) {
+    let found=filter(shown,r=>"file-"+r.id==id)
+    if count(found)==0 || !canRead() { return }
+    let row=found[0]
+    openError=""
+    try {
+        let ok=await plugin.openChat(row.peerId,row.id)
+        if !ok { openError="Telegram could not open this post." }
+    } catch err { openError="Telegram could not open this post." }
+}
+
+on searchFiles() {
+    resetLoad()
+    batchGoal = batchSize()-2
+    chainLeft = readsFor(trim(fileQuery))
+    await fetchGallery(false)
+}
+on autoNext() {
+    if !chaining || busy { return }
+    chainLeft = chainLeft-1
+    await fetchGallery(true)
+}
+func startPage() {
+    batchGoal = batchSize()-2
+    chainLeft = readsFor(submittedQuery)
+    refreshing = count(shown) > 0
+    nextFailed = false
+    errorText = ""
+}
+// A page is not kept. Its mark says where it starts, so going back reads only that page again.
+exclusive on nextPage() {
+    if working() || !hasNext() { return }
+    marks = slice(marks,0,pageNumber-1) + [["i":drainIndex,"c":drainCursor,"d":drainDate,"l":drainLast]]
+    pageNumber = pageNumber+1
+    startPage()
+    await fetchGallery(true)
+}
+exclusive on previousPage() {
+    if working() || pageNumber < 2 { return }
+    if pageNumber == 2 { emit("searchFiles"); return }
+    let m = marks[pageNumber-3]
+    pageNumber = pageNumber-1
+    drainIndex = m.i
+    drainCursor = m.c
+    drainDate = m.d
+    drainLast = m.l
+    startPage()
+    await fetchGallery(true)
+}
+// Goes on with the same page after an error or an empty read.
+exclusive on readMore() {
+    if working() { return }
+    if !draining && !hasNext() { emit("searchFiles"); return }
+    drainTries = 0
+    startPage()
+    refreshing = false
+    batchGoal = count(shown)+batchSize()-2
+    await fetchGallery(true)
+}
+exclusive on open(id) {
+    if startsWith(id,"file-") { await openResult(id) }
+    else if startsWith(id,"src-") { toggleSource(substring(id,4)); emit("saveIgnored") }
+    else if id=="listed-sources" { toggleListed(); emit("saveIgnored") }
+    else if id=="show-ticked" { showTicked(); closeSources() }
+}
+// plugin.remember saves without a prompt but holds 512 bytes per key: 30 ids a key, 150 in all.
+on saveIgnored() {
+    plugin.remember("off0", savedPart(0))
+    plugin.remember("off1", savedPart(30))
+    plugin.remember("off2", savedPart(60))
+    plugin.remember("off3", savedPart(90))
+    plugin.remember("off4", savedPart(120))
+}
+on tag(id) { chooseSource(substring(id,4)) }
+on toggle(id) { if id=="include-private" { togglePrivate() } }
+
+component ViewChooser() {
+    HStack(spacing: 4) {
+        ImageButton(image: "list.bullet", width: 34, height: 32, background: viewMode==0 ? "surface" : "", hover: "highlight", highlight: "surface", radius: 8, selected: viewMode==0)
+            .color(viewMode==0 ? .accent : .grayIcon).onTap { viewMode=0 }.accessibilityLabel("List view").id("list-view")
+        ImageButton(image: "square.grid.2x2", width: 34, height: 32, background: viewMode==1 ? "surface" : "", hover: "highlight", highlight: "surface", radius: 8, selected: viewMode==1)
+            .color(viewMode==1 ? .accent : .grayIcon).onTap { viewMode=1 }.accessibilityLabel("Grid view").id("grid-view")
+    }.frame(width:72,height:32)
+}
+
+component ScopeButton() {
+    TextButton(title: scopeTitle(), color: "text", background: "surface", hover: "highlight", radius: 8,
+        height: 32, padH: 18, image: "chevron.down", imageRight: true)
+        .frame(maxWidth: wide() ? 210 : 225).onTap { if menuOpen { closeSources() } else { menuOpen=true } }
+        .accessibilityLabel("Filter sources, " + scopeTitle()).id("scope-filter")
+}
+
+component Toolbar() {
+    VStack(spacing: 8, alignment: .leading) {
+        if wide() {
+            HStack(spacing: 9, alignment: .center) {
+                SearchField(mediaMode==0 ? "Search files" : "Search captions", text: $fileQuery).grow().disabled(waitingPrivate).id("file-query")
+                TextButton(title: sameSearch() ? "Refresh" : "Search", color: "accent", height: 30, enabled: !waitingPrivate)
+                    .onTap { emit("searchFiles") }.id("search-files")
+                ScopeButton()
+                ViewChooser()
+            }.fillWidth()
+        } else {
+            HStack(spacing: 7) {
+                SearchField(mediaMode==0 ? "Search files" : "Search captions", text: $fileQuery).grow().disabled(waitingPrivate).id("file-query")
+                TextButton(title: sameSearch() ? "Refresh" : "Search", color: "accent", height: 30, enabled: !waitingPrivate)
+                    .onTap { emit("searchFiles") }.id("search-files")
+            }.fillWidth()
+            HStack(spacing: 8) { ScopeButton(); Spacer(); ViewChooser() }.fillWidth()
+        }
+        HStack(spacing: 8, alignment: .center) {
+            Segments(titles:["Files","Photos","Videos"],binding:$mediaMode,compact:true)
+                .frame(width:210).disabled(waitingPrivate).onChange { changeList() }.id("media-mode")
+            Spacer()
+            if wide() && mediaMode==0 {
+                Text("Show").font(.caption).color(.listGray)
+                Segments(titles:["All files","EPUB"],binding:$fileMode,compact:true).frame(width:150).onChange { changeList() }.id("file-mode")
+            }
+        }.fillWidth()
+        if !wide() && mediaMode==0 {
+            HStack(spacing:6) {
+                Text("Show").font(.caption).color(.listGray)
+                Spacer()
+                Segments(titles:["All files","EPUB"],binding:$fileMode,compact:true).frame(width:150).onChange { changeList() }.id("file-mode")
+            }.fillWidth()
+        }
+    }.fillWidth()
+}
+
+component ScopePanel() {
+    let candidates=sourceOptions()
+    let allOn=first(filter(candidates,c => !isOn(c.id)))==nil
+    VStack(spacing:0,alignment:.leading) {
+        HStack {
+            Text("Sources").font(size:15,weight:.medium).color(.text)
+            Spacer()
+            TextButton(title:"Done",color:"accent",weight:"medium",height:28).onTap { closeSources() }.id("close-filters")
+        }.padding(h:rowInset,v:8).fillWidth()
+        if scopeMode=="source" {
+            Row(id:"show-ticked") { RowTitle(text:"Show all ticked sources",color:"accent") }
+            RowSeparator()
+        }
+        HStack { SearchField("Find a group or channel",text:$sourceFilterQuery).grow().id("source-query") }.padding(h:rowInset,v:6).fillWidth()
+        Segments(titles:["All","Groups","Channels"],binding:$sourceTab,compact:true).padding(h:rowInset,v:4).fillWidth().id("source-tab")
+        if count(candidates)==0 {
+            Text("No sources found").font(.body).color(.secondary).padding(rowInset).fillWidth().id("no-sources")
+        } else {
+            Row(id:"listed-sources") {
+                ZStack(alignment:.leading) { Checkbox(selected:allOn) }.frame(width:34)
+                RowTitle(text:allOn ? "Untick all" : "Tick all")
+                Spacer()
+                RowValue(text:str(count(candidates)))
+            }
+            RowSeparator()
+            ScrollView {
+                List(spacing:0) {
+                    for c,i in candidates key c.id {
+                        VStack(spacing:0) {
+                            if i>0 { RowSeparator(inset:80) }
+                            PeerRow(id:"src-"+c.id,avatar:c.id,title:c.title,status:sourceTypeLabel(c),select:"left",picked:isOn(c.id),value:"Only",tagTap:true)
+                        }
+                    }
+                }
+            }.frame(height:min(count(candidates)*50,max(100,viewport.height-(wide() ? 330 : 370)))).fillWidth()
+        }
+        if count(ignored)>150 { Text("Only 150 unticked sources are remembered after you close this page.").font(.caption).color(.listGray).padding(h:rowInset,v:6).fillWidth() }
+        RowSeparator()
+        SwitchRow(title:"Include private chats",on:includePrivate,id:"include-private",controlled:true)
+    }.background(.card).cornerRadius(cardCornerRadius,curve:"continuous").clip().border(.separator,1)
+}
+
+component MediaGlyph(r) {
+    ZStack(alignment:.center) {
+        Image(iconOf(r)).frame(width:22,height:22).color(.grayIcon)
+        if r.format=="PHOTO" { Image("photo:"+r.id).contentMode("fill").frame(width:44,height:44) }
+    }.frame(width:44,height:44).background(.surface).cornerRadius(10,curve:"continuous").clip()
+}
+
+component FileRow(r) {
+    Row(id:"file-"+r.id,height:60) {
+        MediaGlyph(r:r)
+        VStack(spacing:2,alignment:.leading) {
+            Text(r.title).font(.row).color(.text).lineLimit(2).fillWidth().id("book-title-"+r.id)
+            if r.format!="EPUB" { Text(originOf(r)).font(.body).color(.secondary).lineLimit(1).fillWidth() }
+            if r.meta!="" { Text(r.meta).font(.caption).color(.secondary).lineLimit(1).fillWidth() }
+        }.padding(leading:10,trailing:10).grow()
+        RowValue(text:r.format)
+        RowNext()
+    }.accessibilityLabel(r.title+", "+sourceName(r)+", Open in chat").background(.card)
+}
+
+// Every card in a grid has the same height: a 2-line title and the detail lines always fit.
+func gridCardHeight() = mediaMode==0 && fileMode==1 ? 104 : 124
+func gridDetailOf(r) = join(filter([r.format=="EPUB" ? "" : dateOf(r),r.meta],s => s != "")," · ")
+
+component GridCard(r) {
+    VStack(spacing:6,alignment:.leading) {
+        HStack(spacing:6) {
+            Image(iconOf(r)).frame(width:18,height:18).color(.grayIcon)
+            Text(r.format).font(.caption).color(.listGray)
+            Spacer()
+            Image("arrow.up.right").frame(width:12,height:12).color(.accent)
+        }.fillWidth()
+        Text(r.title).font(.row).color(.text).lineLimit(2).fillWidth().id("book-title-"+r.id)
+        if r.format!="EPUB" { Text(sourceName(r)).font(.caption).color(.secondary).lineLimit(1).fillWidth() }
+        if gridDetailOf(r)!="" { Text(gridDetailOf(r)).font(.caption).color(.secondary).lineLimit(1).fillWidth() }
+        Spacer()
+    }.padding(10).fillWidth().frame(height:gridCardHeight()).background(.card).cornerRadius(12,curve:"continuous")
+        .pressColor(.highlight).onTap { emit("open","file-"+r.id) }.accessibilityLabel(r.title+", "+sourceName(r)+", Open in chat").id("file-"+r.id)
+}
+
+component CoverageNote() {
+    VStack(spacing:3,alignment:.leading) {
+        if scopeMode!="source" {
+            Text(draining && drainIndex<count(drainIds) ? (working() ? "Reading " : "Next page: ")+(sourceById(drainIds[drainIndex]).title ?? "") : "Newest from all ticked sources").font(.caption).color(.listGray)
+        }
+        if pageNote!="" { Text(pageNote).font(.caption).color(.listGray).lineLimit(2) }
+    }.grow()
+}
+
+component ResultPager() {
+    HStack(spacing:10) {
+        CoverageNote()
+        Text("Files per page").font(.caption).color(.listGray)
+        Segments(titles:["100","200","500","1000"],binding:$batchIndex,compact:true).frame(width:270).onChange { plugin.remember("batch",batchIndex) }.id("batch-size")
+        if pageNumber>1 { TextButton(title:"Previous",color:"accent",height:32,enabled:!working()).onTap { emit("previousPage") }.id("previous-page") }
+        if pageNumber>1 || hasNext() { Text("Page "+str(pageNumber)).font(.caption).color(.listGray).id("page-number") }
+        if nextFailed { TextButton(title:"Try again",color:"accent",height:32).onTap { emit("readMore") }.id("try-again") }
+        else if hasNext() || working() { TextButton(title:working() ? "Loading…" : "Next",color:"accent",height:32,enabled:!working()).onTap { emit("nextPage") }.id("next-page") }
+    }.fillWidth()
+}
+
+component EmptyResults() {
+    VStack(spacing:8,alignment:.center) {
+        if scopeMode=="joined" && metaReady() && !anyOn(sources()) && count(sources())>0 {
+            EmptyState(header:"No sources ticked",text:"Tick at least one group or channel to search.").grow().id("none-ticked")
+            TextButton(title:"Choose sources",color:"accent",height:36).onTap { menuOpen=true }.id("choose-ticked")
+        } else if errorText!="" {
+            EmptyState(header:"Couldn’t load results",text:errorText).grow().id("error")
+            TextButton(title:"Retry",color:"accent",height:36).onTap { emit("readMore") }.id("retry-error")
+        } else if !metaReady() {
+            EmptyState(header:"Sources unavailable",text:"Reopen Telegram Library to reload the source list.").grow().id("source-error")
+        } else if scopeMode!="source" && submittedQuery=="" {
+            EmptyState(header:"No recent matches returned",text:"Telegram may not support browsing every source without a query. Search by name, or filter to a specific source.").grow().id("global-empty")
+            TextButton(title:"Filter sources",color:"accent",height:36).onTap { menuOpen=true }.id("choose-source")
+        } else {
+            EmptyState(header:"No "+(mediaMode==0 && fileMode==1 ? "EPUBs" : mediaUnit())+" loaded yet",text:hasNext() ? "More results may be available." : "Try a different query or media type.").grow().id("empty")
+        }
+        if hasNext() && errorText=="" { TextButton(title:nextFailed ? "Try again" : "Load more",color:"accent",height:36).onTap { emit("readMore") }.id("empty-next") }
+    }.fillWidth().grow()
+}
+
+component Gallery() {
+    VStack(spacing:11,alignment:.leading) {
+        Toolbar()
+        Divider()
+        if !metaReady() && !metadataSettled() || waitingPrivate || (working() && count(shown)==0) {
+            LoadingState().grow().id("loading")
+        } else if (count(shown)==0 && !working()) || errorText!="" || (!searched && count(shown)==0) {
+            EmptyResults()
+        } else {
+            HStack(spacing:8) {
+                Text(submittedQuery=="" ? (scopeMode=="source" ? mediaLabel() : "Recent "+lower(mediaLabel())) : "Search results").font(.headline).color(.text).grow()
+                Text(refreshing ? "Updating…" : str(count(shown))+(pageNumber==1 && !hasNext() && !working() ? " in total" : " on this page")).font(.caption).color(.listGray).id("result-count")
+            }.fillWidth()
+            if openError!="" { Text(openError).font(.body).color(.red).fillWidth().id("open-error") }
+            if viewMode==0 {
+                ScrollView {
+                    List(spacing:0) {
+                        for r,i in shown key r.id {
+                            VStack(spacing:0) {
+                                if i>0 { RowSeparator(inset:54) }
+                                FileRow(r:r)
+                            }
+                        }
+                    }
+                }.grow().fillWidth().id("rows-"+str(pageNumber))
+            } else {
+                ScrollView {
+                    LazyGrid(minCellWidth:152,spacing:10,rowSpacing:10,cellHeight:gridCardHeight()) {
+                        for r in shown key r.id { GridCard(r:r) }
+                    }
+                }.grow().fillWidth().id("rows-"+str(pageNumber))
+            }
+            ResultPager()
+        }
+    }.padding(h:pageInset,v:12).fillWidth().fillHeight().background(.background)
+}
+
+ZStack(alignment:.topLeading) {
+    if !canRead() {
+        EmptyState(header:"Library access required",text:"Enable read access in Telegram’s plugin settings.").fillWidth().fillHeight().id("denied")
+    } else {
+        Gallery()
+        if menuOpen {
+            Rect().fill(.clear).fillWidth().fillHeight().onTap { closeSources() }
+            ScopePanel().frame(width:min(340,viewport.width-24)).offset(x:max(12,viewport.width-min(340,viewport.width-24)-20),y:wide()?48:82).aboveNatives().transition(.fade)
+        }
+    }
+}.fillWidth().fillHeight().background(.background).geometry($viewport)

@@ -1,0 +1,37 @@
+{
+  "author": "BuiHung1612",
+  "documents": {
+    "main": "documents/main.loom"
+  },
+  "extensions": [
+    {
+      "document": "main",
+      "id": "library",
+      "point": "chatListMenu",
+      "title": "Telegram Library",
+      "keepInNavigation": true
+    }
+  ],
+  "format": 1,
+  "id": "io.github.buihung1612.media-library",
+  "minimumEngineVersion": "1.8.0",
+  "name": "Telegram Library",
+  "permissions": [
+    {
+      "id": "chats.read",
+      "required": true,
+      "reason": "List your groups and channels so you can choose which ones the library shows. Private chats are listed only if you turn them on."
+    },
+    {
+      "id": "messages.read",
+      "required": true,
+      "reason": "Find files, photos and videos in the groups and channels you leave ticked, and in private chats only if you turn them on. Shows their names, captions, dates and video lengths, and sends nothing to other services."
+    },
+    {
+      "id": "ui.page",
+      "required": true,
+      "reason": "Open the library as a page inside Telegram."
+    }
+  ],
+  "version": "1.0.0"
+}
